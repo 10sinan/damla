@@ -88,6 +88,13 @@ export class Island {
         this._tintTl = null;
         this._destroyed = false;
         this._mode = 'compact';            // 'compact' | 'expanded' | 'activity'
+        // Where the pill is in its open/close cycle (hover rules depend on it):
+        //   closed  -> opening -> open -> closing -> closed
+        // opening/closing last while the morph runs. An activity counts as closed.
+        this._phase = 'closed';            // 'closed' | 'opening' | 'open' | 'closing'
+        // Hover that began in the menu area while closing: it may not reopen the island,
+        // only a new entry on the pill does (_onPointerMotion / the next enter).
+        this._staleHover = false;
         this._activity = null;
         this._ticking = false;
         this._modules = [];
@@ -135,6 +142,11 @@ export class Island {
 
     get mode() {
         return this._mode;
+    }
+
+    /** 'closed' | 'opening' | 'open' | 'closing' (used by tests/tools). */
+    get phase() {
+        return this._phase;
     }
 
     /** Stage rectangle of the compact pill (menuTheme uses it as animation origin). */
@@ -289,6 +301,10 @@ export class Island {
     _connectSignals() {
         const d = this._d;
         d.connect(this.actor, 'notify::hover', () => this._onHover());
+        d.connect(this.actor, 'motion-event', () => {
+            this._onPointerMotion();
+            return Clutter.EVENT_PROPAGATE;
+        });
         d.connect(this._activityButton, 'clicked', (_a, button) => this._onActivityClicked(button));
 
         // Radius + content clip follow the animated pill, every frame.
@@ -625,18 +641,16 @@ export class Island {
             this._leaveStreak = now - (this._leftAt ?? -1e9) < C.LEAVE_STREAK_MS ? Math.min(2, (this._leaveStreak ?? 0) + 1) : 0;
             if (this._mode === 'expanded' || !this._cfg.expandOnHover || this._slot.menuOpen)
                 return;
-            // Still big from a collapse that has not finished: reopen at once (the spring keeps
-            // its speed). From rest, wait a moment so that a pointer only passing by does nothing.
-            const delay = this._springTl ? this._cfg.hoverDelay : Math.max(this._cfg.hoverDelay, C.HOVER_INTENT_MS);
-            if (delay <= 0) {
-                this._setMode('expanded');
-            } else {
-                this._hoverTimer.schedule(delay, () => {
-                    if (this.actor.hover && !this._slot.menuOpen && this._mode === 'compact')
-                        this._setMode('expanded');
-                });
+            // While closing, the hit box still covers the shrinking menu. Only an entry on
+            // the pill itself counts; one in the menu area waits for the pointer to reach
+            // the pill (_onPointerMotion) or to leave and come back.
+            if (this._phase === 'closing' && !this._pointerOnPill()) {
+                this._staleHover = true;
+                return;
             }
+            this._armOpen();
         } else {
+            this._staleHover = false;
             this._hoverTimer.clear();
             if (this._pinned && !this._grab)
                 this.unpin();   // no grab (another modal owned the input): hover rules apply
@@ -655,6 +669,49 @@ export class Island {
                 }
             }
         }
+    }
+
+    /** The pointer entered the pill: open now or after the intent delay. */
+    _armOpen() {
+        this._staleHover = false;
+        // Still big from a collapse that has not finished: reopen at once (the spring keeps
+        // its speed). From rest, wait a moment so that a pointer only passing by does nothing.
+        const delay = this._springTl ? this._cfg.hoverDelay : Math.max(this._cfg.hoverDelay, C.HOVER_INTENT_MS);
+        if (delay <= 0) {
+            this._setMode('expanded');
+        } else {
+            this._hoverTimer.schedule(delay, () => {
+                if (this.actor.hover && !this._staleHover && !this._slot.menuOpen && this._mode === 'compact')
+                    this._setMode('expanded');
+            });
+        }
+    }
+
+    /** Pointer moved inside the hit box: a stale hover reaching the pill is a new entry. */
+    _onPointerMotion() {
+        if (!this._staleHover || this._phase !== 'closing' || !this.actor.hover)
+            return;
+        if (this._mode !== 'compact' || !this._cfg.expandOnHover || this._slot.menuOpen)
+            return;
+        if (this._pointerOnPill())
+            this._armOpen();
+    }
+
+    /** Stage coordinates of the pointer (tests replace this). */
+    _pointerXY() {
+        const [x, y] = global.get_pointer();
+        return [x, y];
+    }
+
+    /** Is the pointer where the CLOSED island's hit box is (the pill, its side slack, the gap above)? */
+    _pointerOnPill() {
+        const f = this._frame();
+        const pill = this._rects?.compact;
+        if (!f || !pill)
+            return false;
+        const hb = this._hitboxFor([pill], f);
+        const [x, y] = this._pointerXY();
+        return x >= hb.x && x < hb.x + hb.w && y >= hb.y && y < hb.y + hb.h;
     }
 
     _onActivityClicked(button) {
@@ -988,6 +1045,8 @@ export class Island {
         if (!f)
             return;
         this._mode = mode;
+        if (mode !== 'compact')
+            this._staleHover = false;
         this._syncGlassBlur();
 
         // Where the pill is right now (mid-animation values included).
@@ -1004,13 +1063,20 @@ export class Island {
         this._bg.remove_all_transitions();
         this._bg.remove_style_class_name('di-settled');
         if (animating) {
-            // Hit box covers start and end for the whole morph.
+            // Hit box covers start and end for the whole morph (also while closing: the
+            // shell recomputes the input region once; _onHover ignores entries off the pill).
             this._setHitbox(this._hitboxFor([from, to], f));
             this._springTo(from, to, growing, duration, mode);
         } else {
             this._stopSpring();
             this._settle();
         }
+        if (mode === 'expanded')
+            this._phase = prev === 'expanded' && this._phase === 'open' ? 'open' : animating ? 'opening' : 'open';
+        else if (mode === 'compact')
+            this._phase = animating ? 'closing' : 'closed';
+        else
+            this._phase = 'closed';   // activity
 
         // Cross-fade the content boxes (each already at its final place).
         for (const m of ['compact', 'expanded', 'activity']) {
@@ -1191,6 +1257,10 @@ export class Island {
         if (!this._springTl)
             return;
         this._stopSpring();
+        if (this._phase === 'opening')
+            this._phase = 'open';
+        else if (this._phase === 'closing')
+            this._phase = 'closed';
         if (!this._destroyed && !this._actorGone)
             this._settle();
     }

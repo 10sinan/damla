@@ -79,7 +79,7 @@ global._rec = (id = \"center\") => { const cc = global._I(id); const R = global.
 global._stop = () => { delete global._R.cc._setMode; return global._R.modes; };
 global._closeThen = steps => { const cc = global._R.cc, inner = cc._setMode; global._E = {closing: null};
   cc._setMode = function (m, a) { const r = inner.call(cc, m, a);
-    if (m === \"compact\" && global._E.closing === null) { global._E.closing = !!cc._springTl;
+    if (m === \"compact\" && global._E.closing === null) { global._E.closing = cc._phase === \"closing\" && !!cc._springTl;
       for (const [ms, x, y] of steps) GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { global._mv(x, y); return GLib.SOURCE_REMOVE; }); }
     return r; }; };
 global._osc = (ax, ay, bx, by, period, ms) => { let t = 0, at = false; global._mv(ax, ay);
@@ -129,7 +129,7 @@ for ID in stats center qs; do
     ev "global._rec(\"$ID\"); global._closeThen([[40, $EX, $MY]]); global._mv($EX, $OUT); 1" >/dev/null; sleep 2.5
     expect "[$ID] collapse was still running at re-entry" "$(ev "global._E.closing")" "true"
     expect "[$ID] does not reopen" "$(ev "global._stop().join()")" "compact"
-    expect "[$ID] closed after the morph" "$(ev "$I.mode")" "compact"
+    expect "[$ID] closed after the morph" "$(ev "$I.mode + \"/\" + $I.phase")" "compact/closed"
     ev "global._mv($PX, $PY); 1" >/dev/null; sleep 0.6
     expect "[$ID] a new entry on the pill opens it" "$(ev "$I.mode")" "expanded"
 
