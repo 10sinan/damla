@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Düzeltmeler
+
+- **Hover:** kapanmakta olan island'ın küçülen menü alanına imleçle geri girmek onu artık yeniden açmıyor; kapanırken yalnızca hap alanına yeni bir giriş açar (sol, orta ve sağ island). Senaryolar: `tests/headless-hover.sh` E/F/G.
+
 ## 0.1.0 - 2026-11-25
 
 ### Eklenenler
