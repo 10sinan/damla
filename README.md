@@ -230,7 +230,7 @@ Eklenti kendi makinende çalışır ve varsayılan olarak **hiçbir veriyi inter
 |---|---|---|
 | **Claude gerçek kotası** | `~/.claude/.credentials.json` içindeki giriş anahtarını okur, `https://api.anthropic.com/api/oauth/usage` adresine gönderir (başka hiçbir yere; yönlendirme izlenmez). **Bu adres belgelenmemiştir.** Anahtar kaydedilmez ve loglanmaz. Başarısız olursa özellik kendini kapatır (kurallar yukarıda). Kod tek bir dosyada yalıtılmıştır: `lib/claudeRealQuota.js`. | **Kapalı**; açarken onay penceresi |
 | **Pano geçmişi** | Kopyaladığın metin/PNG'yi son 10 kayıt olarak yalnızca bellekte tutar, diske yazmaz. Parola yöneticisi işaretli kopyalar atlanır. | **Kapalı** |
-| **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur (komut, dosya adı ve son isteğin metni ekranda görünebilir); hiçbir şey dışarı gitmez. Ajan paneli: `claude-agents-panel`. | Açık |
+| **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur (ajan panelinde program ve dosya adı görünebilir); hiçbir şey dışarı gitmez. Ajan paneli: `claude-agents-panel`. | Açık |
 | **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir. https için ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. | Açık |
 | **Claude bildirim köprüsü** | `tools/di-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/DynamicIsland` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: istekler hız sınırlıdır (20 patlama, saniyede 5), izin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
 
@@ -298,13 +298,9 @@ Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturum
 
 Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber verilmeden değişebilir ya da kalkabilir; o durumda özellik yukarıdaki kurallarla kapanır ve kart yerel tahmine döner. Açmak: `di-config set claude-real-usage true` (onay penceresi yalnızca ayarlar penceresinde çıkar) ya da Ayarlar → Claude.
 
-**Açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kartın altında bir panel açılır; imleç çekilince kapanır. Kartın başlığında ayrıca `2 ajan` rozeti görünür. Panelde son 30 dakikada hareket eden her Claude Code oturumu (en fazla 6) için:
-- **proje adı** (çalışma klasörünün adı), durum noktası (turuncu = çalışıyor, gri = boşta) ve `çalışıyor` / `12 dk önce`,
-- **şu an ne yaptığı**: çalışan araç ve hedefi (`Bash · npm test`, `Edit · lib/x.js`), ya da Claude'un son yazdığı cümle; araç yanıt beklerken "çalışıyor" kalır,
-- Task aracıyla başlatılmış bir **alt ajan** çalışıyorsa `↳ Alt ajan çalışıyor`,
-- oturumda en son yazdığın istek (soluk).
+**Açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kartın altında bir panel açılır; imleç çekilince kapanır. Kartın başlığında ayrıca `2 ajan` rozeti görünür. Panelde son 30 dakikada hareket eden her Claude Code oturumu (en fazla 6) **tek satırda** görünür: durum noktası (turuncu = çalışıyor, gri = boşta), **proje adı** (çalışma klasörünün adı), **şu an ne yaptığı** ve `çalışıyor` / `12 dk önce`. Ne yaptığı kısa tutulur: komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı (`Edit · x.js`), diğer araçlarda aracın adı; araç yoksa `Alt ajan çalışıyor` ya da `Düşünüyor…`. Panel island'ı genişletmez, yalnızca aşağı uzatır.
 
-Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Komut ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `di-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
+Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `di-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
 
 **Kalibrasyon (yerel tahmin için):** Claude Code'da `/usage`'ın gösterdiği oturum yüzdesini bir kez gir; limit, yerelde sayılan tokenlarla o yüzde eşleşecek şekilde ayarlanır:
 

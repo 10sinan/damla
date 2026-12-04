@@ -13,7 +13,7 @@ import {IslandModule} from './base.js';
 import {_, _f, weekdayName} from '../lib/i18n.js';
 import {WINDOW_MS, addEntry, formatTokens, parseLine, splitDuration, windowStats} from '../lib/claudeUsage.js';
 import {untilReset} from '../lib/claudeQuota.js';
-import {IDLE_MAX_MS, listAgents, parseActivity, pruneAgents, rowBudget, updateAgent} from '../lib/claudeAgents.js';
+import {IDLE_MAX_MS, listAgents, parseActivity, pruneAgents, rowBudget, shortActivity, updateAgent} from '../lib/claudeAgents.js';
 import * as C from '../lib/constants.js';
 
 Gio._promisify(Gio.File.prototype, 'enumerate_children_async', 'enumerate_children_finish');
@@ -188,12 +188,14 @@ export default class ClaudeUsageModule extends IslandModule {
         return min < 1 ? _('idle') : _f('%s ago', _f('%s min', min));
     }
 
-    /** What the agent is doing right now, in one line. */
+    /** What the agent is doing right now, in a few words (lib/claudeAgents.js shortActivity). */
     _activityText(a) {
-        const tool = a.tool ? (a.target ? `${a.tool} · ${a.target}` : a.tool) : '';
-        if (a.state === 'working')
-            return a.text || tool || _('Thinking…');
-        return a.text || tool;
+        const act = shortActivity(a.tool, a.target);
+        if (act)
+            return act;
+        if (a.sub)
+            return _('Sub-agent running');
+        return a.state === 'working' ? _('Thinking…') : '';
     }
 
     /** Badge with the number of agents; the list itself is rebuilt only while the panel is open and something changed. */
@@ -207,7 +209,7 @@ export default class ClaudeUsageModule extends IslandModule {
             return;
         const list = all.slice(0, this._agentRows());
         const hidden = all.length - list.length;
-        const key = hidden + '\u0003' + list.map(a => [a.session, a.state, a.tool, a.target, a.text, a.prompt, a.sub,
+        const key = hidden + '\u0003' + list.map(a => [a.session, a.state, a.project, this._activityText(a),
             this._agoText(a)].join('\u0001')).join('\u0002');
         if (key === this._agentsKey)
             return;
@@ -237,31 +239,29 @@ export default class ClaudeUsageModule extends IslandModule {
         }
     }
 
+    /**
+     * One line per agent: dot, project, what it does, how long ago. The activity asks for
+     * no width of its own (min and natural width 0) and the project name is capped (CSS max-width):
+     * the card's width comes from the usage numbers above, the row only fills it. A long
+     * command used to widen the whole island.
+     */
     _agentRow(a) {
-        const row = new St.BoxLayout({style_class: 'di-agent', orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true});
-        const head = new St.BoxLayout({style_class: 'di-agent-head'});
-        head.add_child(new St.Widget({style_class: `di-agent-dot di-agent-dot-${a.state}`, width: 8, height: 8,
+        const row = new St.BoxLayout({style_class: 'di-agent', x_expand: true});
+        row.add_child(new St.Widget({style_class: `di-agent-dot di-agent-dot-${a.state}`, width: 7, height: 7,
             y_align: Clutter.ActorAlign.CENTER}));
-        const name = new St.Label({style_class: 'di-agent-name', text: a.project, x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER});
-        name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        head.add_child(name);
-        head.add_child(new St.Label({style_class: 'di-agent-ago', text: this._agoText(a),
-            y_align: Clutter.ActorAlign.CENTER}));
-        row.add_child(head);
-        const line = (cls, text) => {
-            if (!text)
-                return;
-            const l = new St.Label({style_class: cls, text, x_expand: true});
+        const label = (cls, text, expand) => {
+            const l = new St.Label({style_class: cls, text, x_expand: expand, y_align: Clutter.ActorAlign.CENTER});
+            if (expand)
+                l.set({min_width: 0, natural_width: 0});
             l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             l.clutter_text.set_single_line_mode(true);
             row.add_child(l);
+            return l;
         };
-        line('di-agent-act', this._activityText(a));
-        if (a.sub)
-            line('di-agent-sub', `↳ ${_('Sub-agent running')}`);
-        line('di-agent-prompt', a.prompt);
+        label('di-agent-name', a.project, false);
+        label('di-agent-act', this._activityText(a), true);
+        row.add_child(new St.Label({style_class: 'di-agent-ago', text: this._agoText(a),
+            y_align: Clutter.ActorAlign.CENTER}));
         return row;
     }
 
