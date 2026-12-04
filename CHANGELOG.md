@@ -11,6 +11,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 - **Claude ajan paneli sadeleşti:** kartın üstüne gelince açılan listede her ajan artık tek satır: durum noktası, proje, ne yaptığı, süre. Ham komut, Claude'un son cümlesi ve son isteğin metni gösterilmiyor; komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı. Uzun bir komut artık island'ı genişletmiyor (610 → 688 px oluyordu), panel yalnızca aşağı uzuyor. Kontrol: `tests/smoke-body.sh` "one line per agent", `tests/claudeagents.test.js` `commandProgram` / `shortActivity`.
 
+- **README kısaldı:** kısa bir tanıtım, kısa bir demo GIF'i, ekran görüntüleri (liquid glass ve Claude ajan paneli dahil) ve en altta kurulum. Ayrıntılı anlatım silinmedi, `docs/GUIDE.md`'ye taşındı.
+
 ### Düzeltmeler
 
 - **Blur my Shell:** liquid glass açıkken island açılınca panelin dinamik blur'u bozuluyordu. Cam artık `panelBox`'ı değil yalnızca `Main.panel`'i kopyalıyor, böylece Blur my Shell'in panel efekti ikinci kez çizilmiyor. `tests/headless-smoke.sh` başka bir kurulu eklentiyi sandbox'a bağlamak için `EXTRA_EXT` aldı; `tests/bms-body.sh` panelin island açılınca değişmediğini kontrol ediyor.
