@@ -90,11 +90,45 @@
     </key>
     <key name="liquid-glass" type="b">
       <default>false</default>
-      <summary>Liquid glass look: translucent body, lit gradient rim, soft shadows (overrides glass-strength)</summary>
+      <summary>Liquid glass look: the open island refracts what is behind it at its rim (shader); closed, a translucent body with a lit rim (overrides glass-strength)</summary>
     </key>
     <key name="liquid-glass-blur" type="b">
       <default>false</default>
-      <summary>Blur what is behind the island while it is open (only with liquid-glass)</summary>
+      <summary>Frosted glass: blur what is seen through the open island (only with liquid-glass)</summary>
+    </key>
+    <key name="liquid-glass-blur-radius" type="i">
+      <range min="2" max="30"/>
+      <default>10</default>
+      <summary>Frosted glass blur radius in px (liquid-glass-blur)</summary>
+    </key>
+    <key name="liquid-glass-refraction" type="i">
+      <range min="0" max="100"/>
+      <default>60</default>
+      <summary>Liquid glass: how strongly the rim bends what is behind it (0 = flat glass)</summary>
+    </key>
+    <key name="liquid-glass-rim" type="i">
+      <range min="8" max="48"/>
+      <default>24</default>
+      <summary>Liquid glass: width of the curved, light-bending rim in px</summary>
+    </key>
+    <key name="liquid-glass-tint" type="i">
+      <range min="0" max="100"/>
+      <default>40</default>
+      <summary>Liquid glass: how dark / opaque the open glass is (0 = fully clear)</summary>
+    </key>
+    <key name="liquid-glass-highlight" type="i">
+      <range min="0" max="100"/>
+      <default>50</default>
+      <summary>Liquid glass: strength of the light on the rim</summary>
+    </key>
+    <key name="liquid-glass-dispersion" type="i">
+      <range min="0" max="100"/>
+      <default>40</default>
+      <summary>Liquid glass: red / blue colour split where the rim bends the most</summary>
+    </key>
+    <key name="liquid-glass-preview" type="b">
+      <default>false</default>
+      <summary>Keep the centre island open to preview the liquid glass (set by the preferences window, reset on login)</summary>
     </key>
     <key name="spring" type="b">
       <default>true</default>

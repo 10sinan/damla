@@ -36,7 +36,12 @@ export const OSD_DURATION_MS = 1500;
 // Liquid glass look (setting liquid-glass)
 export const GLASS_BODY_ALPHA = 0.58;          // body opacity without blur (text must stay readable on any wallpaper)
 export const GLASS_BODY_ALPHA_BLUR = 0.42;     // lower: the blurred backdrop carries the contrast
-export const GLASS_BLUR_RADIUS = 14;           // px (sigma) of the backdrop blur behind an open island
+// Open island (lib/glass.js); the look itself comes from the liquid-glass-* settings
+export const GLASS_REFRACTION_PX_PER_STEP = 0.64;   // liquid-glass-refraction 0..100 -> 0..64 px
+export const GLASS_MIN_MARGIN = 16;            // px of backdrop always kept around the pill
+export const GLASS_SATURATION = 1.25;          // backdrop vibrancy
+export const GLASS_LIGHT_HOVER = 1.3;          // rim highlights brighten while hovered
+export const GLASS_BLEND_PX = 40;              // the pill is all glass this much taller than closed (cross-fade while morphing)
 export const GLASS_SHEEN = 0.14;               // share of white mixed into the top of the body
 export const GLASS_RIM_ALPHA = 0.55;           // brightness of the top edge; sides and bottom are fractions of it
 export const GLASS_RIM_HOVER = 1.25;           // edge brightens a little while hovered

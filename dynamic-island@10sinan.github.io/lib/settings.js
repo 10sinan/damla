@@ -1,9 +1,23 @@
 // GSettings -> plain config snapshot. Islands are rebuilt when settings
-// change (see extension.js), so nothing below needs to be live.
+// change (see extension.js), so nothing below needs to be live, except the
+// liquid glass look (readGlass), which extension.js hands to the islands live.
 
 import {themeFor} from './themes.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** The open liquid glass's look; these keys apply live (extension.js GLASS_LIVE_KEYS). */
+export function readGlass(settings) {
+    return {
+        refraction: settings.get_int('liquid-glass-refraction'),
+        rim: settings.get_int('liquid-glass-rim'),
+        tint: settings.get_int('liquid-glass-tint'),
+        blur: settings.get_boolean('liquid-glass-blur'),
+        blurRadius: settings.get_int('liquid-glass-blur-radius'),
+        highlight: settings.get_int('liquid-glass-highlight'),
+        dispersion: settings.get_int('liquid-glass-dispersion'),
+    };
+}
 
 export function readConfig(settings) {
     const accent = settings.get_string('accent-color');
@@ -30,6 +44,7 @@ export function readConfig(settings) {
         glassStrength: settings.get_int('glass-strength'),
         liquidGlass: settings.get_boolean('liquid-glass'),
         liquidGlassBlur: settings.get_boolean('liquid-glass-blur'),
+        glass: readGlass(settings),
         spring: settings.get_boolean('spring'),
         morphBlur: settings.get_boolean('morph-blur'),
 

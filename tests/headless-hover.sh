@@ -13,6 +13,15 @@
 #   C  a real visit (400 ms)                      -> must open
 #   D  deliberate excursions 14 px outside (450 ms period) -> at most 4 mode switches in 4 s
 #      (before the hysteresis: 18)
+#   E  the pointer leaves the open menu, collapse starts, and the pointer comes back into the
+#      (shrinking) MENU area while it is still closing   -> must stay closed; afterwards a new
+#      entry on the pill opens it again              (left / centre / right island)
+#   F  collapse starts, the pointer enters straight onto the PILL while closing -> reopens
+#   G  collapse starts, the pointer comes back into the menu area, then slides onto the pill
+#      while still closing (a new entry on the pill)  -> reopens
+#
+# Motion inside the hit box is modelled too: after each move the hovered island gets
+# _onPointerMotion() (if it has one) and reads the point through _pointerXY().
 #
 # Usage: tests/headless-hover.sh      Exit status 0 = all scenarios behave.
 set -u
@@ -58,14 +67,21 @@ for i in $(seq 1 60); do gnome-extensions info "$UUID" 2>/dev/null | grep -q "St
 ev "Main.overview.hide()" >/dev/null; sleep 5
 
 ev "
-const GLib = imports.gi.GLib, cc = $C;
+const GLib = imports.gi.GLib, ext = $EXT;
+global._I = id => ext._islands.find(i => i._id === id);
 global._p = [5, 600];
-global._sync = () => { const a = cc.actor, [x, y] = global._p; const inside = x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height; if (inside !== a.hover) a.hover = inside; };
-cc.actor.connect(\"notify::allocation\", () => global._sync());
-global._mv = (x, y) => { global._p = [x, y]; global._sync(); };
-global._rec = () => { const R = global._R = {modes: [], orig: cc._setMode.bind(cc)};
-  cc._setMode = (m, a) => { if (!R.modes.length || R.modes[R.modes.length - 1] !== m) R.modes.push(m); return R.orig(m, a); }; };
-global._stop = () => { cc._setMode = global._R.orig; return global._R.modes; };
+global._sync = () => { const [x, y] = global._p; for (const isl of ext._islands) { const a = isl.actor;
+  const inside = x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height; if (inside !== a.hover) a.hover = inside; } };
+for (const isl of ext._islands) { isl.actor.connect(\"notify::allocation\", () => global._sync()); isl._pointerXY = () => global._p; }
+global._mv = (x, y) => { global._p = [x, y]; global._sync(); for (const isl of ext._islands) if (isl.actor.hover) isl._onPointerMotion?.(); };
+global._rec = (id = \"center\") => { const cc = global._I(id); const R = global._R = {cc, modes: [], orig: cc._setMode};
+  cc._setMode = function (m, a) { if (!R.modes.length || R.modes[R.modes.length - 1] !== m) R.modes.push(m); return R.orig.call(cc, m, a); }; };
+global._stop = () => { delete global._R.cc._setMode; return global._R.modes; };
+global._closeThen = steps => { const cc = global._R.cc, inner = cc._setMode; global._E = {closing: null};
+  cc._setMode = function (m, a) { const r = inner.call(cc, m, a);
+    if (m === \"compact\" && global._E.closing === null) { global._E.closing = cc._phase === \"closing\" && !!cc._springTl;
+      for (const [ms, x, y] of steps) GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { global._mv(x, y); return GLib.SOURCE_REMOVE; }); }
+    return r; }; };
 global._osc = (ax, ay, bx, by, period, ms) => { let t = 0, at = false; global._mv(ax, ay);
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, period / 2, () => { t += period / 2; at = !at; at ? global._mv(bx, by) : global._mv(ax, ay); return t < ms ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE; }); };
 1" >/dev/null
@@ -95,6 +111,40 @@ park; open_island
 EB=$(ev "$C._rects.expanded.y + $C._rects.expanded.h")
 ev "global._rec(); global._osc($X, $((EB-10)), $X, $((EB+14)), 450, 4000); 1" >/dev/null; sleep 6
 at_most "mode switches in 4 s (was 18)" "$(ev "global._stop().length")" 4
+
+for ID in stats center qs; do
+    I="global._I(\"$ID\")"
+    [ "$(ev "!!$I")" = "true" ] || { echo "  FAIL island $ID missing"; FAILED=1; continue; }
+    PX=$(ev "$I._rects.compact.x + Math.round($I._rects.compact.w / 2)")
+    PY=$(ev "$I._rects.compact.y + Math.round($I._rects.compact.h / 2)")
+    pk() { ev "global._mv(5, 600); 1" >/dev/null; sleep 1.8; }
+    op() { ev "global._mv($PX, $PY); 1" >/dev/null; sleep 1.6; }
+    pk; op
+    EX=$(ev "$I._rects.expanded.x + Math.round($I._rects.expanded.w / 2)")
+    EB=$(ev "$I._rects.expanded.y + $I._rects.expanded.h")
+    MY=$((EB - 10))   # inside the open menu, well below the pill
+    OUT=$((EB + 40))  # beyond the exit slack
+
+    echo "E  [$ID] back into the menu area while closing"
+    ev "global._rec(\"$ID\"); global._closeThen([[40, $EX, $MY]]); global._mv($EX, $OUT); 1" >/dev/null; sleep 2.5
+    expect "[$ID] collapse was still running at re-entry" "$(ev "global._E.closing")" "true"
+    expect "[$ID] does not reopen" "$(ev "global._stop().join()")" "compact"
+    expect "[$ID] closed after the morph" "$(ev "$I.mode + \"/\" + $I.phase")" "compact/closed"
+    ev "global._mv($PX, $PY); 1" >/dev/null; sleep 0.6
+    expect "[$ID] a new entry on the pill opens it" "$(ev "$I.mode")" "expanded"
+
+    echo "F  [$ID] straight onto the pill while closing"
+    ev "global._rec(\"$ID\"); global._closeThen([[40, 5, 600], [60, $PX, $PY]]); global._mv($EX, $OUT); 1" >/dev/null; sleep 2
+    expect "[$ID] collapse was still running" "$(ev "global._E.closing")" "true"
+    expect "[$ID] reopens" "$(ev "$I.mode")" "expanded"
+    ev "global._stop(); 1" >/dev/null
+
+    echo "G  [$ID] menu area, then onto the pill, while closing"
+    ev "global._rec(\"$ID\"); global._closeThen([[30, $EX, $MY], [90, $PX, $PY]]); global._mv($EX, $OUT); 1" >/dev/null; sleep 2
+    expect "[$ID] reopens" "$(ev "$I.mode")" "expanded"
+    ev "global._stop(); 1" >/dev/null
+    pk
+done
 kill $PID; wait $PID 2>/dev/null
 echo "$([ $FAILED = 0 ] && echo PASS || echo FAILED)"
 exit $FAILED
