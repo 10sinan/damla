@@ -333,8 +333,9 @@ echo "   with a 20M limit: value=$(ev "$CL._value?.text") unit=$(ev "$CL._unit?.
 shot claude-card 600 0 720 640
 echo "   open agents panel (fake sessions; the hover itself cannot be simulated, the panel is opened directly):"
 echo "     closed at first: visible=$(ev "$CL._agentsBox.visible") badge=$(ev "$CL._agentBadge.visible")"
+W0=$(ev "Math.round($C._bg.width)")
 ev "$CL._agents.clear(); const n = Date.now(); \
-$CL._agents.set('a', {session: 'a', cwd: '/h/demo-app', t: n - 3000, subT: n - 2000, tool: {id: 't1', name: 'Bash', target: 'npm test'}, text: '', prompt: 'add a login page', pending: 't1'}); \
+$CL._agents.set('a', {session: 'a', cwd: '/h/demo-app', t: n - 3000, subT: n - 2000, tool: {id: 't1', name: 'Bash', target: 'cd /h/demo-app && NODE_ENV=test npm test -- --reporter verbose --grep a-very-long-pattern-that-used-to-widen-the-whole-island-by-eighty-pixels'}, text: '', prompt: 'add a login page', pending: 't1'}); \
 $CL._agents.set('b', {session: 'b', cwd: '/h/notes', t: n - 7 * 60000, subT: 0, tool: {id: 't2', name: 'Edit', target: 'lib/x.js'}, text: 'Done: tests pass', prompt: 'fix the bug', pending: null}); \
 $CL._renderAgents(); true" >/dev/null
 echo "     badge: '$(ev "$CL._agentBadge.text")' visible=$(ev "$CL._agentBadge.visible")"
@@ -342,6 +343,8 @@ ev "$CL._showAgents(); true" >/dev/null; sleep 0.6
 echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") rows=$(ev "$CL._agentsBox.get_n_children()")"
 echo "     rows: $(ev "JSON.stringify($CL._agentsBox.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
 echo "     card width stays in the island: $(ev "$CL._card.width <= $C._expandedInner.width")"
+sleep 1
+echo "     one line per agent, island no wider (long command): rows high=$(ev "JSON.stringify($CL._agentsBox.get_children().map(r => Math.round(r.height)))") width $W0 -> $(ev "Math.round($C._bg.width)") (expect rows < 30 / same width)"
 shot claude-agents 600 0 720 760
 # many sessions on this 1080 px screen: capped by the free height, the rest is counted
 ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(true); true" >/dev/null; sleep 0.3

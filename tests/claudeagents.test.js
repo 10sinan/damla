@@ -2,7 +2,7 @@
 // Which Claude Code sessions are active and what they are doing (from log lines).
 import {
     IDLE_MAX_MS, MAX_LISTED, ROW_PX, WORKING_MS, listAgents, parseActivity, projectName, pruneAgents, rowBudget,
-    shortPath, summarizeTool, updateAgent,
+    commandProgram, shortActivity, shortPath, summarizeTool, updateAgent,
 } from '../dynamic-island@10sinan.github.io/lib/claudeAgents.js';
 
 let failures = 0;
@@ -103,6 +103,18 @@ feed(agents, [mk('old', '/p/old', 0), mk('new', '/p/new', 3600 * 1000)]);
 pruneAgents(agents, T0 + 3600 * 1000 + 1000);
 check('forgotten after an hour', agents.size === 1 && agents.has('new'));
 check('projectName', projectName('/a/b/app/') === 'app' && projectName('') === '?' && projectName('/') === '/');
+
+print('shortActivity');
+check('bash: program only', shortActivity('Bash', 'sed -i s/a/b/ lib/x.js') === 'Bash · sed');
+check('bash: path to program cut', shortActivity('Bash', '/usr/bin/git status') === 'Bash · git');
+check('command: cd step skipped', commandProgram('cd ~/x && git status') === 'git');
+check('command: assignments skipped', commandProgram('FOO=1 BAR=/a/b make test') === 'make');
+check('command: odd first step, next one used', commandProgram('E=$(ls -d x@*) && sed -i s/a/b/ f') === 'sed');
+check('command: nothing plain', commandProgram('$(foo)') === '' && commandProgram('') === '');
+check('bash: empty command', shortActivity('Bash', '') === 'Bash');
+check('file tool: file name only', shortActivity('Edit', 'lib/island.js') === 'Edit · island.js');
+check('other tools: name only', shortActivity('Grep', 'foo.*bar') === 'Grep' && shortActivity('WebFetch', 'https://x') === 'WebFetch');
+check('no tool: nothing', shortActivity('', 'x') === '');
 
 print('rowBudget');
 check('big screen: capped at the maximum', rowBudget(5000) === MAX_LISTED);

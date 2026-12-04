@@ -170,7 +170,47 @@ export function pruneAgents(agents, now) {
     }
 }
 
-export const ROW_PX = 66;   // one agent row in the panel (name, activity, sub-agent, request), with spacing
+/**
+ * The program a shell command runs: the first plain word of the first step that is not
+ * `cd`, skipping `VAR=value` assignments and flags ("cd x && FOO=1 git status" -> git).
+ */
+export function commandProgram(cmd) {
+    for (const step of String(cmd ?? '').split(/&&|\|\||[;|]/)) {
+        for (const word of step.trim().split(/\s+/)) {
+            if (/^[A-Za-z_]\w*=/.test(word))
+                continue;
+            if (!/^[\w./+-]+$/.test(word) || word.startsWith('-'))
+                break;
+            const prog = word.split('/').pop();
+            if (prog && prog !== 'cd')
+                return prog;
+            break;
+        }
+    }
+    return '';
+}
+
+/**
+ * The agent's current tool call for its one-line row in the panel: the tool, and for a
+ * command its program, for a file tool the file name. Never more: the full command or
+ * path made the row wide enough to widen the whole island.
+ */
+export function shortActivity(tool, target) {
+    if (!tool)
+        return '';
+    const t = String(target ?? '').trim();
+    if (tool === 'Bash') {
+        const prog = commandProgram(t);
+        return prog ? `Bash · ${prog}` : 'Bash';
+    }
+    if (['Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
+        const file = t.split('/').pop();
+        return file ? `${tool} · ${file}` : tool;
+    }
+    return tool;
+}
+
+export const ROW_PX = 26;   // one agent row in the panel (dot, project, activity, time), with spacing
 
 /** How many rows fit in `availablePx` of screen height (at least 1, at most `max`). */
 export function rowBudget(availablePx, rowPx = ROW_PX, max = MAX_LISTED) {

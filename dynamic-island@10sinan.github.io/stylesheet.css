@@ -1048,22 +1048,21 @@
 }
 
 .di-agents {
-    spacing: 6px;
+    spacing: 4px;
     margin-top: 10px;
     padding-top: 8px;
-    border-top: 1px solid rgba(217, 119, 87, 0.28);
+    border-top: 1px solid rgba(217, 119, 87, 0.22);
 }
 
+/* one line per agent: dot, project, activity, time */
 .di-agent {
-    spacing: 1px;
-}
-
-.di-agent-head {
-    spacing: 7px;
+    spacing: 9px;
+    min-height: 22px;
 }
 
 .di-agent-dot {
     border-radius: 4px;
+    margin-left: 2px;
 }
 
 .di-agent-dot-working {
@@ -1078,30 +1077,18 @@
     font-size: 9.5pt;
     font-weight: 700;
     color: #ffffff;
+    max-width: 150px;
+}
+
+.di-agent-act {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.55);
 }
 
 .di-agent-ago {
     font-size: 8.5pt;
+    font-feature-settings: "tnum";
     color: rgba(240, 190, 170, 0.80);
-}
-
-.di-agent-act {
-    font-family: monospace;
-    font-size: 8.5pt;
-    color: rgba(255, 255, 255, 0.88);
-    margin-left: 15px;
-}
-
-.di-agent-sub {
-    font-size: 8.5pt;
-    color: #f0b49e;
-    margin-left: 15px;
-}
-
-.di-agent-prompt {
-    font-size: 8.5pt;
-    color: rgba(255, 255, 255, 0.50);
-    margin-left: 15px;
 }
 
 .di-agent-empty {
