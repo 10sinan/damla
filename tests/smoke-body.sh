@@ -288,6 +288,20 @@ echo "   dragging, pointer outside: mode=$(ev "$Q.mode")"
 ev "$Q._hold(false); true" >/dev/null; sleep 0.8
 echo "   drag released: mode=$(ev "$Q.mode")"
 
+echo "== a click that resizes the open panel does not replay the opening blur"
+dset morph-blur true; sleep 1.5
+ev "$Q.actor.hover = true; true" >/dev/null; sleep 2
+ev "globalThis.__maxBlur = 0; globalThis.__fid = global.stage.connect('after-paint', () => { const fx = $Q._expandedBox.get_effect('di-blur'); if (fx) __maxBlur = Math.max(__maxBlur, fx.radius); }); true" >/dev/null
+H0="$(ev "$Q._bg.height")"
+ev "const k = $Q._expandedInner.get_children(); k[k.length - 1].hide(); $Q._requestExpandedRelayout(); true" >/dev/null; sleep 1.2
+ev "const k = $Q._expandedInner.get_children(); k[k.length - 1].show(); $Q._requestExpandedRelayout(); true" >/dev/null; sleep 1.2
+echo "   re-measure: height $H0 -> $(ev "$Q._bg.height") content blur=$(ev "__maxBlur") open=$(ev "$Q.mode") (expect 0 / expanded)"
+ev "$Q.actor.hover = false; true" >/dev/null; sleep 2
+ev "__maxBlur = 0; $Q.actor.hover = true; true" >/dev/null; sleep 1.5
+echo "   real open still blurs: $(ev "__maxBlur > 0") (expect true)"
+ev "global.stage.disconnect(__fid); $Q.actor.hover = false; true" >/dev/null; sleep 1.5
+gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" morph-blur; sleep 1.5
+
 echo "== music (fake MPRIS player: red cover, then blue)"
 MU="$C._modules.find(m => m.constructor.id === 'music')"
 PRE_W="$(ev "Math.round($C.actor.width)")"
@@ -758,11 +772,12 @@ echo
 
 echo "== $CYCLES disable/enable cycles (liquid glass + backdrop blur on, center island open at each disable)"
 dset liquid-glass true; dset liquid-glass-blur true; sleep 1.5
-# live backdrop-blur effects anywhere on the stage, and the glass-only helper actors
-GFX="(() => { const w = a => (a.get_effect?.('di-glass-blur') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
+# live refracted-glass effects anywhere on the stage (shown or not), and the glass-only helper actors
+GFX="(() => { const w = a => (a.get_effect?.('di-liquid-glass') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
+GVIS="(() => { const w = a => (a.get_effect?.('di-liquid-glass') && a.visible ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 GACT="(() => { const w = a => (a.has_style_class_name?.('di-glass-rim') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 ev "$C.actor.hover = true; true" >/dev/null; sleep 1.5
-echo "   glass on, island open: blur effects=$(ev "$GFX") (expect 1) rim actors=$(ev "$GACT") (expect 3, one per island)"
+echo "   glass on, island open: glass layers=$(ev "$GFX") shown=$(ev "$GVIS") (expect 3, one per island / 1) rim actors=$(ev "$GACT") (expect 3)"
 ev "$C.actor.hover = false; true" >/dev/null; sleep 1.5
 echo "   before: $(ev "$COUNTS")"
 for i in $(seq 1 "$CYCLES"); do
@@ -773,10 +788,10 @@ done
 sleep 3
 gnome-extensions info "$UUID" | grep -E "State"
 echo "   after:  $(ev "$COUNTS")"
-echo "   after cycles (islands rebuilt, closed): blur effects=$(ev "$GFX") (expect 0) rim actors=$(ev "$GACT") (expect 3)"
+echo "   after cycles (islands rebuilt, closed): glass layers=$(ev "$GFX") shown=$(ev "$GVIS") (expect 3 / 0) rim actors=$(ev "$GACT") (expect 3)"
 gnome-extensions disable "$UUID"; sleep 1
 echo "== disabled"
-echo "   liquid glass leftovers: blur effects=$(ev "$GFX") rim actors=$(ev "$GACT") (expect 0 and 0)"
+echo "   liquid glass leftovers: glass layers=$(ev "$GFX") rim actors=$(ev "$GACT") (expect 0 and 0)"
 echo "   chrome: $(ev "JSON.stringify({uiGroup: Main.layoutManager.uiGroup.get_n_children(), tracked: Main.layoutManager._trackedActors.length})")"
 echo "   slots restored: $(ev "$SLOTS")"
 echo "   osd restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.osdWindowManager, 'showAll')") tray restored=$(ev "Main.messageTray.translation_y === 0 && Main.messageTray.opacity === 255") shortcut restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.panel, 'toggleQuickSettings')") modal released=$(ev "Main.modalCount === $MODAL0")"

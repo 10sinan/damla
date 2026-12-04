@@ -20,7 +20,7 @@ import {AutoPowerSaver} from './lib/powerPolicy.js';
 import {ClaudeNotifier} from './lib/claudeNotifier.js';
 import {ClaudeQuotaWatch} from './lib/claudeQuotaWatch.js';
 import {RealQuota} from './lib/claudeRealQuota.js';
-import {readConfig} from './lib/settings.js';
+import {readConfig, readGlass} from './lib/settings.js';
 import {setLanguage} from './lib/i18n.js';
 import {LOG_PREFIX, REBUILD_DEBOUNCE_MS} from './lib/constants.js';
 import {CENTER_FIXED, CENTER_MODULES, QS_FIXED, QS_MODULES, STATS_FIXED, STATS_MODULES} from './modules/index.js';
@@ -29,6 +29,11 @@ const STAT_IDS = ['cpu', 'ram', 'temp', 'net', 'battery'];
 const LAYOUT_VERSION = 7;
 // Written by the extension itself; changing them must not rebuild the islands.
 const INTERNAL_KEYS = new Set(['meeting-dnd-active', 'layout-version']);
+// The open liquid glass's look: applied to the islands live, no rebuild (Island.setGlassConfig).
+const GLASS_LIVE_KEYS = new Set(['liquid-glass-blur', 'liquid-glass-blur-radius', 'liquid-glass-refraction',
+    'liquid-glass-rim', 'liquid-glass-tint', 'liquid-glass-highlight', 'liquid-glass-dispersion']);
+const PREVIEW_KEY = 'liquid-glass-preview';
+const PREVIEW_DELAY_MS = 400;   // a freshly built island needs its first layout before it can open
 
 export default class DynamicIslandExtension extends Extension {
     enable() {
@@ -36,9 +41,18 @@ export default class DynamicIslandExtension extends Extension {
         this._features = [];
         this._settings = this.getSettings();
         this._migrate();
+        this._settings.set_boolean(PREVIEW_KEY, false);   // a preview never outlives a session
+        this._previewId = 0;
         this._settingsId = this._settings.connect('changed', (_s, key) => {
-            if (!INTERNAL_KEYS.has(key))
+            if (GLASS_LIVE_KEYS.has(key)) {
+                const glass = readGlass(this._settings);
+                for (const island of this._islands)
+                    island.setGlassConfig(glass);
+            } else if (key === PREVIEW_KEY) {
+                this._syncPreview();
+            } else if (!INTERNAL_KEYS.has(key)) {
                 this._scheduleRebuild();
+            }
         });
         this._clip = null;
         this._caffeine = new Caffeine();   // survives island rebuilds
@@ -51,6 +65,10 @@ export default class DynamicIslandExtension extends Extension {
         if (this._rebuildId) {
             GLib.Source.remove(this._rebuildId);
             this._rebuildId = 0;
+        }
+        if (this._previewId) {
+            GLib.Source.remove(this._previewId);
+            this._previewId = 0;
         }
         this._settings?.disconnect(this._settingsId);
         this._restoreQuickSettingsShortcut();
@@ -214,6 +232,25 @@ export default class DynamicIslandExtension extends Extension {
         s.set_int('layout-version', LAYOUT_VERSION);
     }
 
+    /** Preferences "Preview": hold the centre island open while the setting is on. */
+    _syncPreview(delayed = false) {
+        if (this._previewId) {
+            GLib.Source.remove(this._previewId);
+            this._previewId = 0;
+        }
+        const apply = () => this._islands.find(i => i._id === 'center')
+            ?.setPreview(this._settings.get_boolean(PREVIEW_KEY));
+        if (!delayed) {
+            apply();
+            return;
+        }
+        this._previewId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PREVIEW_DELAY_MS, () => {
+            this._previewId = 0;
+            apply();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _scheduleRebuild() {
         if (this._rebuildId)
             GLib.Source.remove(this._rebuildId);
@@ -221,6 +258,8 @@ export default class DynamicIslandExtension extends Extension {
             this._rebuildId = 0;
             this._teardown();
             this._build(false);
+            if (this._settings.get_boolean(PREVIEW_KEY))
+                this._syncPreview(true);   // e.g. liquid glass switched on while previewing
             return GLib.SOURCE_REMOVE;
         });
     }

@@ -22,6 +22,14 @@ glib-compile-schemas "$HERE/$UUID/schemas"
 EXT_DIR="$SANDBOX/data/gnome-shell/extensions"
 mkdir -p "$EXT_DIR/$HELPER" "$SANDBOX/config" "$SANDBOX/cache"
 ln -s "$HERE/$UUID" "$EXT_DIR/$UUID"
+# EXTRA_EXT=<uuid>: also link one of YOUR installed extensions (read-only symlink) for
+# compatibility checks, e.g. EXTRA_EXT=blur-my-shell@aunetx BODY=tests/bms-body.sh
+export EXTRA_EXT="${EXTRA_EXT:-}" EXTRA_DIR=""
+if [ -n "$EXTRA_EXT" ]; then
+    EXTRA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$EXTRA_EXT"
+    [ -d "$EXTRA_DIR" ] || { echo "EXTRA_EXT not installed: $EXTRA_DIR" >&2; exit 1; }
+    ln -s "$EXTRA_DIR" "$EXT_DIR/$EXTRA_EXT"
+fi
 cat > "$EXT_DIR/$HELPER/metadata.json" <<EOF
 {"uuid": "$HELPER", "name": "test helper", "description": "test only", "shell-version": ["50"]}
 EOF

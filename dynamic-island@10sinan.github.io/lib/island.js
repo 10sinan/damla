@@ -29,6 +29,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as C from './constants.js';
 import {Disposer} from './disposer.js';
 import {PanelSlot} from './panelSlot.js';
+import {LiquidGlass} from './glass.js';
 import {History} from './history.js';
 import {hexToRgb, mix} from './color.js';
 import {SpringGroup} from './spring.js';
@@ -45,7 +46,6 @@ function isCancelled(e) {
     return e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) ?? false;
 }
 
-const GLASS_BLUR_FX = 'di-glass-blur';
 const OUTLINE_MARGIN = 8;   // px around the pill for the wavy line + glow
 
 function sameRect(a, b) {
@@ -183,12 +183,15 @@ export class Island {
 
         this._bg = new St.Widget({style_class: `di-island di-island-${this._id}`});
         this._content = new St.Widget();
-        this._rim = this._shadow = null;
+        this._rim = this._shadow = this._glass = null;
         if (this._cfg.liquidGlass) {
             // soft outer shadow: St's own box-shadow paints a hard square past the rounded corners
             this._shadow = new St.DrawingArea({reactive: false});
             this._shadow.connect('repaint', () => this._paintGlassShadow());
             this._root.add_child(this._shadow);
+            // refracted backdrop of the open island (lib/glass.js); hidden while compact
+            this._glass = new LiquidGlass(this._cfg.glass);
+            this._root.add_child(this._glass.actor);
         }
         this._root.add_child(this._bg);
         if (this._cfg.liquidGlass) {
@@ -316,7 +319,11 @@ export class Island {
             d.connect(panelBox, sig, () => this._onSlotChanged());
 
         // Islands stay visible in the overview (the panel does too); keep them compact.
-        d.connect(Main.overview, 'showing', () => this._collapseAll());
+        d.connect(Main.overview, 'showing', () => {
+            this._collapseAll();
+            this._syncGlass();
+        });
+        d.connect(Main.overview, 'hidden', () => this._syncGlass());
 
         // Fullscreen visibility is toggled by the layout manager.
         d.connect(this.actor, 'notify::visible', () => {
@@ -342,6 +349,8 @@ export class Island {
             this._shadow.set_position(bg.x - m, bg.y - m);
             this._shadow.set_size(Math.max(1, bg.width + 2 * m), Math.max(1, bg.height + 2 * m));
         }
+        this._updateGlassGeometry();
+        this._blendGlass();
         if (this._outline) {
             const m = OUTLINE_MARGIN;
             this._outline.set_position(bg.x - m, bg.y - m);
@@ -410,23 +419,32 @@ export class Island {
     }
 
     /**
-     * Backdrop blur behind the glass (settings liquid-glass + liquid-glass-blur). It exists only
-     * while the island is open: compact sits on the black panel (nothing to blur, so no cost) and
-     * the effect is removed completely when it collapses. Shell.BlurEffect is a plain rectangle,
-     * so the very corners of an open island blur a few pixels more than the rounded body covers.
+     * Refracted glass behind the open island (setting liquid-glass, lib/glass.js). It exists
+     * only while the island is open or still closing: compact sits on the panel, where the
+     * cheap CSS body looks the same. Not in the overview, where the windows are hidden.
      */
-    _syncGlassBlur() {
-        if (!this._bg || this._actorGone)
+    _syncGlass() {
+        const g = this._glass;
+        if (!g || !this._bg || this._actorGone)
             return;
-        const want = !!this._rim && this._cfg.liquidGlassBlur && this._mode !== 'compact';
-        const has = !!this._bg.get_effect(GLASS_BLUR_FX);
-        if (want && !has) {
-            this._bg.add_effect_with_name(GLASS_BLUR_FX, new Shell.BlurEffect({
-                mode: Shell.BlurMode.BACKGROUND, radius: C.GLASS_BLUR_RADIUS, brightness: 1,
-            }));
-        } else if (!want && has) {
-            this._bg.remove_effect_by_name(GLASS_BLUR_FX);
-        }
+        const want = !Main.overview.visible && (this._mode !== 'compact' || this._phase === 'closing');
+        if (g.active === want)
+            return;
+        g.active = want;
+        this._updateGlassGeometry();
+        this._blendGlass();
+        this._bgStyle = null;   // the CSS body steps aside for the shader (and back)
+        this._applyBgStyle();
+    }
+
+    _updateGlassGeometry() {
+        const g = this._glass, bg = this._bg;
+        if (!g?.active || !bg || !this._hb)
+            return;
+        g.setGeometry({
+            x: bg.x, y: bg.y, w: bg.width, h: bg.height, radius: this._radius ?? 0,
+            stageX: this._hb.x + bg.x, stageY: this._hb.y + bg.y,
+        });
     }
 
     /** Rings of falling alpha just outside the pill (never inside it: the body is translucent). */
@@ -576,11 +594,61 @@ export class Island {
         const lit = hover ? C.GLASS_RIM_HOVER : 1;
         const edge = (k, c = tint) => rgba(c, Math.min(1, C.GLASS_RIM_ALPHA * k * lit));
         const rimStyle = `${rad} border-width: 1px; border-top-color: ${edge(1, white)}; border-left-color: ${edge(0.45)}; border-right-color: ${edge(0.45)}; border-bottom-color: ${edge(0.18)};`;
+        // the open glass gets the same colours; the CSS body below stays styled, so the
+        // two can cross-fade while the pill grows out of / shrinks into the panel
+        if (this._glass?.active)
+            this._applyOpenGlassStyle(base, top, tint, hover);
         const style = bgStyle + '|' + rimStyle;
         if (style !== this._bgStyle) {
             this._bgStyle = style;
             this._bg.set_style(bgStyle);
             this._rim.set_style(rimStyle);
+        }
+    }
+
+    /**
+     * Open island: the shader (lib/glass.js) paints body, tint and rim. Same colours as the
+     * closed glass, a lighter tint: the refracted backdrop is the point. _blendGlass decides
+     * how much of it shows over the CSS body.
+     */
+    _applyOpenGlassStyle(base, top, rimTint, hover) {
+        const A = this._glass.tint;
+        const v = (c, a) => [c.r / 255, c.g / 255, c.b / 255, a];
+        const bt = this._bodyTint;
+        this._glass.setStyle({
+            a: bt ? v(bt.a, A) : v(top, Math.min(1, A + 0.08)),
+            b: bt ? v(bt.b, A) : v(base, A),
+            horizontal: !!bt,
+            rim: [rimTint.r / 255, rimTint.g / 255, rimTint.b / 255],
+            hover,
+        });
+    }
+
+    /**
+     * Cross-fade between the closed CSS body and the refracted glass. Switching at once
+     * popped: at panel height the glass bends the wallpaper below the panel into the pill's
+     * lower edge. The share follows the pill's height above its closed height (fully glass
+     * GLASS_BLEND_PX taller), while morphing and at rest alike: a thin activity (volume
+     * OSD, a pill hardly taller than closed) stays CSS. Going all glass once the morph
+     * rested popped in a sliver of glass whose rim bent the panel's lower edge into it,
+     * and popped back when the activity ended.
+     */
+    _blendGlass() {
+        const g = this._glass, bg = this._bg;
+        if (!g || !bg || !this._rim)
+            return;
+        let k = 0;
+        if (g.active) {
+            const h0 = this._rects?.compact?.h ?? bg.height;
+            const t = Math.max(0, Math.min(1, (bg.height - h0) / C.GLASS_BLEND_PX));
+            k = t * t * (3 - 2 * t);
+        }
+        const glass = Math.round(255 * k), css = 255 - glass;
+        if (g.actor.opacity !== glass)
+            g.actor.opacity = glass;
+        if (bg.opacity !== css) {
+            bg.opacity = css;
+            this._rim.opacity = css;
         }
     }
 
@@ -720,6 +788,30 @@ export class Island {
         if (button !== Clutter.BUTTON_SECONDARY)
             this._activity?.onClick?.();
         this.endActivity(false);
+    }
+
+    /**
+     * New look settings for the open liquid glass (cfg.glass, lib/settings.js), applied live:
+     * nothing is rebuilt, an open island stays open.
+     */
+    setGlassConfig(glass) {
+        if (this._destroyed)
+            return;
+        this._cfg.glass = glass;
+        this._cfg.liquidGlassBlur = glass.blur;   // the closed body's alpha follows it too
+        this._glass?.configure(glass);
+        this._bgStyle = null;
+        this._applyBgStyle();
+    }
+
+    /** Preferences window "Preview": hold the island open (setting liquid-glass-preview). */
+    setPreview(on) {
+        if (this._destroyed || this._actorGone || !!this._preview === on)
+            return;
+        this._preview = on;
+        this._hold(on);
+        if (on)
+            this._setMode('expanded');
     }
 
     /** A control inside the panel is being dragged (slider): keep the island open. */
@@ -1011,6 +1103,7 @@ export class Island {
             box.set_position(r.x - hb.x, r.y - hb.y);
             box.set_size(r.w, r.h);
         }
+        this._updateGlassGeometry();   // the pill's place on the stage moved with the hit box
     }
 
     /** Snap to the current mode's geometry (no animation). */
@@ -1047,7 +1140,6 @@ export class Island {
         this._mode = mode;
         if (mode !== 'compact')
             this._staleHover = false;
-        this._syncGlassBlur();
 
         // Where the pill is right now (mid-animation values included).
         const from = this._hb
@@ -1066,7 +1158,8 @@ export class Island {
             // Hit box covers start and end for the whole morph (also while closing: the
             // shell recomputes the input region once; _onHover ignores entries off the pill).
             this._setHitbox(this._hitboxFor([from, to], f));
-            this._springTo(from, to, growing, duration, mode);
+            // same mode = re-measure (a drawer / sub-page changed the content size)
+            this._springTo(from, to, growing, duration, mode, prev === mode);
         } else {
             this._stopSpring();
             this._settle();
@@ -1077,6 +1170,7 @@ export class Island {
             this._phase = animating ? 'closing' : 'closed';
         else
             this._phase = 'closed';   // activity
+        this._syncGlass();
 
         // Cross-fade the content boxes (each already at its final place).
         for (const m of ['compact', 'expanded', 'activity']) {
@@ -1191,7 +1285,7 @@ export class Island {
      * while another is running keeps the pill's current speed, so quick
      * hover in/out turns around smoothly instead of jumping.
      */
-    _springTo(from, to, growing, durationMs, mode) {
+    _springTo(from, to, growing, durationMs, mode, remeasure = false) {
         const g = this._springs ??= new SpringGroup(['x', 'y', 'w', 'h']);
         const bouncy = this._cfg.spring;
         // response ~ the configured duration; growing may bounce a little,
@@ -1201,10 +1295,15 @@ export class Island {
         if (!this._springTl)
             g.reset(from);
         g.retarget(to);
-        this._blurTarget = this._cfg.morphBlur ? this._boxFor(mode) : null;
-        this._blurT0 = GLib.get_monotonic_time();
-        this._blurMs = Math.max(160, durationMs * C.MORPH_BLUR_SHARE);
-        this._setupBlur();
+        // The content blur belongs to opening / closing. A re-measure only resizes the pill:
+        // blurring the content again made a click in the panel look like a reload. A morph
+        // that is still running keeps the blur it started with.
+        if (!remeasure) {
+            this._blurTarget = this._cfg.morphBlur ? this._boxFor(mode) : null;
+            this._blurT0 = GLib.get_monotonic_time();
+            this._blurMs = Math.max(160, durationMs * C.MORPH_BLUR_SHARE);
+            this._setupBlur();
+        }
 
         if (this._springTl)
             return;
@@ -1249,6 +1348,12 @@ export class Island {
         const v = g.values();
         this._rects = rects;
         this._setHitbox(this._hitboxFor([{x: v.x, y: v.y, w: v.w, h: v.h}, to], f));
+        // The hit box (and with it the pill's parent) moved; the pill was placed for this
+        // frame against the old one. Put it back where it is on screen, or it jumps sideways
+        // for a frame while opening.
+        const hb = this._hb;
+        this._bg.set_position(v.x - hb.x, v.y - hb.y);
+        this._updateGlassGeometry();
         g.retarget(to, true);
         return true;
     }
@@ -1261,8 +1366,11 @@ export class Island {
             this._phase = 'open';
         else if (this._phase === 'closing')
             this._phase = 'closed';
-        if (!this._destroyed && !this._actorGone)
+        if (!this._destroyed && !this._actorGone) {
             this._settle();
+            this._syncGlass();   // a finished close hands back to the CSS body
+            this._blendGlass();  // the spring rested: the share follows the final height
+        }
     }
 
     _stopSpring() {
@@ -1621,7 +1729,8 @@ export class Island {
 
         this._stopSpring();
         this._removeOutline();
-        this._bg.remove_effect_by_name(GLASS_BLUR_FX);
+        this._glass?.destroy();
+        this._glass = null;
         this._bg.remove_all_transitions();
         this.actor.remove_all_transitions();
         Main.layoutManager.removeChrome(this.actor);

@@ -108,8 +108,22 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 
 - **Hover:** Üstüne gelince hemen, yaylanarak açılır. İmleç çekilince 150 ms sonra kapanır. İmleç yokken 5 sn sonra kendiliğinden kapanır.
 - **Liquid glass:** Island gövdesi yarı saydam cam gibidir: arkası görünür, üstte hafif parlama ve ışıklı bir kenar çizgisi olur. Gücü `glass-strength` (0-100, varsayılan 60) ile ayarlanır; `0` eski düz siyah gövdedir. Müzik çalarken albüm renkleri de camın içinden görünür.
-- **Liquid glass görünümü (`liquid-glass`, varsayılan KAPALI):** Yarı saydam gövde, üstü parlak 1 px gradyan kenar, hafif iç gölge ve ince dış gölge. Yalnızca stil; mevcut temalar ve albüm renkleri aynen çalışır (albüm rengi gövdeyi ve kenarı boyar). Açıkken `glass-strength`'i geçersiz kılar.
-  - **Arka plan bulanıklığı (`liquid-glass-blur`, varsayılan KAPALI):** Yalnızca ada **açıkken** `Shell.BlurEffect` (BACKGROUND) eklenir, kapanınca `remove_effect` ile tamamen kaldırılır (kapalı ada siyah panelin üstündedir, bulanıklaştırılacak bir şey yok). Bilinen sınır: `Shell.BlurEffect` düz dikdörtgendir, açık adanın köşelerinde yuvarlak gövdenin dışında birkaç piksel de bulanık kalır. Dış gölge `St` `box-shadow`'u yerine Cairo ile çizilir, çünkü `St` yuvarlak köşenin dışına kare gölge basıyordu; iç gölge `box-shadow` ile denendi ama her karede yeniden üretildiği için hover animasyonunu ~3,7 kat yavaşlattı, bu yüzden kenar renk gradyanı + gövde gradyanı kullanıldı.
+- **Liquid glass görünümü (`liquid-glass`, varsayılan KAPALI):** Island **açıkken** gövde gerçek bir cam parçası gibi davranır: arkasındaki pencerelerin, duvar kağıdının ve panelin canlı bir kopyası (`Clutter.Clone`) bir GLSL shader'dan (`lib/glass.js`) geçer. Kenara yaklaştıkça arka plan kavisli bir cam kenarından bakılıyormuş gibi bükülür (kırılma), en çok büküldüğü yerde kırmızı ve mavi hafifçe ayrışır, sol üstten gelen ışık kenarda parlama ve ince bir parlak çizgi bırakır. Yuvarlak köşeler shader'da kenar yumuşatmalı olarak kesilir. Temalar ve albüm renkleri camın tonu olarak aynen çalışır. Kapalı (compact) island panelin üstünde durduğu için bükecek bir şey yoktur; orada eski ucuz görünüm kalır (yarı saydam gövde, üstü parlak 1 px kenar) ve kopya gizlenir, maliyeti olmaz. Overview'da cam kapanır. Açıkken `glass-strength`'i (Ayarlar'da "Klasik cam gücü") geçersiz kılar.
+  - **Görünüm ayarları** (Ayarlar → Genel → *Liquid glass*, ya da `di-config`). Hepsi **anında** uygulanır, island yeniden kurulmaz (`extension.js` `GLASS_LIVE_KEYS` → `Island.setGlassConfig` → `LiquidGlass.configure`):
+
+    | ayar | aralık (varsayılan) | ne yapar |
+    |---|---|---|
+    | `liquid-glass-refraction` | 0–100 (60) | kenarın arkasını ne kadar büktüğü; 0 = düz cam |
+    | `liquid-glass-rim` | 8–48 px (24) | bükülen kenar bandının genişliği |
+    | `liquid-glass-tint` | 0–100 (40) | camın koyuluğu; açık arka planda yazı okunurluğu |
+    | `liquid-glass-highlight` | 0–100 (50) | kenardaki ışık |
+    | `liquid-glass-dispersion` | 0–100 (40) | kenarda kırmızı / mavi ayrışma |
+    | `liquid-glass-blur` | açık/kapalı (kapalı) | **Buzlu cam:** camın içinden görüneni bulanıklaştırır (`Shell.BlurEffect`, ACTOR modunda, kırılmadan önce) |
+    | `liquid-glass-blur-radius` | 2–30 px (10) | buzlu camın bulanıklık miktarı |
+
+    **Hazır ayarlar** (yalnızca Ayarlar penceresinde): *Berrak*, *Buzlu*, *Güçlü*, *Sade*; değerler hiçbirine uymuyorsa *Özel* görünür. **Önizle** anahtarı Ayarlar penceresi açıkken orta island'ı açık tutar, böylece kaydırıcıların etkisi anında görülür. Pencere kapanınca ve her girişte kendiliğinden kapanır (`liquid-glass-preview`).
+  - **Blur my Shell ile:** kopya `panelBox`'ı değil yalnızca `Main.panel`'i içerir. Blur my Shell panel blur'unu `panelBox`'a, `Main.panel`'in yanına koyar ve bu efekt çizildiği tamponu okur; camın içinde ikinci kez çizilince gerçek panelin blur'unu bozuyordu. Uyumluluk kontrolü: `EXTRA_EXT=blur-my-shell@aunetx BODY=tests/bms-body.sh tests/headless-smoke.sh 1 <klasör>` (headless'ta BMS blur'u yazılım GL'de çalışmadığı için yalnızca panelin island açılınca değişmediğini doğrular).
+  - Bilinen sınır: kopya yalnızca pencereleri, duvar kağıdını ve paneli içerir; dock gibi diğer shell öğeleri ve yan yana duran öbür island'lar camın içinde görünmez. Dış gölge `St` `box-shadow`'u yerine Cairo ile çizilir, çünkü `St` yuvarlak köşenin dışına kare gölge basıyordu.
 - **Ayarlar:** Hepsi `di-config` terminal arayüzünden değiştirilir ve **anında** uygulanır.
 - **Gizlenme:** Tam ekran uygulamalarda panelle birlikte gizlenir. Etkinlikler ekranında görünür kalır.
 - **Veri okuma:** Veriler `/proc`, `/sys` ve shell servisleri (Gvc, NetworkManager, GnomeBluetooth, PowerProfiles) üzerinden **asenkron** okunur; ana thread bloklanmaz.
@@ -433,7 +447,8 @@ tests/
 ├── tui.test.py            # di-config'i sahte terminalde tuşlarla sürer
 ├── headless-smoke.sh      # izole headless shell başlatır
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
-└── glass-body.sh          # liquid glass kontrolleri; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
+├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
+└── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
 
 ## Yeni modül ekleme (örn. hava durumu, takvim etkinlikleri)

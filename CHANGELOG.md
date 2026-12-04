@@ -4,8 +4,17 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Değişenler
+
+- **Liquid glass yeniden yazıldı:** açık island artık "kenarına çizgi çekilmiş bulanık panel" değil, kenarında arkasını büken bir cam. Pencerelerin, duvar kağıdının ve panelin canlı kopyası bir shader'dan geçiyor: kenarda kırılma, hafif renk ayrışması, yönlü ışık parlaması, kenar yumuşatmalı yuvarlak köşe (`lib/glass.js`). Eski "köşelerde birkaç piksel taşan bulanıklık" sınırı da kalktı. `liquid-glass-blur` artık **Buzlu cam**: aynı camın içinden görüneni bulanıklaştırır. Kapalı island'ın görünümü değişmedi.
+- **Liquid glass ayarları:** kırılma, kenar genişliği, ton, parlama, renk ayrışması ve bulanıklık miktarı ayarlanabiliyor (`liquid-glass-refraction`, `-rim`, `-tint`, `-highlight`, `-dispersion`, `-blur-radius`). Hepsi anında uygulanıyor, island yeniden kurulmuyor. Ayarlar → Genel → *Liquid glass* grubunda hazır ayarlar (Berrak / Buzlu / Güçlü / Sade) ve island'ı açık tutan **Önizle** anahtarı var. `di-config`'te de var. `glass-strength` Ayarlar'da artık "Klasik cam gücü" ve yalnızca liquid glass kapalıyken etkin.
+
 ### Düzeltmeler
 
+- **Blur my Shell:** liquid glass açıkken island açılınca panelin dinamik blur'u bozuluyordu. Cam artık `panelBox`'ı değil yalnızca `Main.panel`'i kopyalıyor, böylece Blur my Shell'in panel efekti ikinci kez çizilmiyor. `tests/headless-smoke.sh` başka bir kurulu eklentiyi sandbox'a bağlamak için `EXTRA_EXT` aldı; `tests/bms-body.sh` panelin island açılınca değişmediğini kontrol ediyor.
+- **Açılırken hap yana sıçramıyor:** island yeniden kurulduktan sonraki ilk açılışta içerik açılış sırasında ölçülüyor ve hit kutusu yeniden konumlanıyordu; o karede hap eski kutuya göre çizildiği için bir anlığına ~140 px sola kayıyordu. Artık aynı karede yerine konuyor. Kontrol: `tests/glass-body.sh` "never jumps sideways".
+- **Liquid glass açılıp kapanırken hap "pıt" diye renk değiştirmiyor:** kapalı hapın CSS görünümünden cama tek karede geçiliyordu; panel hizasındaki cam, panelin altındaki duvar kağıdını hapın alt kenarına büktüğü için hap bir anlığına renkli bir şeritle parlıyordu. Artık ikisi hapın boyuna göre kare kare karışıyor (`GLASS_BLEND_PX`, 40 px). Karışım hareket bittikten sonra da hapın boyunu izliyor: ses göstergesi gibi kapalı haptan biraz uzun ince bir etkinlik CSS'te kalıyor, ince bir cam şeridine aniden geçip panelin alt kenarını içine bükmüyor. Kontrol: `tests/glass-body.sh` "thin activity".
+- **Panel içinde tıklama "yeniden yükleme" gibi görünmüyor:** QS'te bir çekmece ya da alt sayfa açmak gibi içeriğin boyutunu değiştiren bir tıklamada island yeniden ölçülürken açılış bulanıklığını (`morph-blur`) baştan oynatıyor, tüm içerik bulanıklaşıp yeniden netleşiyordu. Artık yalnızca boyut yayla değişiyor; bulanıklık sadece gerçek açılış ve kapanışta. Kontrol: `tests/smoke-body.sh` "a click that resizes the open panel".
 - **Hover:** kapanmakta olan island'ın küçülen menü alanına imleçle geri girmek onu artık yeniden açmıyor; kapanırken yalnızca hap alanına yeni bir giriş açar (sol, orta ve sağ island). Senaryolar: `tests/headless-hover.sh` E/F/G.
 
 ## 0.1.0 - 2026-11-25

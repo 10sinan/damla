@@ -18,6 +18,16 @@ const MODULES = {
     'events': ['power', 'battery-low', 'wifi', 'bluetooth', 'privacy', 'thermal', 'memory', 'disk',
         'lockkey', 'layout', 'meeting', 'powersaver'],
 };
+// Liquid glass presets: [id, label, values]. Keys are liquid-glass-<name>. Written by the
+// preset picker; the picker shows "Custom" when the current values match none of them.
+const GLASS_PRESETS = () => [
+    ['clear', _('Clear glass'), {refraction: 60, rim: 24, tint: 40, blur: false, highlight: 50, dispersion: 40}],
+    ['frosted', _('Frosted'), {refraction: 45, rim: 22, tint: 30, blur: true, 'blur-radius': 12, highlight: 45, dispersion: 25}],
+    ['strong', _('Strong'), {refraction: 100, rim: 36, tint: 35, blur: false, highlight: 80, dispersion: 70}],
+    ['subtle', _('Subtle'), {refraction: 25, rim: 16, tint: 50, blur: true, 'blur-radius': 8, highlight: 30, dispersion: 0}],
+];
+const GLASS_KEYS = ['refraction', 'rim', 'tint', 'blur', 'blur-radius', 'highlight', 'dispersion'];
+
 const COMPACT_CAPABLE = new Set(['music', 'cpu', 'ram', 'temp', 'net', 'battery', 'disk']);
 const PANEL_KEY = {'center-modules': 'center-compact-modules', 'stats-modules': 'stats-compact-modules'};
 
@@ -53,6 +63,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         const row = new Adw.SwitchRow({title, subtitle});
         s.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
         group.add(row);
+        return row;
     }
 
     /**
@@ -103,6 +114,110 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         });
         s.bind(key, row.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
         group.add(row);
+        return row;
+    }
+
+    /** An integer setting as a slider (range from the schema). */
+    _slider(s, group, key, title, subtitle = '', unit = '') {
+        const range = s.settings_schema.get_key(key).get_range().deepUnpack()[1].deepUnpack();
+        const row = new Adw.ActionRow({title, subtitle});
+        const scale = new Gtk.Scale({
+            adjustment: new Gtk.Adjustment({lower: range[0], upper: range[1], step_increment: 1, page_increment: 5}),
+            digits: 0, draw_value: true, value_pos: Gtk.PositionType.RIGHT,
+            hexpand: true, valign: Gtk.Align.CENTER, width_request: 240,
+        });
+        scale.set_format_value_func((_scale, v) => `${Math.round(v)}${unit}`);
+        s.bind(key, scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        row.add_suffix(scale);
+        group.add(row);
+        return row;
+    }
+
+    /** Keep `row` sensitive only while every boolean key in `keys` is on. */
+    _sensitiveWhile(s, row, keys) {
+        const sync = () => {
+            row.sensitive = keys.every(k => s.get_boolean(k));
+        };
+        const ids = keys.map(k => s.connect(`changed::${k}`, sync));
+        row.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
+        sync();
+    }
+
+    /**
+     * Liquid glass: on/off, preview, presets and the look sliders. Every value applies
+     * live to the islands (extension.js GLASS_LIVE_KEYS), so with Preview on the open
+     * centre island changes while a slider moves.
+     */
+    _liquidGlass(s, window) {
+        const group = new Adw.PreferencesGroup({
+            title: _('Liquid glass'),
+            description: _('The open island becomes a piece of glass that bends what is behind its rim. Changes apply instantly.'),
+        });
+        this._switch(s, group, 'liquid-glass', _('Liquid glass look'),
+            _('Open island: real glass that bends what is behind its rim; closed: translucent body (overrides the strength above)'));
+
+        const rows = [];
+        const preview = this._switch(s, group, 'liquid-glass-preview', _('Preview'),
+            _('Keeps the centre island open while this window is open'));
+        // a preview never outlives the window
+        window.connect('close-request', () => {
+            s.set_boolean('liquid-glass-preview', false);
+            return false;
+        });
+        rows.push(preview);
+
+        const presets = GLASS_PRESETS();
+        const preset = new Adw.ComboRow({
+            title: _('Preset'),
+            model: Gtk.StringList.new([...presets.map(p => p[1]), _('Custom')]),
+        });
+        const read = k => k === 'blur' ? s.get_boolean('liquid-glass-blur') : s.get_int(`liquid-glass-${k}`);
+        const matches = v => GLASS_KEYS.every(k => {
+            if (k === 'blur-radius')
+                return !v.blur || read(k) === v[k];
+            return read(k) === v[k];
+        });
+        let syncing = false;
+        const sync = () => {
+            const i = presets.findIndex(p => matches(p[2]));
+            syncing = true;
+            preset.selected = i >= 0 ? i : presets.length;
+            syncing = false;
+        };
+        preset.connect('notify::selected', () => {
+            const p = presets[preset.selected];
+            if (syncing || !p)
+                return;   // "Custom" changes nothing
+            for (const [k, v] of Object.entries(p[2])) {
+                if (k === 'blur')
+                    s.set_boolean('liquid-glass-blur', v);
+                else
+                    s.set_int(`liquid-glass-${k}`, v);
+            }
+        });
+        const ids = GLASS_KEYS.map(k => s.connect(`changed::liquid-glass-${k}`, sync));
+        preset.connect('destroy', () => ids.forEach(id => s.disconnect(id)));
+        sync();
+        group.add(preset);
+        rows.push(preset);
+
+        rows.push(this._slider(s, group, 'liquid-glass-refraction', _('Refraction'),
+            _('How strongly the rim bends what is behind it; 0 = flat glass'), '%'));
+        rows.push(this._slider(s, group, 'liquid-glass-rim', _('Rim width'),
+            _('Width of the curved, light-bending edge'), ' px'));
+        rows.push(this._slider(s, group, 'liquid-glass-tint', _('Tint'),
+            _('How dark the glass is; more tint keeps text readable on bright backgrounds'), '%'));
+        rows.push(this._slider(s, group, 'liquid-glass-highlight', _('Highlight'),
+            _('Light on the rim'), '%'));
+        rows.push(this._slider(s, group, 'liquid-glass-dispersion', _('Color fringe'),
+            _('Red / blue split where the rim bends the most'), '%'));
+        rows.push(this._switch(s, group, 'liquid-glass-blur', _('Frosted glass'),
+            _('Needs Liquid glass look: blurs what is seen through the open island')));
+        const radius = this._slider(s, group, 'liquid-glass-blur-radius', _('Blur amount'), '', ' px');
+        this._sensitiveWhile(s, radius, ['liquid-glass', 'liquid-glass-blur']);
+        for (const row of rows)
+            this._sensitiveWhile(s, row, ['liquid-glass']);
+        return group;
     }
 
     _combo(s, group, key, title, subtitle, choices, onChange) {
@@ -162,11 +277,12 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         });
         accent.add_suffix(pick);
         look.add(accent);
-        this._spin(s, look, 'glass-strength', _('Liquid glass strength'), '0 = ' + _('solid'), 5);
-        this._switch(s, look, 'liquid-glass', _('Liquid glass look'), _('Translucent body, lit rim, soft shadows (overrides the strength above)'));
-        this._switch(s, look, 'liquid-glass-blur', _('Blur behind the open island'), _('Needs Liquid glass look; a little extra GPU work while open'));
+        const classic = this._spin(s, look, 'glass-strength', _('Classic glass strength'),
+            '0 = ' + _('solid') + ' · ' + _('used while Liquid glass is off'), 5);
+        s.bind('liquid-glass', classic, 'sensitive', Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
         this._switch(s, look, 'show-seconds', _('Show seconds on the clock'));
         page.add(look);
+        page.add(this._liquidGlass(s, window));
 
         return page;
     }
