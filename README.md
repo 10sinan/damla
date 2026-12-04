@@ -4,7 +4,7 @@ GNOME Shell 50'nin üst panelini, üzerine gelince açılan üç hapa çeviren b
 
 *A GNOME Shell 50 extension that turns the top bar into three pills that open on hover.*
 
-![Demo: orta island üzerine gelince açılıyor (liquid glass)](docs/img/demo.gif)
+![Demo: sol, orta ve sağ island üzerine gelince açılıyor (liquid glass, hafif buzlu)](docs/img/demo.gif)
 
 ![Orta island: müzik kartı, takvim, bildirimler](docs/img/music-card.png)
 
