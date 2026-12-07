@@ -1,27 +1,53 @@
+<div align="center">
+
 # Dynamic Island
 
-GNOME Shell 50'nin üst panelini, üzerine gelince açılan üç hapa çeviren bir eklenti. Tıklamak gerekmez.
+### GNOME'un üst paneli canlansın.
 
-*A GNOME Shell 50 extension that turns the top bar into three pills that open on hover.*
+Üç hap. Üzerine gel, açılsın. Çek, kapansın. Tıklamak yok.<br>
+<sub><i>The GNOME top bar, alive: three pills that open on hover.</i></sub>
 
-![Demo: sol, orta ve sağ island üzerine gelince açılıyor (liquid glass, hafif buzlu)](docs/img/demo.gif)
+![GNOME Shell 50](https://img.shields.io/badge/GNOME_Shell-50-4a86cf?style=flat-square&logo=gnome&logoColor=white) ![Wayland](https://img.shields.io/badge/Wayland-ready-ffbc00?style=flat-square) ![Lisans](https://img.shields.io/badge/lisans-GPL--3.0-5ee6b5?style=flat-square) ![Yerel](https://img.shields.io/badge/veri-yalnızca_yerel-d97757?style=flat-square)
 
-![Orta island: müzik kartı, takvim, bildirimler](docs/img/music-card.png)
+<img src="docs/img/demo.gif" width="840" alt="Sol, orta ve sağ island sırayla açılıyor">
 
-| Sol: sistem | Sağ: hızlı ayarlar |
-|---|---|
-| ![](docs/img/stats-expanded.png) | ![](docs/img/qs-panel.png) |
+</div>
 
-| Liquid glass ve Claude Code | Kapalı hâlleri |
-|---|---|
-| ![](docs/img/liquid-glass.png) | ![](docs/img/center-compact.png) ![](docs/img/stats-compact.png) ![](docs/img/qs-compact.png) |
+<br>
 
-- **Sol:** CPU, RAM, sıcaklık, ağ, pil, GPU, disk; canlı grafikler ve en çok kaynak kullanan uygulamalar.
-- **Orta:** saat, müzik kartı, takvim, bildirimler, arama (Super+R). Ses, parlaklık ve bildirimler island'da görünür.
-- **Sağ:** ses ve parlaklık, Wi-Fi, Bluetooth, güç modu, uygulama başına ses, pano geçmişi.
-- **İsteğe bağlı:** liquid glass görünümü, temalar, Claude Code kullanımı, bildirimleri ve açık ajanları.
+<img src="docs/img/islands.png" alt="Üç island aynı anda açık">
 
-Her şey yerelde çalışır. Ayrıntılar, ayarlar ve gizlilik: [kılavuz](docs/GUIDE.md).
+<table>
+<tr>
+<td width="33%" align="center"><b>⚡ Sistem</b><br><sub>CPU, RAM, sıcaklık, ağ, GPU, disk.<br>Canlı grafikler, en çok kaynak yiyenler.</sub></td>
+<td width="33%" align="center"><b>🕐 Saat ve takvim</b><br><sub>Takvim, bildirimler, arama (Super+R).<br>Ses ve parlaklık island'da belirir.</sub></td>
+<td width="33%" align="center"><b>🎛️ Hızlı ayarlar</b><br><sub>Ses, parlaklık, Wi-Fi, Bluetooth,<br>güç modu, uygulama başına ses.</sub></td>
+</tr>
+</table>
+
+<br>
+
+<div align="center">
+
+### 🎵 Çalan şarkı, kapağının renklerine bürünür
+
+<img src="docs/img/music-card.png" width="840" alt="Müzik kartı">
+
+### 🤖 Claude Code panelde
+
+<img src="docs/img/liquid-glass.png" width="640" alt="Claude Code kullanımı ve açık ajanlar">
+
+<sub>Kullanım, kalan süre, çalışan ajanlar; bitince ya da onay beklerken bildirim.</sub>
+
+### 🫧 Liquid glass ve temalar
+
+<img src="docs/img/theme-midnight.png" width="840" alt="Midnight teması">
+
+<sub>Arkasını büken cam, hazır temalar. Hepsi isteğe bağlı, hiçbir veri bilgisayarından çıkmaz.</sub>
+
+</div>
+
+<br>
 
 ## Kurulum
 
@@ -35,4 +61,4 @@ cd dynamic-island
 gnome-extensions enable dynamic-island@10sinan.github.io
 ```
 
-Ayarlar: Uzantılar uygulaması ya da terminalde `di-config`. Lisans: [GPL-3.0](LICENSE).
+Ayarlar: Uzantılar uygulaması ya da terminalde `di-config`. Her şeyin ayrıntısı: **[kılavuz](docs/GUIDE.md)** · Lisans: [GPL-3.0](LICENSE)
