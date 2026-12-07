@@ -35,7 +35,7 @@
 
 ### 🤖 Claude Code panelde
 
-<img src="docs/img/liquid-glass.png" width="640" alt="Claude Code kullanımı ve açık ajanlar">
+<img src="docs/img/claude.png" width="700" alt="Claude Code kullanımı ve açık ajanlar">
 
 <sub>Kullanım, kalan süre, çalışan ajanlar; bitince ya da onay beklerken bildirim.</sub>
 
