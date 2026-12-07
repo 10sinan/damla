@@ -505,6 +505,18 @@ Test, Wi-Fi, Bluetooth, güç modu ve ses gibi **gerçek sistem servislerini yal
 - `disable` sonrasında panelin eski haline dönmesi
 - log'da `JS ERROR` / `CRITICAL` olmaması
 
+
+### README görselleri
+
+`docs/img` altındaki görseller ve demo GIF'i tek komutla yeniden üretilir (GNOME'un Amber duvar kâğıdı, Buzlu cam ayarı, sahte müzik çalar ve iki sahte Claude oturumu):
+
+```bash
+BODY=tests/docs-shots-body.sh tests/headless-smoke.sh 1 /tmp/shots
+tools/docs-gif.sh /tmp/shots          # docs/img/demo.gif
+```
+
+Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, kayıtlı ve görünen bütün ağ adlarını görüntü almadan önce "Ev ağı" ile değiştirir. Bir ağ adı görünür kalırsa durur.
+
 ## Loglar
 
 ```bash

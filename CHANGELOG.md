@@ -11,7 +11,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 - **Claude ajan paneli sadeleşti:** kartın üstüne gelince açılan listede her ajan artık tek satır: durum noktası, proje, ne yaptığı, süre. Ham komut, Claude'un son cümlesi ve son isteğin metni gösterilmiyor; komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı. Uzun bir komut artık island'ı genişletmiyor (610 → 688 px oluyordu), panel yalnızca aşağı uzuyor. Kontrol: `tests/smoke-body.sh` "one line per agent", `tests/claudeagents.test.js` `commandProgram` / `shortActivity`.
 
-- **README kısaldı:** kısa bir tanıtım, kısa bir demo GIF'i, ekran görüntüleri (liquid glass ve Claude ajan paneli dahil) ve en altta kurulum. Ayrıntılı anlatım silinmedi, `docs/GUIDE.md`'ye taşındı.
+- **README kısaldı:** kısa bir tanıtım, üç island'ın sırayla açıldığı bir demo GIF'i, üçünün aynı anda açık olduğu geniş bir görsel, vitrin bölümleri (müzik, Claude Code, liquid glass ve temalar) ve en altta kurulum. Ayrıntılı anlatım silinmedi, `docs/GUIDE.md`'ye taşındı.
 
 ### Düzeltmeler
 
