@@ -1,5 +1,6 @@
 // gjs -m tests/claudeusage.test.js
-import {parseLine, addEntry, windowStats, formatTokens, splitDuration, billable, WINDOW_MS, calibratedLimit}
+import {parseLine, addEntry, windowStats, formatTokens, splitDuration, billable, WINDOW_MS, calibratedLimit,
+    paceOf, outlook, PACE_MS}
     from '../dynamic-island@10sinan.github.io/lib/claudeUsage.js';
 
 let fails = 0;
@@ -48,6 +49,27 @@ ok(splitDuration(1000).m === 1, 'rounds up to a minute');
 
 ok(calibratedLimit(1_400_000, 7) === 20_000_000, 'calibration: 1.4M at 7% -> 20M');
 ok(calibratedLimit(0, 50) === 0 && calibratedLimit(1000, 0) === 0 && calibratedLimit(1000, 120) === 0, 'calibration rejects bad input');
+
+// pace: tokens per minute over the last 15 min of the session
+const M = 60000;
+const S = T0;   // session start
+ok(paceOf([e(S + 50 * M, 3000), e(S + 55 * M, 3000)], S + 60 * M, S) === 400, 'pace: 6000 in the last 15 min -> 400/min');
+ok(paceOf([e(S + 10 * M, 9000), e(S + 59 * M, 1500)], S + 60 * M, S) === 100, 'pace: older messages do not count');
+ok(paceOf([e(S + 2 * M, 1000)], S + 4 * M, S) === 250, 'pace: a young session is measured from its start');
+ok(paceOf([e(S, 5000)], S + 1000, S) === 5000, 'pace: at least one minute is assumed');
+ok(paceOf([], S + 60 * M, S) === 0 && PACE_MS === 15 * M, 'pace: nothing lately');
+
+// outlook: where the session ends up at this pace
+let o = outlook({used: 1_000_000, limit: 0, pace: 10_000, now: S, end: S + 100 * M});
+ok(o.atReset === 2_000_000 && o.share === null && o.runsOutAt === null, 'outlook without a limit: only the total');
+o = outlook({used: 1_000_000, limit: 1_500_000, pace: 10_000, now: S, end: S + 100 * M});
+ok(o.runsOutAt === S + 50 * M && o.share === 2_000_000 / 1_500_000, 'outlook: runs out after 50 min');
+o = outlook({used: 1_000_000, limit: 4_000_000, pace: 10_000, now: S, end: S + 100 * M});
+ok(o.runsOutAt === null && o.share === 0.5, 'outlook: lasts, half used by the reset');
+o = outlook({used: 5_000_000, limit: 4_000_000, pace: 0, now: S, end: S + 100 * M});
+ok(o.runsOutAt === S, 'outlook: already over the limit');
+o = outlook({used: 100, limit: 1000, pace: 0, now: S + 200 * M, end: S + 100 * M});
+ok(o.atReset === 100 && o.runsOutAt === null, 'outlook: no pace, past the end');
 
 print(fails ? `${fails} FAILED` : 'claudeusage ok');
 imports.system.exit(fails ? 1 : 0);

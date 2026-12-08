@@ -10,8 +10,9 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {IslandModule} from './base.js';
-import {_, _f, weekdayName} from '../lib/i18n.js';
-import {WINDOW_MS, addEntry, formatTokens, parseLine, splitDuration, windowStats} from '../lib/claudeUsage.js';
+import {_, _f, pct, weekdayName} from '../lib/i18n.js';
+import {WINDOW_MS, addEntry, calibratedLimit, formatTokens, outlook, paceOf, parseLine, splitDuration, windowStats}
+    from '../lib/claudeUsage.js';
 import {untilReset} from '../lib/claudeQuota.js';
 import {IDLE_MAX_MS, listAgents, parseActivity, pruneAgents, rowBudget, shortActivity, updateAgent} from '../lib/claudeAgents.js';
 import * as C from '../lib/constants.js';
@@ -32,6 +33,12 @@ const RED = {r: 255, g: 99, b: 84};
 const MAX_DEPTH = 4;
 const CHUNK = 1 << 20;
 const AGENTS_HOVER_MS = 220;   // pointer must rest this long on the card before the agents panel opens
+
+/** Epoch ms -> local "HH:MM". */
+const hhmm = t => {
+    const d = new Date(t);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 export default class ClaudeUsageModule extends IslandModule {
     static id = 'claude';
@@ -112,14 +119,35 @@ export default class ClaudeUsageModule extends IslandModule {
         row.add_child(col);
 
         if (this.ctx?.config?.claudeAgentsPanel) {
+            // details that grow in under the card while hovering it: where the session is
+            // heading (pace, when the tokens run out), then the open agents
             this._agentsBox = new St.BoxLayout({style_class: 'di-agents', orientation: Clutter.Orientation.VERTICAL,
                 x_expand: true, visible: false, opacity: 0});
+            this._outlookBox = new St.BoxLayout({style_class: 'di-claude-outlook',
+                orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+            // no width of their own: the card's width comes from the numbers above (a long
+            // line must not widen the island)
+            const line = cls => {
+                const l = new St.Label({style_class: cls, x_expand: true});
+                l.set({min_width: 0, natural_width: 0});
+                l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                this._outlookBox.add_child(l);
+                return l;
+            };
+            this._outSession = line('di-claude-outlook-line');
+            this._outPace = line('di-claude-outlook-line');
+            this._outEnd = line('di-claude-outlook-end');
+            this._agentsList = new St.BoxLayout({style_class: 'di-agents-list',
+                orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+            this._agentsBox.add_child(this._outlookBox);
+            this._agentsBox.add_child(this._agentsList);
             card.add_child(this._agentsBox);
             card.connect('notify::hover', () => this._setAgentsOpen(card.hover));
         }
 
         card.connect('destroy', () => {
-            this._agentsBox = this._agentBadge = null;
+            this._agentsBox = this._agentBadge = this._agentsList = null;
+            this._outlookBox = this._outSession = this._outPace = this._outEnd = null;
             this._agentsKey = null;
             this._agentsOpen = false;
             this._ringTl?.stop();
@@ -142,12 +170,16 @@ export default class ClaudeUsageModule extends IslandModule {
         if (!this._agentsBox)
             return;
         if (over) {
-            this._agentsTimer ??= GLib.timeout_add(GLib.PRIORITY_DEFAULT, AGENTS_HOVER_MS, () => {
-                this._agentsTimer = 0;
-                if (this._agentsBox && this._card?.hover)
-                    this._showAgents();
-                return GLib.SOURCE_REMOVE;
-            });
+            // `if`, not `??=`: the id is reset to 0 after it fires, and 0 is not nullish, so
+            // `??=` never armed the timer again and the panel opened only the first time
+            if (!this._agentsTimer) {
+                this._agentsTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AGENTS_HOVER_MS, () => {
+                    this._agentsTimer = 0;
+                    if (this._agentsBox && this._card?.hover)
+                        this._showAgents();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
             return;
         }
         if (this._agentsTimer) {
@@ -164,6 +196,7 @@ export default class ClaudeUsageModule extends IslandModule {
         this._renderAgents(true);
         box.remove_all_transitions();
         box.show();
+        this._render();   // the outlook lines are only kept up to date while the panel is open
         box.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
         this.ctx?.requestExpandedRelayout?.();
     }
@@ -214,15 +247,16 @@ export default class ClaudeUsageModule extends IslandModule {
         if (key === this._agentsKey)
             return;
         this._agentsKey = key;
-        this._agentsBox.destroy_all_children();
+        const box = this._agentsList;
+        box.destroy_all_children();
         if (!list.length) {
-            this._agentsBox.add_child(new St.Label({style_class: 'di-agent-empty',
+            box.add_child(new St.Label({style_class: 'di-agent-empty',
                 text: _('No Claude session in the last 30 min')}));
         }
         for (const a of list)
-            this._agentsBox.add_child(this._agentRow(a));
+            box.add_child(this._agentRow(a));
         if (hidden > 0)
-            this._agentsBox.add_child(new St.Label({style_class: 'di-agent-empty', text: _f('+%s more', hidden)}));
+            box.add_child(new St.Label({style_class: 'di-agent-empty', text: _f('+%s more', hidden)}));
         this.ctx?.requestExpandedRelayout?.();
     }
 
@@ -231,9 +265,11 @@ export default class ClaudeUsageModule extends IslandModule {
         try {
             const mon = global.display.get_monitor_geometry(global.display.get_primary_monitor());
             const [, top] = this._card.get_transformed_position();
-            // the card without the panel (the panel may already be open), the island's bottom padding and a margin
+            // the card without the panel (the panel may already be open), the outlook lines
+            // above the list, the island's bottom padding and a margin
             const base = this._agentsBox.visible ? this._card.height - this._agentsBox.height - 18 : this._card.height;
-            return rowBudget(mon.y + mon.height - (top + base) - 48);
+            const outlookPx = this._outlookBox?.height || 60;
+            return rowBudget(mon.y + mon.height - (top + base) - outlookPx - 48);
         } catch {
             return rowBudget(1e9);
         }
@@ -482,11 +518,62 @@ export default class ClaudeUsageModule extends IslandModule {
         }
     }
 
+    /**
+     * Hover panel, above the agents: the session's span, the recent pace and where that
+     * pace leads (when the limit runs out, or how much of it is used by the reset). The
+     * limit is the one set in claude-token-limit, else the one the real quota implies.
+     */
+    _renderOutlook(w, now) {
+        if (!this._outSession)
+            return;
+        const set = (label, text) => {
+            label.visible = !!text;
+            if (label.text !== text)
+                label.text = text;
+        };
+        // no session: the card above already says so
+        this._outlookBox.visible = w.active;
+        if (!w.active)
+            return;
+        set(this._outSession, _f('Session %s–%s · %s messages', hhmm(w.start), hhmm(w.end), w.messages));
+        const pace = paceOf(this._entries.values(), now, w.start);
+        set(this._outPace, pace > 0 ? _f('Pace: %s tokens/min (last 15 min)', formatTokens(pace))
+            : _('No messages in the last 15 min'));
+        let limit = this.ctx?.config?.claudeLimit ?? 0;
+        if (!(limit > 0) && this.ctx?.config?.claudeRealUsage) {
+            const session = this._quota?.rows.find(r => r.kind === 'session');
+            limit = session ? calibratedLimit(w.used, session.percent) : 0;
+        }
+        const o = outlook({used: w.used, limit, pace, now, end: w.end});
+        const warn = o.runsOutAt !== null;
+        if (warn && o.runsOutAt <= now)
+            set(this._outEnd, _('The limit is used up'));
+        else if (warn)
+            set(this._outEnd, _f('At this pace the limit runs out at %s', hhmm(o.runsOutAt)));
+        else if (o.share !== null)
+            set(this._outEnd, _f('At this pace %s of the limit is used by the reset', pct(Math.round(o.share * 100))));
+        else
+            set(this._outEnd, _f('At this pace about %s tokens by the reset · limit unknown', formatTokens(o.atReset)));
+        if (warn !== this._outEnd.has_style_class_name('di-claude-outlook-warn')) {
+            if (warn)
+                this._outEnd.add_style_class_name('di-claude-outlook-warn');
+            else
+                this._outEnd.remove_style_class_name('di-claude-outlook-warn');
+        }
+    }
+
     _render() {
         if (!this._value)
             return;
         this._renderAgents();
         const real = this.ctx?.config?.claudeRealUsage && this._quota?.rows.length;
+        const panelOpen = !!this._agentsBox?.visible;
+        const {midnight} = this._since();
+        const nowMs = Date.now();
+        // the real quota needs no local estimate, except for the outlook lines of the open panel
+        const w = !real || panelOpen ? windowStats([...this._entries.values()], nowMs, midnight) : null;
+        if (panelOpen)
+            this._renderOutlook(w, nowMs);
         this._table.visible = !!real;
         for (const a of this._localParts)
             a.visible = !real;
@@ -496,9 +583,6 @@ export default class ClaudeUsageModule extends IslandModule {
         }
         if (this.ctx?.config?.claudeRealUsage && this._quotaErr)
             this._today.text = this._quotaErr;
-        const {midnight} = this._since();
-        const nowMs = Date.now();
-        const w = windowStats([...this._entries.values()], nowMs, midnight);
         const limit = this.ctx?.config?.claudeLimit ?? 0;
         const set = (label, text) => {
             if (label && label.text !== text)
@@ -520,8 +604,7 @@ export default class ClaudeUsageModule extends IslandModule {
 
         const left = w.end - nowMs;
         const {h, m} = splitDuration(left);
-        const at = new Date(w.end);
-        const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+        const clock = hhmm(w.end);
         const timeLeft = h ? _f('%s h %s min', h, m) : _f('%s min', m);
         set(this._sub, _f('Resets %s · %s left', clock, timeLeft));
         const elapsed = Math.min(1, (nowMs - w.start) / WINDOW_MS);
