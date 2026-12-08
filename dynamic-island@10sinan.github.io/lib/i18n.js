@@ -200,9 +200,9 @@ const TR = {
     'Claude: allow / deny permissions from the island': 'Claude: izni island\'dan ver / reddet',
     'Mouse click only. If you do not answer, Claude Code asks as usual': 'Yalnızca fare tıklamasıyla. Yanıt vermezsen Claude Code her zamanki gibi sorar',
     // claude agents panel
-    'Claude: show open agents on hover': 'Claude: açık ajanları üstüne gelince göster',
-    'Hover the Claude card to see which sessions are active and what they do (commands and file names appear on screen)':
-        'Claude kartının üstüne gelince hangi oturumların açık olduğunu ve ne yaptıklarını gör (komut ve dosya adları ekranda görünür)',
+    'Claude: session details and agents on hover': 'Claude: üstüne gelince oturum ayrıntıları ve ajanlar',
+    'Hover the Claude card to see the session pace, when the limit runs out at this pace, and which sessions are active and what they do (commands and file names appear on screen)':
+        'Claude kartının üstüne gelince oturumun hızını, bu hızla limitin ne zaman biteceğini, açık oturumları ve ne yaptıklarını gör (komut ve dosya adları ekranda görünür)',
     '1 agent': '1 ajan', '%s agents': '%s ajan', 'No Claude session in the last 30 min': 'Son 30 dakikada Claude oturumu yok',
     '+%s more': '+%s daha', 'Thinking…': 'Düşünüyor…', 'Sub-agent running': 'Alt ajan çalışıyor', '%s ago': '%s önce', 'working': 'çalışıyor', 'idle': 'boşta',
     // claude usage
@@ -210,7 +210,15 @@ const TR = {
     '0 = just show the tokens used; set your own limit to see how much is left': '0 = yalnızca kullanılan token; kendi limitini yazarsan kalanı görürsün',
     'Today %s': 'Bugün %s', 'tokens': 'token', 'tokens used': 'token kullanıldı',
     'A new session starts with your next message': 'Yeni oturum bir sonraki mesajınla başlar',
-    'Resets %s · %s left': 'Sıfırlanma %s · %s kaldı', '%s h %s min': '%s sa %s dk', '%s min': '%s dk', 'No active session': 'Aktif oturum yok',
+    'Resets %s · %s left': 'Sıfırlanma %s · %s kaldı',
+    'Session %s–%s · %s messages': 'Oturum %s–%s · %s mesaj',
+    'Pace: %s tokens/min (last 15 min)': 'Hız: dakikada %s token (son 15 dk)',
+    'No messages in the last 15 min': 'Son 15 dakikada mesaj yok',
+    'At this pace the limit runs out at %s': 'Bu hızla limit %s civarı biter',
+    'The limit is used up': 'Limit doldu',
+    'At this pace %s of the limit is used by the reset': 'Bu hızla sıfırlanmaya kadar limitin %s kadarı kullanılır',
+    'At this pace about %s tokens by the reset · limit unknown': 'Bu hızla sıfırlanmaya kadar ~%s token · limit bilinmiyor',
+    '%s h %s min': '%s sa %s dk', '%s min': '%s dk', 'No active session': 'Aktif oturum yok',
     'resets in %s h %s min': '%s sa %s dk sonra sıfırlanır', 'resets in %s min': '%s dk sonra sıfırlanır',
     // wifi / bluetooth pages
     'More settings…': 'Diğer ayarlar…', 'Saved': 'Kayıtlı', 'Secured': 'Güvenli', 'Open network': 'Açık ağ',

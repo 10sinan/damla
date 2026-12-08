@@ -80,6 +80,44 @@ export function windowStats(entries, now, todayStart) {
     return {active: true, start, end: start + WINDOW_MS, used, messages, today};
 }
 
+export const PACE_MS = 15 * 60000;   // the pace is measured over this much of the recent session
+
+/**
+ * Tokens per minute lately: billable tokens of the last PACE_MS, or of the whole session
+ * if it is younger. At least one minute is assumed, so a single message right after the
+ * start does not read as a huge pace.
+ * @param {number} start  session start (windowStats)
+ */
+export function paceOf(entries, now, start, span = PACE_MS) {
+    const from = Math.max(start, now - span);
+    let sum = 0;
+    for (const e of entries) {
+        if (e.t >= from && e.t <= now)
+            sum += billable(e);
+    }
+    return sum / Math.max(1, (now - from) / 60000);
+}
+
+/**
+ * Where the session ends up if the pace holds.
+ * @param {{used: number, limit: number, pace: number, now: number, end: number}} s
+ *   limit 0 when unknown, pace in tokens per minute
+ * @returns {{atReset: number, share: number|null, runsOutAt: number|null}}
+ *   tokens by the reset, the limit's share of them (null without a limit), and when the
+ *   limit is reached if that happens before the reset (null otherwise)
+ */
+export function outlook({used, limit, pace, now, end}) {
+    const atReset = used + Math.max(0, pace) * Math.max(0, end - now) / 60000;
+    if (!(limit > 0))
+        return {atReset, share: null, runsOutAt: null};
+    let runsOutAt = null;
+    if (used >= limit)
+        runsOutAt = now;
+    else if (pace > 0 && atReset >= limit)
+        runsOutAt = now + (limit - used) / pace * 60000;
+    return {atReset, share: atReset / limit, runsOutAt};
+}
+
 /** 1234 -> "1.2K", 12_400_000 -> "12.4M" */
 export function formatTokens(n) {
     if (n >= 1e9)

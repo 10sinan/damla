@@ -331,7 +331,7 @@ echo "   claude tile (reads the real ~/.claude logs, local only): value=$(ev "$C
 dset claude-token-limit 20000; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 4
 echo "   with a 20M limit: value=$(ev "$CL._value?.text") unit=$(ev "$CL._unit?.text") ring=$(ev "$CL._ringText?.text") frac=$(ev "$CL._ringFrac.toFixed(2)")"
 shot claude-card 600 0 720 640
-echo "   open agents panel (fake sessions; the hover itself cannot be simulated, the panel is opened directly):"
+echo "   open agents panel (fake sessions; opened directly here, the real pointer is tried below):"
 echo "     closed at first: visible=$(ev "$CL._agentsBox.visible") badge=$(ev "$CL._agentBadge.visible")"
 W0=$(ev "Math.round($C._bg.width)")
 ev "$CL._agents.clear(); const n = Date.now(); \
@@ -340,18 +340,35 @@ $CL._agents.set('b', {session: 'b', cwd: '/h/notes', t: n - 7 * 60000, subT: 0, 
 $CL._renderAgents(); true" >/dev/null
 echo "     badge: '$(ev "$CL._agentBadge.text")' visible=$(ev "$CL._agentBadge.visible")"
 ev "$CL._showAgents(); true" >/dev/null; sleep 0.6
-echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") rows=$(ev "$CL._agentsBox.get_n_children()")"
-echo "     rows: $(ev "JSON.stringify($CL._agentsBox.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
+echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") rows=$(ev "$CL._agentsList.get_n_children()")"
+echo "     rows: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
 echo "     card width stays in the island: $(ev "$CL._card.width <= $C._expandedInner.width")"
 sleep 1
-echo "     one line per agent, island no wider (long command): rows high=$(ev "JSON.stringify($CL._agentsBox.get_children().map(r => Math.round(r.height)))") width $W0 -> $(ev "Math.round($C._bg.width)") (expect rows < 30 / same width)"
+echo "     one line per agent, island no wider (long command): rows high=$(ev "JSON.stringify($CL._agentsList.get_children().map(r => Math.round(r.height)))") width $W0 -> $(ev "Math.round($C._bg.width)") (expect rows < 30 / same width)"
 shot claude-agents 600 0 720 760
 # many sessions on this 1080 px screen: capped by the free height, the rest is counted
 ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(true); true" >/dev/null; sleep 0.3
-echo "     9 sessions: rows allowed=$(ev "$CL._agentRows()") listed=$(ev "$CL._agentsBox.get_children().filter(c => c.has_style_class_name('di-agent')).length") last line='$(ev "$CL._agentsBox.get_child_at_index($CL._agentsBox.get_n_children() - 1).text")' island fits the screen=$(ev "$C.actor.y + $C.actor.height <= global.display.get_monitor_geometry(0).height")"
+echo "     9 sessions: rows allowed=$(ev "$CL._agentRows()") listed=$(ev "$CL._agentsList.get_children().filter(c => c.has_style_class_name('di-agent')).length") last line='$(ev "$CL._agentsList.get_child_at_index($CL._agentsList.get_n_children() - 1).text")' island fits the screen=$(ev "$C.actor.y + $C.actor.height <= global.display.get_monitor_geometry(0).height")"
 ev "$CL._agents.clear(); $CL._renderAgents(true); true" >/dev/null
-echo "     no sessions: '$(ev "$CL._agentsBox.get_child_at_index(0).text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
+echo "     no sessions: '$(ev "$CL._agentsList.get_child_at_index(0).text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
 ev "$CL._hideAgents(); true" >/dev/null; sleep 0.5
+# the real pointer, twice: the panel opened only on the first hover before (the timer id
+# was reset to 0 and `??=` never armed it again)
+# the welcome dialog holds a grab that keeps hover from every other actor
+ev "Main.layoutManager.modalDialogGroup.get_children().forEach(d => d.close?.()); true" >/dev/null; sleep 0.5
+ev "globalThis.__ptr ??= imports.gi.Clutter.get_default_backend().get_default_seat().create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); globalThis.__mv = (x, y) => __ptr.notify_absolute_motion(global.get_current_time() * 1000, x, y); true" >/dev/null
+# the pointer starts in the top-left hot corner: park it, leave the overview it opened
+ev "__mv(960, 1000); Main.overview.hide(); true" >/dev/null; sleep 1.5
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
+ON_CARD="const [x, y] = $CL._card.get_transformed_position(); __mv(x + $CL._card.width / 2, y + 30); true"
+OFF_CARD="const [x, y] = $C._bg.get_transformed_position(); __mv(x + 40, y + 150); true"
+ev "$OFF_CARD" >/dev/null; sleep 0.6
+ev "$ON_CARD" >/dev/null; sleep 0.8; H1=$(ev "$CL._agentsBox.visible")
+ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible")
+ev "$ON_CARD" >/dev/null; sleep 0.8; H2=$(ev "$CL._agentsBox.visible")
+echo "     real pointer: 1st hover open=$H1, off=$H0, 2nd hover open=$H2 (expect true/false/true)"
+echo "     outlook lines: $(ev "JSON.stringify([$CL._outSession.text, $CL._outPace.text, $CL._outEnd.text])")"
+ev "__mv(960, 1000); true" >/dev/null; sleep 0.6   # pointer off the island again
 echo "     closed again: visible=$(ev "$CL._agentsBox.visible")"
 dset claude-agents-panel false; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
 echo "     setting off: no panel=$(ev "!$CL._agentsBox") no badge=$(ev "!$CL._agentBadge") card still there=$(ev "!!$CL._value")"

@@ -174,7 +174,7 @@
     </key>
     <key name="claude-agents-panel" type="b">
       <default>true</default>
-      <summary>Hovering the Claude card in the centre island lists the active Claude Code sessions (agents) and what each is doing, read from the local session logs in ~/.claude/projects; shows project names, tool names, commands and file names on screen (nothing is sent anywhere)</summary>
+      <summary>Hovering the Claude card in the centre island shows the session's pace and when the token limit runs out at that pace, and lists the active Claude Code sessions (agents) and what each is doing, read from the local session logs in ~/.claude/projects; shows project names, tool names, commands and file names on screen (nothing is sent anywhere)</summary>
     </key>
     <key name="claude-token-limit" type="i">
       <range min="0" max="100000000"/>

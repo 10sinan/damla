@@ -266,7 +266,17 @@ Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturum
 
 Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber verilmeden değişebilir ya da kalkabilir; o durumda özellik yukarıdaki kurallarla kapanır ve kart yerel tahmine döner. Açmak: `di-config set claude-real-usage true` (onay penceresi yalnızca ayarlar penceresinde çıkar) ya da Ayarlar → Claude.
 
-**Açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kartın altında bir panel açılır; imleç çekilince kapanır. Kartın başlığında ayrıca `2 ajan` rozeti görünür. Panelde son 30 dakikada hareket eden her Claude Code oturumu (en fazla 6) **tek satırda** görünür: durum noktası (turuncu = çalışıyor, gri = boşta), **proje adı** (çalışma klasörünün adı), **şu an ne yaptığı** ve `çalışıyor` / `12 dk önce`. Ne yaptığı kısa tutulur: komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı (`Edit · x.js`), diğer araçlarda aracın adı; araç yoksa `Alt ajan çalışıyor` ya da `Düşünüyor…`. Panel island'ı genişletmez, yalnızca aşağı uzatır.
+**Oturum tahmini ve açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kartın altında bir panel açılır; imleç çekilince kapanır. Kartın başlığında ayrıca `2 ajan` rozeti görünür.
+
+Panelin üstünde üç satır var:
+
+- **Oturum:** 5 saatlik oturumun başlangıç ve bitiş saati, şimdiye kadarki mesaj sayısı (`Oturum 11:00–16:00 · 152 mesaj`).
+- **Hız:** son 15 dakikada dakikada harcanan token (`Hız: dakikada 33K token (son 15 dk)`). Oturum 15 dakikadan gençse başlangıcından beri ölçülür.
+- **Tahmin:** bu hız sürerse ne olacağı. Limit biliniyorsa ve sıfırlanmadan önce dolacaksa kırmızıyla dolacağı saat (`Bu hızla limit 14:20 civarı biter`), dolmayacaksa sıfırlanmaya kadar limitin ne kadarının kullanılacağı (`… limitin %63 kadarı kullanılır`). Limit `claude-token-limit` ayarından (ya da kalibrasyondan) gelir; o yoksa ve gerçek kota açıksa, kotanın 5 saatlik yüzdesinden hesaplanır. Hiç limit yoksa yalnızca sıfırlanmaya kadar toplam tahmin edilir (`… ~9.6M token · limit bilinmiyor`).
+
+Bu satırlar da yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç dakikada çok değişebilir.
+
+Altında son 30 dakikada hareket eden her Claude Code oturumu (en fazla 6) **tek satırda** görünür: durum noktası (turuncu = çalışıyor, gri = boşta), **proje adı** (çalışma klasörünün adı), **şu an ne yaptığı** ve `çalışıyor` / `12 dk önce`. Ne yaptığı kısa tutulur: komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı (`Edit · x.js`), diğer araçlarda aracın adı; araç yoksa `Alt ajan çalışıyor` ya da `Düşünüyor…`. Panel island'ı genişletmez, yalnızca aşağı uzatır.
 
 Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `di-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
 
