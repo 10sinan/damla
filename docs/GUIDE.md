@@ -192,14 +192,14 @@ di-config reset                                       # hepsini varsayılana dö
 
 ## Güvenlik ve gizlilik
 
-Eklenti kendi makinende çalışır ve varsayılan olarak **hiçbir veriyi internete göndermez**. Ağ kullanan ya da başka uygulamaların dosyalarına dokunan her şey aşağıda:
+Eklenti kendi makinende çalışır, telemetri ya da kullanım istatistiği göndermez. Varsayılan ayarlarda ağa çıkan tek şey **müzik kapağı** indirmesidir; Claude gerçek kotası isteğe bağlıdır. Ağ kullanan ya da başka uygulamaların dosyalarına dokunan her şey aşağıda:
 
 | Ne | Ne okur / nereye gider | Varsayılan |
 |---|---|---|
 | **Claude gerçek kotası** | `~/.claude/.credentials.json` içindeki giriş anahtarını okur, `https://api.anthropic.com/api/oauth/usage` adresine gönderir (başka hiçbir yere; yönlendirme izlenmez). **Bu adres belgelenmemiştir.** Anahtar kaydedilmez ve loglanmaz. Başarısız olursa özellik kendini kapatır (kurallar yukarıda). Kod tek bir dosyada yalıtılmıştır: `lib/claudeRealQuota.js`. | **Kapalı**; açarken onay penceresi |
 | **Pano geçmişi** | Kopyaladığın metin/PNG'yi son 10 kayıt olarak yalnızca bellekte tutar, diske yazmaz. Parola yöneticisi işaretli kopyalar atlanır. | **Kapalı** |
 | **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur (ajan panelinde program ve dosya adı görünebilir); hiçbir şey dışarı gitmez. Ajan paneli: `claude-agents-panel`. | Açık |
-| **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir. https için ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. | Açık |
+| **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir (`modules/music.js`, adres kontrolleri `lib/artFetch.js`). https isteği yalnızca o adrese gider: kapak sunucusu IP adresini ve hangi kapağın istendiğini görür; çerez ya da hesap bilgisi gönderilmez. Ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. Ayrı bir ayarı yok: kapatmak için `music`'i `center-modules` ve `center-compact-modules`'ten çıkar. | **Açık** (oynatıcı bir kapak adresi verdiğinde) |
 | **Claude bildirim köprüsü** | `tools/di-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/DynamicIsland` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: istekler hız sınırlıdır (20 patlama, saniyede 5), izin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
 
 **Hook'ta sır maskeleme en iyi çabadır.** `di-claude-hook`, Claude Code'un araç girdilerini (komutlar, mesajlar) D-Bus'a ve island'a göndermeden önce bilinen kalıplarla maskeler: `Authorization:`/`Bearer` değerleri, `--password`/`--token`/`--secret`/`--api-key` bayrakları, `password=`/`token=`/`api_key:` atamaları, URL içi `kullanıcı:parola@`, `curl -u`, `sk-ant-…`, `ghp_…`/`github_pat_…`, AWS anahtar kimlikleri, Slack/GitLab belirteçleri ve JWT'ler `*****` olur (yalnızca değer; komutun kalanı okunur kalır). Bu **kalıp eşlemesidir, garanti değildir**: tanınmayan biçimdeki ya da adı belli olmayan bir sır maskelenmeyebilir. Ekran paylaşırken ya da hassas işlerde izin düğmelerini ve ajan panelini kapalı tut.
@@ -212,7 +212,7 @@ Bir güvenlik sorunu bulursan lütfen **herkese açık bir issue açma**. GitHub
 depoda **Security** sekmesi → **Report a vulnerability** → formu doldur. Bildirim yalnızca depo sahibine görünür.
 Ne olduğunu, nasıl yeniden üretileceğini ve etkilediği sürümü yazman yeterli. (Bu seçenek görünmüyorsa depo
 ayarlarında *Private vulnerability reporting* henüz açılmamış demektir; o zaman normal bir issue ile yalnızca
-"özel iletişim istiyorum" yaz, ayrıntıyı yazma.)
+"özel iletişim istiyorum" yaz, ayrıntıyı yazma.) Desteklenen sürüm ve hassas alanlar: [SECURITY.md](../SECURITY.md).
 
 ## Nasıl çalışıyor?
 
@@ -256,7 +256,7 @@ Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirle
 
 ### Claude Code kullanımı (orta island)
 
-Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**; hiçbir şey internete gönderilmez, hesap bilgin/token'ın okunmaz. Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `di-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
+Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Varsayılan modda veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**: bu modda hiçbir şey internete gönderilmez ve giriş anahtarın okunmaz (anahtar yalnızca aşağıdaki isteğe bağlı gerçek kota açıkken okunur). Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `di-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
 
 **Gerçek kota (isteğe bağlı, varsayılan KAPALI):** `claude-real-usage` açıksa kart, Claude Code'un `/usage` ekranındaki rakamların aynısını gösterir: **5 saat** ve **haftalık** (varsa model bazlı haftalık) satırları; her satırda turuncu çubuk, yüzde ve sıfırlanma (`4,7 sa (Per 01:30)`). Bunun için Claude Code'un `~/.claude/.credentials.json` dosyasındaki giriş anahtarı **yalnızca okunur** ve yalnızca `api.anthropic.com`'a gönderilir (yenilenmez, değiştirilmez, kaydedilmez, loglanmaz); aralık en az 1 dakikadır, island açıkken 3 dakikada bir güncellenir. Ayarlar penceresinde açarken ne okunduğunu söyleyen bir **onay penceresi** çıkar. Kapanma kuralları:
 
