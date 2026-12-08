@@ -2,6 +2,8 @@
 
 Kısa tanıtım ve kurulum: [README](../README.md).
 
+Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir: `dynamic-island@10sinan.github.io/lib/…`.
+
 Üst panelde **üç siyah hap**. **Tıklama yok**: her şey üstüne gelince açılır, imleç çekilince kapanır.
 
 ```
