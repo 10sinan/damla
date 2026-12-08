@@ -39,11 +39,11 @@
 
 <sub>Kullanım, kalan süre, çalışan ajanlar; bitince ya da onay beklerken bildirim.</sub>
 
-### 🫧 Liquid glass ve temalar
+### 🫧 Liquid glass (deneysel) ve temalar
 
 <img src="docs/img/theme-midnight.png" width="840" alt="Midnight teması">
 
-<sub>Arkasını büken cam ve hazır temalar. Hepsi isteğe bağlı.</sub>
+<sub>Arkasını büken cam (deneysel, varsayılan kapalı) ve hazır temalar. Hepsi isteğe bağlı.</sub>
 
 </div>
 
