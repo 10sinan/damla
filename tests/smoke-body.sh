@@ -544,9 +544,15 @@ sleep 3.6
 echo "   tile back to capacity: '$(ev "$DK._tile._sub.text")'"
 
 echo "== themes"
+# The body colour is "#rrggbb" only with glass-strength 0; the default (60) and liquid
+# glass write "rgba(r, g, b, a)". Compare the r,g,b of either form with the theme's bg.
+RGB='(s => { const m = /background-color: (?:rgba?[(]([0-9]+), ([0-9]+), ([0-9]+)|#([0-9a-f]{6}))/i.exec(s ?? ""); if (!m) return "none"; return (m[4] ? [0, 2, 4].map(i => parseInt(m[4].substr(i, 2), 16)) : [m[1], m[2], m[3]].map(Number)).join(","); })'
+BODY_RGB="$RGB($C._bg.get_style())"
+THEME_RGB="$RGB('background-color: ' + $C._cfg.theme.bg)"
 for th in midnight sunset forest rose ink; do
     dset theme $th; sleep 1.2
-    echo "   $th: accent=$(ev "$C._cfg.accent") body=$(ev "$C._bg.get_style().match(/background-color: (#[0-9a-f]+)/)[1]") outline=$(ev "$C._bg.get_style().match(/border-color: ([^;]+)/)[1]")"
+    echo "   $th: accent=$(ev "$C._cfg.accent") outline=$(ev "($C._bg.get_style() ?? '').match(/border-color: ([^;]+)/)?.[1] ?? 'none'")"
+    expect "$th: body has the theme's colour (r,g,b)" "$(ev "$BODY_RGB")" "$(ev "$THEME_RGB")"
     case "$th" in
         midnight|sunset|rose)
             ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.2
@@ -556,12 +562,13 @@ for th in midnight sunset forest rose ink; do
 done
 dset theme midnight; sleep 1
 ev "$C.actor.hover = true; true" >/dev/null; sleep 0.5
-echo "   hover brightens the outline: $(ev "$C._bg.get_style().match(/border-color: ([^;]+)/)[1]")"
+echo "   hover brightens the outline: $(ev "($C._bg.get_style() ?? '').match(/border-color: ([^;]+)/)?.[1] ?? 'none'")"
 ev "$C.actor.hover = false; true" >/dev/null; sleep 0.8
 dset accent-color "'#ff8800'"; sleep 1.2
-echo "   own accent overrides the theme's: $(ev "$C._cfg.accent")"
+expect "own accent overrides the theme's" "$(ev "$C._cfg.accent")" "#ff8800"
 dreset accent-color; dreset theme; sleep 1.2
-echo "   reset: theme body=$(ev "$C._bg.get_style().match(/background-color: (#[0-9a-f]+)/)[1]") accent=$(ev "$C._cfg.accent")"
+echo "   reset: accent=$(ev "$C._cfg.accent")"
+expect "reset: body has the default theme's colour (r,g,b)" "$(ev "$BODY_RGB")" "$(ev "$THEME_RGB")"
 
 echo "== clipboard history (real St.Clipboard, memory only)"
 echo "   off by default: store=$(ev "$EXT._clip === null") (nothing reads the clipboard until switched on)"
