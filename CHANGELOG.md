@@ -15,6 +15,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 - **README kısaldı:** kısa bir tanıtım, üç island'ın sırayla açıldığı bir demo GIF'i, üçünün aynı anda açık olduğu geniş bir görsel, vitrin bölümleri (müzik, Claude Code, liquid glass ve temalar) ve en altta kurulum. Ayrıntılı anlatım silinmedi, `docs/GUIDE.md`'ye taşındı.
 
+- **Gizlilik açıklamaları düzeltildi:** README ve kılavuz "hiçbir veri bilgisayarından çıkmaz" diyordu, oysa müzik kapağı varsayılan olarak oynatıcının verdiği `https` adresinden indiriliyor. Artık: telemetri yok, varsayılan ayarlarda ağa yalnızca kapak indirmesi çıkıyor, Claude gerçek kotası isteğe bağlı. Rozet "telemetri: yok" oldu; kılavuzdaki tabloda kapak sunucusunun neyi gördüğü ve kapağın nasıl kapatılacağı yazıyor.
+- **SECURITY.md eklendi:** desteklenen sürüm, özel güvenlik bildirimi ve hassas alanlar (giriş anahtarını okuyan kod, D-Bus köprüsü, hook'ta en iyi çaba maskeleme, kapak indirme). README ve kılavuz ona bağlanıyor.
+- **Liquid glass deneysel olarak işaretlendi** (README): varsayılan kapalı, şimdilik tek bir gerçek oturumda denendi.
+
 ### Düzeltmeler
 
 - **Claude ajan paneli yalnızca ilk seferde açılıyordu:** kartın üstüne ikinci kez gelince panel açılmıyordu. Bekleme zamanlayıcısının kimliği çalıştıktan sonra 0'a dönüyor, `??=` ise 0'ı boş saymadığı için zamanlayıcı bir daha kurulmuyordu. Kontrol: `tests/smoke-body.sh` "real pointer" (gerçek fareyle iki kez üstüne gelme).
