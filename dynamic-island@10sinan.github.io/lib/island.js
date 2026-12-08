@@ -421,13 +421,14 @@ export class Island {
     /**
      * Refracted glass behind the open island (setting liquid-glass, lib/glass.js). It exists
      * only while the island is open or still closing: compact sits on the panel, where the
-     * cheap CSS body looks the same. Not in the overview, where the windows are hidden.
+     * cheap CSS body looks the same. In the overview it copies the overview instead of the
+     * hidden windows (lib/glass.js).
      */
     _syncGlass() {
         const g = this._glass;
         if (!g || !this._bg || this._actorGone)
             return;
-        const want = !Main.overview.visible && (this._mode !== 'compact' || this._phase === 'closing');
+        const want = this._mode !== 'compact' || this._phase === 'closing';
         if (g.active === want)
             return;
         g.active = want;
