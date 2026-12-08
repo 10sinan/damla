@@ -1,0 +1,24 @@
+# Güvenlik politikası
+
+## Desteklenen sürüm
+
+Yalnızca **en son yayımlanan sürüm**, **GNOME Shell 50** üzerinde desteklenir. Düzeltmeler eski sürümlere taşınmaz.
+
+## Güvenlik açığı bildirme
+
+Lütfen **herkese açık bir issue açma.** GitHub'ın özel bildirim özelliğini kullan:
+depoda **Security** sekmesi → **Report a vulnerability** (Private vulnerability reporting). Bildirim yalnızca
+depo sahibine görünür. Ne olduğunu, nasıl yeniden üretileceğini ve etkilediği sürümü yazman yeterli.
+
+## Hassas alanlar
+
+- **Giriş anahtarını okuyan kod:** `lib/claudeFetch.js`, `lib/claudeRealQuota.js`. İsteğe bağlı gerçek kota açıksa
+  `~/.claude/.credentials.json` okunur ve anahtar yalnızca `api.anthropic.com`'a gönderilir (yönlendirme izlenmez).
+- **D-Bus köprüsü:** `lib/claudeBridge.js`, oturum veri yolundaki `/org/gnome/Shell/Extensions/DynamicIsland`.
+  Aynı kullanıcının her süreci çağırabilir. İstekler hız sınırlıdır, izin düğmeleri kendiliğinden onay vermez.
+- **Hook'ta sır maskeleme:** `tools/di-claude-hook`, komut ve mesajlardaki sırları island'a göndermeden önce
+  maskeler. Bu **en iyi çabadır, garanti değildir**: kalıplarla eşleşmeyen bir sır maskelenmeyebilir.
+- **Müzik kapağı indirme:** `lib/artFetch.js`. Adres oynatıcıdan (tarayıcıda web sayfasından) gelir. Yerel ağa
+  çıkan adresler, yönlendirmeler ve 8 MB üstü reddedilir.
+
+Ayrıntılar: [docs/GUIDE.md → Güvenlik ve gizlilik](docs/GUIDE.md#güvenlik-ve-gizlilik).

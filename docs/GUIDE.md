@@ -212,7 +212,7 @@ Bir güvenlik sorunu bulursan lütfen **herkese açık bir issue açma**. GitHub
 depoda **Security** sekmesi → **Report a vulnerability** → formu doldur. Bildirim yalnızca depo sahibine görünür.
 Ne olduğunu, nasıl yeniden üretileceğini ve etkilediği sürümü yazman yeterli. (Bu seçenek görünmüyorsa depo
 ayarlarında *Private vulnerability reporting* henüz açılmamış demektir; o zaman normal bir issue ile yalnızca
-"özel iletişim istiyorum" yaz, ayrıntıyı yazma.)
+"özel iletişim istiyorum" yaz, ayrıntıyı yazma.) Desteklenen sürüm ve hassas alanlar: [SECURITY.md](../SECURITY.md).
 
 ## Nasıl çalışıyor?
 

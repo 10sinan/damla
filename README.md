@@ -61,6 +61,6 @@ cd dynamic-island
 gnome-extensions enable dynamic-island@10sinan.github.io
 ```
 
-Ayarlar: Uzantılar uygulaması ya da terminalde `di-config`. Her şeyin ayrıntısı: **[kılavuz](docs/GUIDE.md)** · Lisans: [GPL-3.0](LICENSE)
+Ayarlar: Uzantılar uygulaması ya da terminalde `di-config`. Her şeyin ayrıntısı: **[kılavuz](docs/GUIDE.md)** · Lisans: [GPL-3.0](LICENSE) · Güvenlik: [SECURITY.md](SECURITY.md)
 
 **Gizlilik:** Telemetri yok. Varsayılan olarak ağa yalnızca çalan şarkının kapağı için çıkılır (oynatıcının verdiği `https` adresi). Ağ kullanan diğer özellikler (Claude gerçek kotası) varsayılan kapalıdır. Hepsi [kılavuzda](docs/GUIDE.md#güvenlik-ve-gizlilik) listelenir.
