@@ -13,6 +13,8 @@ shot() {   # name x y w h
         --method org.gnome.Shell.Screenshot.ScreenshotArea "$2" "$3" "$4" "$5" false "$SHOTS/$1.png" >/dev/null
     echo "   screenshot: $SHOTS/$1.png"
 }
+# expect / expect_re / fail / finish_shell: failures make tests/headless-smoke.sh exit 1
+. "$CHECKS"
 dset() { gsettings --schemadir "$HERE/$UUID/schemas" set "$SCHEMA" "$@"; }
 dreset() { gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" "$1"; }
 
@@ -127,7 +129,8 @@ echo "   after 2 s: mode=$(ev "$C.mode")"
 echo "== OSD twice, separated in time (the 2nd one must not be blank)"
 ev "Main.osdWindowManager.showAll($VOL, null, 0.3, 1); true" >/dev/null; sleep 2.2
 ev "Main.osdWindowManager.showAll($VOL, null, 0.7, 1); true" >/dev/null; sleep 0.5
-echo "   first OSD ended, second: activity=$(ev "$C.activityKey") text=$(ev "$C._activityInner.get_child().get_child_at_index(2).text") (expect 70%)"
+expect "first OSD ended, second: activity" "$(ev "$C.activityKey")" osd
+expect "first OSD ended, second: text" "$(ev "$C._activityInner.get_child().get_child_at_index(2).text")" "70%"
 sleep 2
 
 echo "== notification preview"
@@ -138,7 +141,7 @@ echo "   activity=$(ev "$C.activityKey") title=$(ev "$C._activityInner.get_child
 shot notification 460 0 1000 120
 dset notification-duration 1500; sleep 0.8
 ev "Main.notify('Ikinci', 'kisa sure'); true" >/dev/null; sleep 0.8
-echo "   2nd notification after the 1st ended: title=$(ev "$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text") (expect Ikinci)"
+expect "2nd notification after the 1st ended: title" "$(ev "$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" Ikinci
 sleep 2
 echo "   1.5 s preview ended: mode=$(ev "$C.mode")"
 dreset notification-duration; sleep 0.5
@@ -161,7 +164,7 @@ ev "const St = imports.gi.St, Cogl = imports.gi.Cogl; const pb = imports.gi.GdkP
 ev "$C.endActivity(); true" >/dev/null; sleep 0.6
 ev "const src = Main.messageTray.getSources()[0]; const N = src.notifications[0].constructor; const n = new N({source: src, title: 'Screenshot captured', body: 'You can paste the image from the clipboard', gicon: global._diShot, isTransient: true}); n.addAction('Show in Files', () => {}); src.addNotification(n); true" >/dev/null
 sleep 0.5
-echo "   activity=$(ev "$C.activityKey") (expect screenshot)"
+expect "screenshot preview: activity" "$(ev "$C.activityKey")" screenshot
 echo "   thumbnail frame: $(ev "JSON.stringify([Math.round($NP._shotRefs.frame.width), Math.round($NP._shotRefs.frame.height)])") (480x300 fitted into 176x108 -> aspect 1.6) image content set: $(ev "!!$NP._shotRefs.image.content")"
 echo "   text: $(ev "$NP._shotRefs.sub.text")"
 echo "   shutter flash running: $(ev "$NP._shotRefs.flash.opacity > 0 || $NP._shotRefs.flash.get_transition('opacity') !== null") pop-in running or done: $(ev "$NP._shotRefs.frame.scale_x > 0.7")"
@@ -295,10 +298,12 @@ ev "globalThis.__maxBlur = 0; globalThis.__fid = global.stage.connect('after-pai
 H0="$(ev "$Q._bg.height")"
 ev "const k = $Q._expandedInner.get_children(); k[k.length - 1].hide(); $Q._requestExpandedRelayout(); true" >/dev/null; sleep 1.2
 ev "const k = $Q._expandedInner.get_children(); k[k.length - 1].show(); $Q._requestExpandedRelayout(); true" >/dev/null; sleep 1.2
-echo "   re-measure: height $H0 -> $(ev "$Q._bg.height") content blur=$(ev "__maxBlur") open=$(ev "$Q.mode") (expect 0 / expanded)"
+echo "   re-measure: height $H0 -> $(ev "$Q._bg.height")"
+expect "re-measure: content blur" "$(ev "__maxBlur")" 0
+expect "re-measure: open" "$(ev "$Q.mode")" expanded
 ev "$Q.actor.hover = false; true" >/dev/null; sleep 2
 ev "__maxBlur = 0; $Q.actor.hover = true; true" >/dev/null; sleep 1.5
-echo "   real open still blurs: $(ev "__maxBlur > 0") (expect true)"
+expect "real open still blurs" "$(ev "__maxBlur > 0")" true
 ev "global.stage.disconnect(__fid); $Q.actor.hover = false; true" >/dev/null; sleep 1.5
 gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" morph-blur; sleep 1.5
 
@@ -344,7 +349,9 @@ echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agent
 echo "     rows: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
 echo "     card width stays in the island: $(ev "$CL._card.width <= $C._expandedInner.width")"
 sleep 1
-echo "     one line per agent, island no wider (long command): rows high=$(ev "JSON.stringify($CL._agentsList.get_children().map(r => Math.round(r.height)))") width $W0 -> $(ev "Math.round($C._bg.width)") (expect rows < 30 / same width)"
+echo "     rows high=$(ev "JSON.stringify($CL._agentsList.get_children().map(r => Math.round(r.height)))")"
+expect "one line per agent (rows < 30 px)" "$(ev "$CL._agentsList.get_children().every(r => r.height < 30)")" true
+expect "island no wider (long command)" "$(ev "Math.round($C._bg.width)")" "$W0"
 shot claude-agents 600 0 720 760
 # many sessions on this 1080 px screen: capped by the free height, the rest is counted
 ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(true); true" >/dev/null; sleep 0.3
@@ -366,7 +373,7 @@ ev "$OFF_CARD" >/dev/null; sleep 0.6
 ev "$ON_CARD" >/dev/null; sleep 0.8; H1=$(ev "$CL._agentsBox.visible")
 ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible")
 ev "$ON_CARD" >/dev/null; sleep 0.8; H2=$(ev "$CL._agentsBox.visible")
-echo "     real pointer: 1st hover open=$H1, off=$H0, 2nd hover open=$H2 (expect true/false/true)"
+expect "real pointer: 1st hover / off / 2nd hover" "$H1/$H0/$H2" "true/false/true"
 echo "     outlook lines: $(ev "JSON.stringify([$CL._outSession.text, $CL._outPace.text, $CL._outEnd.text])")"
 ev "__mv(960, 1000); true" >/dev/null; sleep 0.6   # pointer off the island again
 echo "     closed again: visible=$(ev "$CL._agentsBox.visible")"
@@ -387,7 +394,7 @@ ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
 echo "   PlayPause clicked -> status=$(ev "$MU._info?.status") icon=$(ev "$MU._playIcon.icon_name") eq stopped=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') === null") flow frozen=$(ev "$MU._flowA.get_transition('opacity') === null") body back to the theme (no gradient, theme outline)=$(ev "!$C._bg.get_style().includes('background-gradient') && $C._bg.get_style().includes('rgba(255, 255, 255, 0.08)')")"
 ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
 ev "$MU._call('SetPosition', new (imports.gi.GLib.Variant)('(ox)', ['/fake/track/1', 90000000])); true" >/dev/null; sleep 2.3
-echo "   SetPosition(90 s) -> elapsed=$(ev "$MU._elapsed.text") (expect ~1:3x)"
+expect_re "SetPosition(90 s) -> elapsed" "$(ev "$MU._elapsed.text")" '1:3[0-9]' 
 echo "   hover-activity: collapse, then change track -> popup"
 ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 0.8
 ev "$MU._call('Next'); true" >/dev/null; sleep 1.8
@@ -582,7 +589,8 @@ shot qs-clipboard 1260 0 660 560
 WANT="$(ev "$CL.items[2].text")"   # a text entry (entry 1 is the image)
 ev "$CLM._list.get_child_at_index(2).emit('clicked', 1); true" >/dev/null; sleep 0.8
 ev "global._clipRead = null; imports.gi.St.Clipboard.get_default().get_text(imports.gi.St.ClipboardType.CLIPBOARD, (c, t) => { global._clipRead = t; }); true" >/dev/null; sleep 0.6
-echo "   clicking row 3 puts it back on the clipboard: '$(ev "global._clipRead")' (expect: '$WANT') and it moves to the top: '$(ev "$CL.items[0].preview")'"
+expect "clicking row 3 puts it back on the clipboard" "$(ev "global._clipRead")" "$WANT"
+expect "and it moves to the top" "$(ev "$CL.items[0].preview")" "$WANT"
 echo "   ... and closes the island: mode=$(ev "$Q.mode")"
 ev "$Q._hold(false); true" >/dev/null
 BEFORE_N="$(ev "$CL.items.length")"
@@ -797,7 +805,9 @@ GFX="(() => { const w = a => (a.get_effect?.('di-liquid-glass') ? 1 : 0) + a.get
 GVIS="(() => { const w = a => (a.get_effect?.('di-liquid-glass') && a.visible ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 GACT="(() => { const w = a => (a.has_style_class_name?.('di-glass-rim') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 ev "$C.actor.hover = true; true" >/dev/null; sleep 1.5
-echo "   glass on, island open: glass layers=$(ev "$GFX") shown=$(ev "$GVIS") (expect 3, one per island / 1) rim actors=$(ev "$GACT") (expect 3)"
+expect "glass on, island open: glass layers (one per island)" "$(ev "$GFX")" 3
+expect "glass on, island open: shown" "$(ev "$GVIS")" 1
+expect "glass on, island open: rim actors" "$(ev "$GACT")" 3
 ev "$C.actor.hover = false; true" >/dev/null; sleep 1.5
 echo "   before: $(ev "$COUNTS")"
 for i in $(seq 1 "$CYCLES"); do
@@ -808,13 +818,16 @@ done
 sleep 3
 gnome-extensions info "$UUID" | grep -E "State"
 echo "   after:  $(ev "$COUNTS")"
-echo "   after cycles (islands rebuilt, closed): glass layers=$(ev "$GFX") shown=$(ev "$GVIS") (expect 3 / 0) rim actors=$(ev "$GACT") (expect 3)"
+expect "after cycles (rebuilt, closed): glass layers" "$(ev "$GFX")" 3
+expect "after cycles (rebuilt, closed): shown" "$(ev "$GVIS")" 0
+expect "after cycles (rebuilt, closed): rim actors" "$(ev "$GACT")" 3
 gnome-extensions disable "$UUID"; sleep 1
 echo "== disabled"
-echo "   liquid glass leftovers: glass layers=$(ev "$GFX") rim actors=$(ev "$GACT") (expect 0 and 0)"
+expect "liquid glass leftovers: glass layers" "$(ev "$GFX")" 0
+expect "liquid glass leftovers: rim actors" "$(ev "$GACT")" 0
 echo "   chrome: $(ev "JSON.stringify({uiGroup: Main.layoutManager.uiGroup.get_n_children(), tracked: Main.layoutManager._trackedActors.length})")"
 echo "   slots restored: $(ev "$SLOTS")"
 echo "   osd restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.osdWindowManager, 'showAll')") tray restored=$(ev "Main.messageTray.translation_y === 0 && Main.messageTray.opacity === 255") shortcut restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.panel, 'toggleQuickSettings')") modal released=$(ev "Main.modalCount === $MODAL0")"
 shot disabled 560 0 1360 60
 
-kill $SHELL_PID; wait $SHELL_PID 2>/dev/null
+finish_shell "$SHELL_PID"
