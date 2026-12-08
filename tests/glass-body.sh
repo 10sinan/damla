@@ -112,6 +112,19 @@ dset liquid-glass-preview true; sleep 0.3; dset liquid-glass false; sleep 2.5
 echo "   rebuilt while previewing: mode=$(ev "$C.mode") (expect expanded)"
 dset liquid-glass-preview false; sleep 2
 
+echo "== overview: the glass copies the overview (the windows are hidden there)"
+dset liquid-glass true; dset liquid-glass-blur true; rebuilt
+ev "Main.overview.show(); true" >/dev/null; sleep 1.5
+ev "$C.actor.hover = true; true" >/dev/null; sleep 1.5
+echo "   in overview: mode=$(ev "$C.mode") glass active=$(ev "$C._glass.active") opacity=$(ev "$C._glass.actor.opacity") overview clone=$(ev "$C._glass._overview.visible") windows clone=$(ev "$C._glass._windows.visible") clone size=$(ev "$C._glass._overview.width")x$(ev "$C._glass._overview.height") (expect expanded / true / 255 / true / false / 1920x1080)"
+shot glass-overview 460 0 1000 520
+ev "$C.actor.hover = false; true" >/dev/null; sleep 1.5
+ev "Main.overview.hide(); true" >/dev/null; sleep 1.5
+ev "$C.actor.hover = true; true" >/dev/null; sleep 1.5
+echo "   back on the desktop: active=$(ev "$C._glass.active") overview clone=$(ev "$C._glass._overview.visible") windows clone=$(ev "$C._glass._windows.visible") (expect true / false / true)"
+ev "$C.actor.hover = false; true" >/dev/null; sleep 1.5
+dset liquid-glass-blur false; rebuilt
+
 echo "== effects leak check: off -> on(+blur, opened) -> off, $CYCLES cycles"
 dset liquid-glass-blur false; dset liquid-glass false; rebuilt
 before="$(ev "$FX")"

@@ -15,9 +15,13 @@
 //   actor   Clutter.Actor, clip_to_allocation, GlassEffect.   pill + margin on every side
 //   └ scene Clutter.Actor, clip_to_allocation, optional Shell.BlurEffect (frosted)
 //     ├ Clutter.Clone(global.window_group)   wallpaper + windows
+//     ├ Clutter.Clone(overviewGroup)         the overview, while it is shown
 //     └ Clutter.Clone(Main.panel)            the bar the island hangs from
 //
-// The island is top chrome (uiGroup), so neither source contains it: no feedback loop.
+// In the overview GNOME hides the window group and shows overviewGroup instead
+// (workspaces, dash, app grid, search): the glass copies whichever of the two is on screen,
+// so an island opened in the overview refracts and frosts the overview behind it.
+// The island is top chrome (uiGroup), so none of the sources contains it: no feedback loop.
 // Main.panel, not its parent panelBox: Blur my Shell puts its panel blur in panelBox, next
 // to Main.panel, and that blur reads the framebuffer it is painted into. Painted a second
 // time inside our offscreen buffer it broke the real panel's blur. Without it the clone
@@ -161,9 +165,15 @@ export class LiquidGlass {
         this._scene = new Clutter.Actor({reactive: false, clip_to_allocation: true});
         this.actor.add_child(this._scene);
         this._windows = new Clutter.Clone({source: global.window_group});
+        this._overview = new Clutter.Clone({source: Main.layoutManager.overviewGroup, visible: false});
         this._panel = new Clutter.Clone({source: Main.panel});
         this._scene.add_child(this._windows);
+        this._scene.add_child(this._overview);
         this._scene.add_child(this._panel);
+        // follow GNOME switching between the two (overview shown / hidden)
+        this._sourceIds = [global.window_group, Main.layoutManager.overviewGroup].map(a =>
+            [a, a.connect('notify::visible', () => this._syncSource())]);
+        this._syncSource();
         this._blur = null;
         this._fx = new GlassEffect();
         this.actor.add_effect_with_name('di-liquid-glass', this._fx);
@@ -192,6 +202,18 @@ export class LiquidGlass {
         }
         if (this._geom)
             this.setGeometry(this._geom);   // the margin may have changed
+    }
+
+    /** Copy the overview while it replaces the windows on screen, else the windows. */
+    _syncSource() {
+        if (!this._overview)
+            return;
+        const og = Main.layoutManager.overviewGroup;
+        const inOverview = og.visible && !global.window_group.visible;
+        this._overview.visible = inOverview;
+        this._windows.visible = !inOverview;
+        if (this._geom)
+            this.setGeometry(this._geom);
     }
 
     get active() {
@@ -224,6 +246,11 @@ export class LiquidGlass {
         this._scene.set_size(w, h);
         const wg = global.window_group;
         this._windows.set_position(wg.x - ox, wg.y - oy);   // natural size: the clone paints 1:1
+        const og = Main.layoutManager.overviewGroup;
+        this._overview.set_position(og.x - ox, og.y - oy);
+        // its size comes from a constraint (the whole stage), not from its content: the
+        // clone's own preferred size would be 0 x 0
+        this._overview.set_size(Math.max(1, og.width), Math.max(1, og.height));
         const pb = Main.layoutManager.panelBox, panel = Main.panel;
         this._panel.set_position(pb.x + panel.x - ox, pb.y + pb.translation_y + panel.y - oy);
         this._panel.set_size(Math.max(1, panel.width), Math.max(1, panel.height));
@@ -251,7 +278,10 @@ export class LiquidGlass {
     }
 
     destroy() {
+        for (const [a, id] of this._sourceIds ?? [])
+            a.disconnect(id);
+        this._sourceIds = null;
         this.actor?.destroy();   // children and effects go with it
-        this.actor = this._scene = this._windows = this._panel = this._fx = this._blur = null;
+        this.actor = this._scene = this._windows = this._overview = this._panel = this._fx = this._blur = null;
     }
 }

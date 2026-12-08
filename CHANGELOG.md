@@ -17,6 +17,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ### Düzeltmeler
 
+- **Overview'da liquid glass:** island overview açıkken açılınca cam ve buzlu cam artık çalışıyor. Overview'da GNOME pencereleri gizlediği için cam kapalı tutuluyordu; artık o sırada overview'un kendisini (çalışma alanları, dock, arama) kopyalıyor. Kontrol: `tests/glass-body.sh` "overview".
 - **Claude ajan paneli yalnızca ilk seferde açılıyordu:** kartın üstüne ikinci kez gelince panel açılmıyordu. Bekleme zamanlayıcısının kimliği çalıştıktan sonra 0'a dönüyor, `??=` ise 0'ı boş saymadığı için zamanlayıcı bir daha kurulmuyordu. Kontrol: `tests/smoke-body.sh` "real pointer" (gerçek fareyle iki kez üstüne gelme).
 - **Blur my Shell:** liquid glass açıkken island açılınca panelin dinamik blur'u bozuluyordu. Cam artık `panelBox`'ı değil yalnızca `Main.panel`'i kopyalıyor, böylece Blur my Shell'in panel efekti ikinci kez çizilmiyor. `tests/headless-smoke.sh` başka bir kurulu eklentiyi sandbox'a bağlamak için `EXTRA_EXT` aldı; `tests/bms-body.sh` panelin island açılınca değişmediğini kontrol ediyor.
 - **Açılırken hap yana sıçramıyor:** island yeniden kurulduktan sonraki ilk açılışta içerik açılış sırasında ölçülüyor ve hit kutusu yeniden konumlanıyordu; o karede hap eski kutuya göre çizildiği için bir anlığına ~140 px sola kayıyordu. Artık aynı karede yerine konuyor. Kontrol: `tests/glass-body.sh` "never jumps sideways".
