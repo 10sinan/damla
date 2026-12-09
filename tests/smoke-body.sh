@@ -674,7 +674,12 @@ echo "   a PNG image: kind=$(ev "$CL.items[0].kind") thumbnail=$(ev "!!$CL.items
 ev "const nl = String.fromCharCode(10); imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.CLIPBOARD, 'uzun satir' + nl + nl + '   cok bosluk    ve satir sonlari'); true" >/dev/null; sleep 0.6
 echo "   whitespace collapsed in the list text: '$(ev "$CL.items[0].preview")'"
 CLM="$Q._modules.find(m => m.constructor.id === 'clipboard')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1.2
+expect "clipboard tab present" "$(ev "$TB._tabIds.includes('clipboard')")" 'true'
+expect "clipboard not on general" "$(ev "$CLM._list === null || $CLM._list === undefined")" 'true'
+ev "$TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1
+expect "clipboard page open" "$(ev "$TB.ctx.pages.current + ':' + $CLM._list?.mapped")" 'clipboard:true'
 echo "   right island shows $(ev "$CLM._list.get_n_children()") rows for $(ev "$CL.items.length") entries; Temizle visible=$(ev "$CLM._clear.visible")"
 shot qs-clipboard 1260 0 660 560
 WANT="$(ev "$CL.items[2].text")"   # a text entry (entry 1 is the image)
@@ -690,6 +695,7 @@ echo "   a settings change rebuilds the islands but keeps the history: $BEFORE_N
 dreset hover-expand-delay; sleep 1.2
 dset clipboard-history false; sleep 1.2
 echo "   clipboard-history=false -> store gone: $(ev "$EXT._clip === null") section hidden: $(ev "!$Q._modules.some(m => m.constructor.id === 'clipboard')")"
+expect "clipboard tab gone" "$(ev "$Q._modules.find(m => m.constructor.id === 'qs-tabs')._tabIds.includes('clipboard')")" 'false'
 dset clipboard-history true; sleep 1.2
 echo "   back on, fresh and empty (history is never kept when switched off): $(ev "!!$EXT._clip") entries=$(ev "$EXT._clip.items.length")"
 
