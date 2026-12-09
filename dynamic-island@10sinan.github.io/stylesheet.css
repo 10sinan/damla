@@ -640,14 +640,22 @@
     padding-bottom: 2px;
 }
 
-.di-music-tint {
+/* the blurred cover behind the card: its picture carries its own rounded corners */
+.di-music-backdrop {
     border-radius: 20px;
-    background-color: rgba(255, 255, 255, 0.05);
 }
 
 .di-music-row {
-    spacing: 16px;
-    padding: 12px 16px 12px 0;   /* the 112 px cover wrapper brings its own 12 px margin */
+    spacing: 4px;   /* the poster touches the card's left edge; its faded right part is the gap */
+}
+
+/* the cover on the card's left edge; with no cover only its music icon shows */
+.di-music-cover.di-music-poster {
+    background-color: transparent;
+}
+
+.di-music-cover.di-music-poster.empty {
+    background-color: rgba(255, 255, 255, 0.08);
 }
 
 .di-music-cover {
@@ -656,6 +664,7 @@
 
 .di-music-col {
     spacing: 2px;
+    padding: 12px 16px 12px 0;
 }
 
 .di-music-titlerow {
@@ -698,7 +707,7 @@
 
 .di-music-fill {
     border-radius: 2px;
-    background-color: #5ee6b5;
+    background-color: #ffffff;
 }
 
 .di-music-times {
@@ -728,15 +737,9 @@
 }
 
 .di-music-play {
-    color: #000000;
     width: 40px;
     height: 40px;
     border-radius: 20px;
-    background-color: #5ee6b5;
-}
-
-.di-music-play:hover {
-    background-color: #ffffff;
 }
 
 .di-music-popup {
@@ -747,14 +750,6 @@
 
 .di-music-popup-text {
     spacing: 0;
-}
-
-.di-music-flow {
-    border-radius: 20px;
-}
-
-.di-music-glow {
-    border-radius: 56px;
 }
 
 /* ---------- statistics island ---------- */

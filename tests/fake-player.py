@@ -72,6 +72,15 @@ TRACKS = [
     {"title": "Yak", "artist": ["Aydın Kurtoğlu"], "album": "Heyecan", "len": 207_000_000, "art": COVERS[0]},
     {"title": "Mavi Gece", "artist": ["Test Sanatçı"], "album": "Okyanus", "len": 180_000_000, "art": COVERS[1]},
 ]
+# FAKE_EXTRA=1: two more tracks for the music card checks, a white cover (white text must
+# stay readable on its backdrop) and one without any cover
+if os.environ.get("FAKE_EXTRA"):
+    COVERS.append(os.path.join(ART_DIR, "white.png"))
+    make_cover(COVERS[2], (250, 250, 250), border=(235, 235, 235))
+    TRACKS += [
+        {"title": "Kar", "artist": ["Beyaz Grup"], "album": "Kış", "len": 200_000_000, "art": COVERS[2]},
+        {"title": "Kapaksız", "artist": ["Bilinmeyen"], "album": "Yok", "len": 190_000_000, "art": None},
+    ]
 
 
 class Player:
@@ -93,7 +102,8 @@ class Player:
         return GLib.Variant("a{sv}", {
             "mpris:trackid": GLib.Variant("o", f"/fake/track/{self.idx}"),
             "mpris:length": GLib.Variant("x", t["len"]),
-            "mpris:artUrl": GLib.Variant("s", "file://" + (self.stale_art or t["art"])),
+            **({"mpris:artUrl": GLib.Variant("s", "file://" + (self.stale_art or t["art"]))}
+               if self.stale_art or t["art"] else {}),
             "xesam:title": GLib.Variant("s", t["title"]),
             "xesam:artist": GLib.Variant("as", t["artist"]),
             "xesam:album": GLib.Variant("s", t["album"]),

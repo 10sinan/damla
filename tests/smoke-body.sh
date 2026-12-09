@@ -308,11 +308,12 @@ ev "global.stage.disconnect(__fid); $Q.actor.hover = false; true" >/dev/null; sl
 gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" morph-blur; sleep 1.5
 
 echo "== music (fake MPRIS player: red cover, then blue)"
+MUSIC_CARD_H=160; MUSIC_ISLAND_W=610   # measured on main before the poster redesign
 MU="$C._modules.find(m => m.constructor.id === 'music')"
 PRE_W="$(ev "Math.round($C.actor.width)")"
 echo "   before any player: compact visible=$(ev "$MU._compact.visible") card visible=$(ev "$MU._card.visible") pill w=$PRE_W"
 mkdir -p "$SANDBOX/art"
-FAKE_IDENTITY="Text Editor" FAKE_DESKTOP_ENTRY="org.gnome.TextEditor" python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &
+FAKE_EXTRA=1 FAKE_IDENTITY="Text Editor" FAKE_DESKTOP_ENTRY="org.gnome.TextEditor" python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &
 FAKE_PID=$!
 sleep 3
 echo "   player found: title=$(ev "$MU._info?.title") status=$(ev "$MU._info?.status") compact visible=$(ev "$MU._compact.visible")"
@@ -322,11 +323,20 @@ shot music-compact 560 0 800 60
 ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.3   # hold: no pointer in headless, auto-collapse would close it
 echo "   card: title=$(ev "$MU._title.text") artist=$(ev "$MU._artist.text") album=$(ev "$MU._album.text") time=$(ev "$MU._elapsed.text")/$(ev "$MU._remaining.text") visible=$(ev "$MU._card.visible && $MU._progressBox.visible")"
 echo "   palette: accent=$(ev "$MU._art?.accent") accent2=$(ev "$MU._art?.accent2")"
-echo "   motion while playing: flow=$(ev "$MU._flowA.get_transition('opacity') !== null") glow=$(ev "$MU._glow.get_transition('opacity') !== null") cover pulse=$(ev "$MU._cardCover.actor.get_transition('scale-x') !== null") eq(5 bars)=$(ev "$MU._cardEq._bars.length")"
+echo "   card equalizer bars: $(ev "$MU._cardEq._bars.length")"
 echo "   pill outline takes the album colour: $(ev "$C._bg.get_style()")"
 echo "   body gradient while playing: $(ev "$C._bg.get_style().match(/background-gradient-start: ([^;]+)/)?.[1]") -> $(ev "$C._bg.get_style().match(/background-gradient-end: ([^;]+)/)?.[1]") (not the theme's black)"
 echo "   banner is between header and main row: $(ev "$C._expandedInner.get_children().map(c => c === $C._headerRow ? 'header' : c === $C._bannerRow ? 'banner' : c === $C._mainRow ? 'main' : 'tiles').join('>')")"
 shot music-card 300 0 1320 330
+# poster look: blurred cover backdrop built for the card's exact size, cover on the left edge,
+# card height and island width as before the redesign
+echo "   card size: $(ev "Math.round($MU._card.width)")x$(ev "Math.round($MU._card.height)") island w=$(ev "Math.round($C._bg.width)")"
+expect "music card height unchanged" "$(ev "Math.round($MU._card.height)")" "$MUSIC_CARD_H"
+expect "island no wider with the music card" "$(ev "Math.round($C._bg.width)")" "$MUSIC_ISLAND_W"
+expect "backdrop built for the card's size" "$(ev "$MU._backSize")" "$(ev "Math.round($MU._card.width) + 'x' + Math.round($MU._card.height)")"
+expect "poster on the card's left edge" "$(ev "Math.round($MU._poster.get_transformed_position()[0])")" "$(ev "Math.round($MU._card.get_transformed_position()[0])")"
+expect "poster as high as the card" "$(ev "Math.round($MU._poster.height)")" "$(ev "Math.round($MU._card.height)")"
+expect "poster has no square behind its faded part" "$(ev "$MU._poster.get_theme_node().get_background_color().alpha")" 0
 E1=$(ev "JSON.stringify($MU._cardEq._bars.map(b => b.scale_y.toFixed(2)))"); sleep 0.45
 E2=$(ev "JSON.stringify($MU._cardEq._bars.map(b => b.scale_y.toFixed(2)))")
 echo "   card equalizer moves (started while the card was hidden): $E1 -> $E2 changed=$([ "$E1" != "$E2" ] && echo true || echo false)"
@@ -391,10 +401,22 @@ ev "$MU._next.emit('clicked', 1); true" >/dev/null; sleep 1.5
 echo "   Next clicked -> title=$(ev "$MU._info?.title") accent=$(ev "$MU._art?.accent") (blue cover => blue accent) progress reset: $(ev "$MU._elapsed.text")"
 shot music-card-blue 300 0 1320 330
 ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
-echo "   PlayPause clicked -> status=$(ev "$MU._info?.status") icon=$(ev "$MU._playIcon.icon_name") eq stopped=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') === null") flow frozen=$(ev "$MU._flowA.get_transition('opacity') === null") body back to the theme (no gradient, theme outline)=$(ev "!$C._bg.get_style().includes('background-gradient') && $C._bg.get_style().includes('rgba(255, 255, 255, 0.08)')")"
+echo "   PlayPause clicked -> status=$(ev "$MU._info?.status") icon=$(ev "$MU._playIcon.icon_name") eq stopped=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') === null") body back to the theme (no gradient, theme outline)=$(ev "!$C._bg.get_style().includes('background-gradient') && $C._bg.get_style().includes('rgba(255, 255, 255, 0.08)')")"
 ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
 ev "$MU._call('SetPosition', new (imports.gi.GLib.Variant)('(ox)', ['/fake/track/1', 90000000])); true" >/dev/null; sleep 2.3
 expect_re "SetPosition(90 s) -> elapsed" "$(ev "$MU._elapsed.text")" '1:3[0-9]' 
+# a white cover: the backdrop is darkened until white text reads on it (judge the shot by eye)
+ev "$MU._call('Next'); true" >/dev/null; sleep 2.5
+expect "white cover track" "$(ev "$MU._info?.title")" Kar
+shot music-card-white 300 0 1320 330
+# no cover at all: the card still builds, music icon over the flat backdrop
+ev "$MU._call('Next'); true" >/dev/null; sleep 2.5
+expect "no-cover track" "$(ev "$MU._info?.title")" "Kapaksız"
+expect "no cover: card shown" "$(ev "$MU._card.visible")" true
+expect "no cover: music icon instead of a poster" "$(ev "$MU._posterPlaceholder.visible")" true
+expect "no cover: a light square behind the icon" "$(ev "$MU._poster.get_theme_node().get_background_color().alpha > 0")" true
+expect "no cover: backdrop built for the card's size" "$(ev "$MU._backSize")" "$(ev "Math.round($MU._card.width) + 'x' + Math.round($MU._card.height)")"
+shot music-card-noart 300 0 1320 330
 echo "   hover-activity: collapse, then change track -> popup"
 ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 0.8
 ev "$MU._call('Next'); true" >/dev/null; sleep 1.8
