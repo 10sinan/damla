@@ -12,13 +12,13 @@ depo sahibine görünür. Ne olduğunu, nasıl yeniden üretileceğini ve etkile
 
 ## Hassas alanlar
 
-- **Giriş anahtarını okuyan kod:** `dynamic-island@10sinan.github.io/lib/claudeFetch.js`, `dynamic-island@10sinan.github.io/lib/claudeRealQuota.js`. İsteğe bağlı gerçek kota açıksa
+- **Giriş anahtarını okuyan kod:** `damla@10sinan.github.io/lib/claudeFetch.js`, `damla@10sinan.github.io/lib/claudeRealQuota.js`. İsteğe bağlı gerçek kota açıksa
   `~/.claude/.credentials.json` okunur ve anahtar yalnızca `api.anthropic.com`'a gönderilir (yönlendirme izlenmez).
-- **D-Bus köprüsü:** `dynamic-island@10sinan.github.io/lib/claudeBridge.js`, oturum veri yolundaki `/org/gnome/Shell/Extensions/DynamicIsland`.
+- **D-Bus köprüsü:** `damla@10sinan.github.io/lib/claudeBridge.js`, oturum veri yolundaki `/org/gnome/Shell/Extensions/Damla`.
   Aynı kullanıcının her süreci çağırabilir. İstekler hız sınırlıdır, izin düğmeleri kendiliğinden onay vermez.
-- **Hook'ta sır maskeleme:** `tools/di-claude-hook`, komut ve mesajlardaki sırları island'a göndermeden önce
+- **Hook'ta sır maskeleme:** `tools/damla-claude-hook`, komut ve mesajlardaki sırları island'a göndermeden önce
   maskeler. Bu **en iyi çabadır, garanti değildir**: kalıplarla eşleşmeyen bir sır maskelenmeyebilir.
-- **Müzik kapağı indirme:** `dynamic-island@10sinan.github.io/lib/artFetch.js`. Adres oynatıcıdan (tarayıcıda web sayfasından) gelir. Yerel ağa
+- **Müzik kapağı indirme:** `damla@10sinan.github.io/lib/artFetch.js`. Adres oynatıcıdan (tarayıcıda web sayfasından) gelir. Yerel ağa
   çıkan adresler, yönlendirmeler ve 8 MB üstü reddedilir.
 
 Ayrıntılar: [docs/GUIDE.md → Güvenlik ve gizlilik](docs/GUIDE.md#güvenlik-ve-gizlilik).

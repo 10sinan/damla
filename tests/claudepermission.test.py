@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-HOOK = os.path.join(HERE, "..", "tools", "di-claude-hook")
+HOOK = os.path.join(HERE, "..", "tools", "damla-claude-hook")
 loader = importlib.machinery.SourceFileLoader("hook", HOOK)
 spec = importlib.util.spec_from_loader("hook", loader)
 hook = importlib.util.module_from_spec(spec)

@@ -12,9 +12,9 @@
 # Usage: tests/headless-quota-failure.sh
 set -u
 export HERE="$(cd "$(dirname "$0")/.." && pwd)"
-export UUID="dynamic-island@10sinan.github.io"
+export UUID="damla@10sinan.github.io"
 export HELPER="di-test-helper@local"
-export SCHEMA="org.gnome.shell.extensions.dynamic-island"
+export SCHEMA="org.gnome.shell.extensions.damla"
 export SANDBOX="$(mktemp -d -t di-quota-XXXXXX)"
 trap 'rm -rf "$SANDBOX"' EXIT
 

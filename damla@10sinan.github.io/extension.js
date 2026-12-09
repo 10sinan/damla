@@ -1,6 +1,6 @@
 // Entry point: builds the islands (and the OSD / notification preview
 // features that hang off them) from GSettings, and rebuilds everything
-// whenever a setting changes (e.g. from the `di-config` terminal UI), so
+// whenever a setting changes (e.g. from the `damla-config` terminal UI), so
 // changes apply live without logging out.
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -35,7 +35,7 @@ const GLASS_LIVE_KEYS = new Set(['liquid-glass-blur', 'liquid-glass-blur-radius'
 const PREVIEW_KEY = 'liquid-glass-preview';
 const PREVIEW_DELAY_MS = 400;   // a freshly built island needs its first layout before it can open
 
-export default class DynamicIslandExtension extends Extension {
+export default class DamlaExtension extends Extension {
     enable() {
         this._islands = [];
         this._features = [];

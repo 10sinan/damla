@@ -620,7 +620,7 @@ export default class MusicModule extends IslandModule {
                 };
             })().catch(e => {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    console.debug(`[dynamic-island] cover art failed (${url.slice(0, 60)}): ${e.message}`);
+                    console.debug(`[damla] cover art failed (${url.slice(0, 60)}): ${e.message}`);
                 this._artCache.delete(url);   // retry next time
                 return null;
             });
@@ -858,7 +858,7 @@ export default class MusicModule extends IslandModule {
         if (!p)
             return;
         this._bus.call(p.name, PATH, PLAYER_IFACE, method, params, null, Gio.DBusCallFlags.NONE, -1, null)
-            .catch(e => console.debug(`[dynamic-island] ${method}: ${e.message}`));
+            .catch(e => console.debug(`[damla] ${method}: ${e.message}`));
     }
 
     // ------------------------------------------------------------ views

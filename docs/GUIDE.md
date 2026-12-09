@@ -1,8 +1,8 @@
-# Dynamic Island — ayrıntılı kılavuz
+# Damla — ayrıntılı kılavuz
 
 Kısa tanıtım ve kurulum: [README](../README.md).
 
-Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir: `dynamic-island@10sinan.github.io/lib/…`.
+Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir: `damla@10sinan.github.io/lib/…`.
 
 Üst panelde **üç siyah hap**. **Tıklama yok**: her şey üstüne gelince açılır, imleç çekilince kapanır.
 
@@ -17,7 +17,7 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 | **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | **ses + parlaklık kaydırıcıları** · **düğmeler**: Wi-Fi ›, Bluetooth ›, Karanlık, Gece ışığı, Rahatsız etme, Uçak modu, Güç modu · **pano geçmişi** (son 10 kopya) · **pil + ekran görüntüsü, ayarlar, kilit, güç** (Uyku / Yeniden başlat / Kapat / Oturumu kapat) |
 
 - **Super+A:** GNOME'un Quick Settings kısayolu (varsayılan `Super+A`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+A`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
-- **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `di-config`'ten sol island'ı kapat: `stats-enabled=false`.
+- **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `damla-config`'ten sol island'ı kapat: `stats-enabled=false`.
 - **Wi-Fi ›:** island içinde yakındaki ağları listeler. Bir ağa tıklayınca bağlanır; şifreli yeni ağlarda şifreyi GNOME'un kendi penceresi sorar.
 - **Bluetooth ›:** eşleşmiş cihazları listeler. Tıklayınca bağlanır ya da bağlantıyı keser.
 - **Kaydırıcılar:** Sürüklerken imleç island'ın dışına çıksa da island açık kalır.
@@ -39,7 +39,7 @@ Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** dest
 
 ### Pano geçmişi
 
-**Varsayılan olarak kapalıdır** (kopyaladığın her şeyi okuduğu için). Açmak: Ayarlar → Özellikler → *Pano geçmişi* ya da `di-config set clipboard-history true`.
+**Varsayılan olarak kapalıdır** (kopyaladığın her şeyi okuduğu için). Açmak: Ayarlar → Özellikler → *Pano geçmişi* ya da `damla-config set clipboard-history true`.
 
 Açıkken sağ island'da **son 10 kopya** listelenir (metin ve resim; resimler küçük resimle). Bir kayda tıklayınca **panoya geri konur**, sen istediğin yere kendin yapıştırırsın (otomatik yapıştırma yok: terminalde ve bazı uygulamalarda yanlış çalışır). Liste 5-6 satırdan uzunsa tekerlekle kayar, **Temizle** hepsini siler.
 
@@ -67,7 +67,7 @@ Orta island, makinede bir şey olunca kısa süre kendiliğinden açılır (siny
 | Toplantı modu açıldı / bitti | `Bildirimler susturuldu` / `Bildirimler yeniden açık` |
 | Güç tasarrufu açıldı / kapandı | `Pil %19 · ekran ve işlemci kısıldı` |
 
-Sıcaklık, bellek ve disk 10 saniyede bir okunur. Her uyarı eşik aşılınca bir kez gösterilir ve değer tekrar düşünce (85°C, %85, %92) yeniden kurulur. Başlangıçta ilk değerler yalnızca kaydedilir, olay üretilmez. Island o sırada açıksa (sen kullanıyorsan) olay gösterilmez. Hangi olayların açık olduğunu `di-config` → **Olaylar** sekmesinden seçersin.
+Sıcaklık, bellek ve disk 10 saniyede bir okunur. Her uyarı eşik aşılınca bir kez gösterilir ve değer tekrar düşünce (85°C, %85, %92) yeniden kurulur. Başlangıçta ilk değerler yalnızca kaydedilir, olay üretilmez. Island o sırada açıksa (sen kullanıyorsan) olay gösterilmez. Hangi olayların açık olduğunu `damla-config` → **Olaylar** sekmesinden seçersin.
 
 Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 - **Ses / parlaklık:** tuşa basınca GNOME'un ortadaki kutusu yerine island `🔊 ▬▬▬▬── 64%` diye açılır. Tuş basılı tutulursa yeniden animasyon yapmadan yerinde güncellenir.
@@ -79,7 +79,7 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 - **Hover:** Üstüne gelince hemen, yaylanarak açılır. İmleç çekilince 150 ms sonra kapanır. İmleç yokken 5 sn sonra kendiliğinden kapanır.
 - **Liquid glass:** Island gövdesi yarı saydam cam gibidir: arkası görünür, üstte hafif parlama ve ışıklı bir kenar çizgisi olur. Gücü `glass-strength` (0-100, varsayılan 60) ile ayarlanır; `0` eski düz siyah gövdedir. Müzik çalarken albüm renkleri de camın içinden görünür.
 - **Liquid glass görünümü (`liquid-glass`, varsayılan KAPALI):** Island **açıkken** gövde gerçek bir cam parçası gibi davranır: arkasındaki pencerelerin, duvar kağıdının ve panelin canlı bir kopyası (`Clutter.Clone`) bir GLSL shader'dan (`lib/glass.js`) geçer. Kenara yaklaştıkça arka plan kavisli bir cam kenarından bakılıyormuş gibi bükülür (kırılma), en çok büküldüğü yerde kırmızı ve mavi hafifçe ayrışır, sol üstten gelen ışık kenarda parlama ve ince bir parlak çizgi bırakır. Yuvarlak köşeler shader'da kenar yumuşatmalı olarak kesilir. Temalar ve albüm renkleri camın tonu olarak aynen çalışır. Kapalı (compact) island panelin üstünde durduğu için bükecek bir şey yoktur; orada eski ucuz görünüm kalır (yarı saydam gövde, üstü parlak 1 px kenar) ve kopya gizlenir, maliyeti olmaz. Overview'da cam kapanır. Açıkken `glass-strength`'i (Ayarlar'da "Klasik cam gücü") geçersiz kılar.
-  - **Görünüm ayarları** (Ayarlar → Genel → *Liquid glass*, ya da `di-config`). Hepsi **anında** uygulanır, island yeniden kurulmaz (`extension.js` `GLASS_LIVE_KEYS` → `Island.setGlassConfig` → `LiquidGlass.configure`):
+  - **Görünüm ayarları** (Ayarlar → Genel → *Liquid glass*, ya da `damla-config`). Hepsi **anında** uygulanır, island yeniden kurulmaz (`extension.js` `GLASS_LIVE_KEYS` → `Island.setGlassConfig` → `LiquidGlass.configure`):
 
     | ayar | aralık (varsayılan) | ne yapar |
     |---|---|---|
@@ -94,21 +94,21 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
     **Hazır ayarlar** (yalnızca Ayarlar penceresinde): *Berrak*, *Buzlu*, *Güçlü*, *Sade*; değerler hiçbirine uymuyorsa *Özel* görünür. **Önizle** anahtarı Ayarlar penceresi açıkken orta island'ı açık tutar, böylece kaydırıcıların etkisi anında görülür. Pencere kapanınca ve her girişte kendiliğinden kapanır (`liquid-glass-preview`).
   - **Blur my Shell ile:** kopya `panelBox`'ı değil yalnızca `Main.panel`'i içerir. Blur my Shell panel blur'unu `panelBox`'a, `Main.panel`'in yanına koyar ve bu efekt çizildiği tamponu okur; camın içinde ikinci kez çizilince gerçek panelin blur'unu bozuyordu. Uyumluluk kontrolü: `EXTRA_EXT=blur-my-shell@aunetx BODY=tests/bms-body.sh tests/headless-smoke.sh 1 <klasör>` (headless'ta BMS blur'u yazılım GL'de çalışmadığı için yalnızca panelin island açılınca değişmediğini doğrular).
   - Bilinen sınır: kopya yalnızca pencereleri, duvar kağıdını ve paneli içerir; dock gibi diğer shell öğeleri ve yan yana duran öbür island'lar camın içinde görünmez. Dış gölge `St` `box-shadow`'u yerine Cairo ile çizilir, çünkü `St` yuvarlak köşenin dışına kare gölge basıyordu.
-- **Ayarlar:** Hepsi `di-config` terminal arayüzünden değiştirilir ve **anında** uygulanır.
+- **Ayarlar:** Hepsi `damla-config` terminal arayüzünden değiştirilir ve **anında** uygulanır.
 - **Gizlenme:** Tam ekran uygulamalarda panelle birlikte gizlenir. Etkinlikler ekranında görünür kalır.
 - **Veri okuma:** Veriler `/proc`, `/sys` ve shell servisleri (Gvc, NetworkManager, GnomeBluetooth, PowerProfiles) üzerinden **asenkron** okunur; ana thread bloklanmaz.
 - **Tasarım:** Tamamen özgündür; üçüncü taraf ikon ya da karakter kullanılmaz.
 
 ## Kurulum
 
-Gereksinimler: **GNOME Shell 50**, `glib-compile-schemas` (Fedora: `glib2-devel`, Debian/Ubuntu: `libglib2.0-bin`), isteğe bağlı `python3` (`di-config` ve Claude hook'u için).
+Gereksinimler: **GNOME Shell 50**, `glib-compile-schemas` (Fedora: `glib2-devel`, Debian/Ubuntu: `libglib2.0-bin`), isteğe bağlı `python3` (`damla-config` ve Claude hook'u için).
 
 ```bash
 git clone https://github.com/10sinan/dynamic-island.git
 cd dynamic-island
-./install.sh        # şemayı derler; eklentiyi, di-config'i ve di-claude-hook'u ~/.local altına symlink'ler
+./install.sh        # şemayı derler; eklentiyi, damla-config'i ve damla-claude-hook'u ~/.local altına symlink'ler
 # → oturumu BİR KEZ kapatıp tekrar aç (Wayland'da shell yeniden başlatılamaz)
-gnome-extensions enable dynamic-island@10sinan.github.io
+gnome-extensions enable damla@10sinan.github.io
 ```
 
 `install.sh` hiçbir dosyayı kopyalamaz, yalnızca symlink kurar; klasörü taşırsan ya da silersen eklenti de gider. Eklenti yolunda symlink olmayan bir klasör varsa hata verip durur. `~/.local/bin` PATH'te olmalıdır (aksi halde betik hatırlatır).
@@ -118,12 +118,12 @@ tekrar giriş gerekir; GJS modülleri önbellekte tuttuğu için `disable`/`enab
 
 ## Ayarlar penceresi
 
-GNOME **Uzantılar** uygulaması → Dynamic Island → ⚙ (ya da `gnome-extensions prefs dynamic-island@10sinan.github.io`): island'lar, dil, tema, vurgu rengi, özellikler, zamanlama ve modüllerin açılıp kapanması / sırası / panelde gösterimi. (Eklentinin ayar penceresinin görünmesi için eklenti dosyası ilk kez eklendiyse oturumu bir kez kapatıp açmak gerekir.) Aynı ayarlar terminalden de yapılabilir:
+GNOME **Uzantılar** uygulaması → Damla → ⚙ (ya da `gnome-extensions prefs damla@10sinan.github.io`): island'lar, dil, tema, vurgu rengi, özellikler, zamanlama ve modüllerin açılıp kapanması / sırası / panelde gösterimi. (Eklentinin ayar penceresinin görünmesi için eklenti dosyası ilk kez eklendiyse oturumu bir kez kapatıp açmak gerekir.) Aynı ayarlar terminalden de yapılabilir:
 
-## Özelleştirme: `di-config`
+## Özelleştirme: `damla-config`
 
 ```bash
-di-config            # etkileşimli terminal arayüzü
+damla-config            # etkileşimli terminal arayüzü
 ```
 
 | Tuş | İşlev |
@@ -141,13 +141,13 @@ di-config            # etkileşimli terminal arayüzü
 Komut satırından (betikler için):
 
 ```bash
-di-config list
-di-config set hover-expand-delay 0
-di-config set leave-collapse-delay 150
-di-config set center-modules cpu,ram,temp,net,battery
-di-config set center-compact-modules cpu,ram,temp      # panelde görünenler
-di-config set accent-color '#5ab8ff'
-di-config reset                                       # hepsini varsayılana döndür
+damla-config list
+damla-config set hover-expand-delay 0
+damla-config set leave-collapse-delay 150
+damla-config set center-modules cpu,ram,temp,net,battery
+damla-config set center-compact-modules cpu,ram,temp      # panelde görünenler
+damla-config set accent-color '#5ab8ff'
+damla-config reset                                       # hepsini varsayılana döndür
 ```
 
 | Anahtar | Varsayılan | Anlamı |
@@ -202,9 +202,9 @@ Eklenti kendi makinende çalışır, telemetri ya da kullanım istatistiği gön
 | **Pano geçmişi** | Kopyaladığın metin/PNG'yi son 10 kayıt olarak yalnızca bellekte tutar, diske yazmaz. Parola yöneticisi işaretli kopyalar atlanır. | **Kapalı** |
 | **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur (ajan panelinde program ve dosya adı görünebilir); hiçbir şey dışarı gitmez. Ajan paneli: `claude-agents-panel`. | Açık |
 | **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir (`modules/music.js`, adres kontrolleri `lib/artFetch.js`). https isteği yalnızca o adrese gider: kapak sunucusu IP adresini ve hangi kapağın istendiğini görür; çerez ya da hesap bilgisi gönderilmez. Ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. Ayrı bir ayarı yok: kapatmak için `music`'i `center-modules` ve `center-compact-modules`'ten çıkar. | **Açık** (oynatıcı bir kapak adresi verdiğinde) |
-| **Claude bildirim köprüsü** | `tools/di-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/DynamicIsland` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: istekler hız sınırlıdır (20 patlama, saniyede 5), izin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
+| **Claude bildirim köprüsü** | `tools/damla-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/Damla` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: istekler hız sınırlıdır (20 patlama, saniyede 5), izin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
 
-**Hook'ta sır maskeleme en iyi çabadır.** `di-claude-hook`, Claude Code'un araç girdilerini (komutlar, mesajlar) D-Bus'a ve island'a göndermeden önce bilinen kalıplarla maskeler: `Authorization:`/`Bearer` değerleri, `--password`/`--token`/`--secret`/`--api-key` bayrakları, `password=`/`token=`/`api_key:` atamaları, URL içi `kullanıcı:parola@`, `curl -u`, `sk-ant-…`, `ghp_…`/`github_pat_…`, AWS anahtar kimlikleri, Slack/GitLab belirteçleri ve JWT'ler `*****` olur (yalnızca değer; komutun kalanı okunur kalır). Bu **kalıp eşlemesidir, garanti değildir**: tanınmayan biçimdeki ya da adı belli olmayan bir sır maskelenmeyebilir. Ekran paylaşırken ya da hassas işlerde izin düğmelerini ve ajan panelini kapalı tut.
+**Hook'ta sır maskeleme en iyi çabadır.** `damla-claude-hook`, Claude Code'un araç girdilerini (komutlar, mesajlar) D-Bus'a ve island'a göndermeden önce bilinen kalıplarla maskeler: `Authorization:`/`Bearer` değerleri, `--password`/`--token`/`--secret`/`--api-key` bayrakları, `password=`/`token=`/`api_key:` atamaları, URL içi `kullanıcı:parola@`, `curl -u`, `sk-ant-…`, `ghp_…`/`github_pat_…`, AWS anahtar kimlikleri, Slack/GitLab belirteçleri ve JWT'ler `*****` olur (yalnızca değer; komutun kalanı okunur kalır). Bu **kalıp eşlemesidir, garanti değildir**: tanınmayan biçimdeki ya da adı belli olmayan bir sır maskelenmeyebilir. Ekran paylaşırken ya da hassas işlerde izin düğmelerini ve ajan panelini kapalı tut.
 
 Eklenti `eval` ya da gizlenmiş kod içermez; alt süreç olarak yalnızca Ayarlar uygulamasını (`gnome-control-center`) açar.
 
@@ -247,7 +247,7 @@ Diskte iki ölçüm üst üste yüksek okuma+yazma (≥50 MB/s) görünce sol pi
 
 ### Dil (Türkçe / English)
 
-Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirlenir (varsayılan `tr`). `di-config` → Genel → **Dil / Language** ile ya da `di-config set language en` ile değişir; island'lar ve `di-config` arayüzü anında yeni dile geçer. Tarih/ay/gün adları ve takvimin hafta başlangıcı da dile bağlıdır (Türkçe: Pazartesi, English: Sunday). Yeni dil eklemek için `lib/i18n.js` içindeki tabloya (İngilizce metin → çeviri) ve `tools/di-config` içindeki `EN` sözlüğüne bakın.
+Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirlenir (varsayılan `tr`). `damla-config` → Genel → **Dil / Language** ile ya da `damla-config set language en` ile değişir; island'lar ve `damla-config` arayüzü anında yeni dile geçer. Tarih/ay/gün adları ve takvimin hafta başlangıcı da dile bağlıdır (Türkçe: Pazartesi, English: Sunday). Yeni dil eklemek için `lib/i18n.js` içindeki tabloya (İngilizce metin → çeviri) ve `tools/damla-config` içindeki `EN` sözlüğüne bakın.
 
 ### Çalışma alanları, ses çıkışı, uyanık tut
 
@@ -258,7 +258,7 @@ Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirle
 
 ### Claude Code kullanımı (orta island)
 
-Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Varsayılan modda veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**: bu modda hiçbir şey internete gönderilmez ve giriş anahtarın okunmaz (anahtar yalnızca aşağıdaki isteğe bağlı gerçek kota açıkken okunur). Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `di-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
+Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Varsayılan modda veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**: bu modda hiçbir şey internete gönderilmez ve giriş anahtarın okunmaz (anahtar yalnızca aşağıdaki isteğe bağlı gerçek kota açıkken okunur). Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `damla-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
 
 **Gerçek kota (isteğe bağlı, varsayılan KAPALI):** `claude-real-usage` açıksa kart, Claude Code'un `/usage` ekranındaki rakamların aynısını gösterir: **5 saat** ve **haftalık** (varsa model bazlı haftalık) satırları; her satırda turuncu çubuk, yüzde ve sıfırlanma (`4,7 sa (Per 01:30)`). Bunun için Claude Code'un `~/.claude/.credentials.json` dosyasındaki giriş anahtarı **yalnızca okunur** ve yalnızca `api.anthropic.com`'a gönderilir (yenilenmez, değiştirilmez, kaydedilmez, loglanmaz); aralık en az 1 dakikadır, island açıkken 3 dakikada bir güncellenir. Ayarlar penceresinde açarken ne okunduğunu söyleyen bir **onay penceresi** çıkar. Kapanma kuralları:
 
@@ -266,7 +266,7 @@ Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturum
 - Ağ/sunucu (5xx, zaman aşımı) hatalarında art arda **3** başarısızlıktan sonra kapanır; başarılı bir istek sayacı sıfırlar.
 - Anahtarın **süresi dolmuşsa** kapanmaz: istek atılmaz, son değerler kalır, dosya sonraki yoklamada yeniden okunur (Claude Code çalışınca yeniler).
 
-Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber verilmeden değişebilir ya da kalkabilir; o durumda özellik yukarıdaki kurallarla kapanır ve kart yerel tahmine döner. Açmak: `di-config set claude-real-usage true` (onay penceresi yalnızca ayarlar penceresinde çıkar) ya da Ayarlar → Claude.
+Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber verilmeden değişebilir ya da kalkabilir; o durumda özellik yukarıdaki kurallarla kapanır ve kart yerel tahmine döner. Açmak: `damla-config set claude-real-usage true` (onay penceresi yalnızca ayarlar penceresinde çıkar) ya da Ayarlar → Claude.
 
 **Oturum tahmini ve açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kartın altında bir panel açılır; imleç çekilince kapanır. Kartın başlığında ayrıca `2 ajan` rozeti görünür.
 
@@ -280,17 +280,17 @@ Bu satırlar da yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç da
 
 Altında son 30 dakikada hareket eden her Claude Code oturumu (en fazla 6) **tek satırda** görünür: durum noktası (turuncu = çalışıyor, gri = boşta), **proje adı** (çalışma klasörünün adı), **şu an ne yaptığı** ve `çalışıyor` / `12 dk önce`. Ne yaptığı kısa tutulur: komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı (`Edit · x.js`), diğer araçlarda aracın adı; araç yoksa `Alt ajan çalışıyor` ya da `Düşünüyor…`. Panel island'ı genişletmez, yalnızca aşağı uzatır.
 
-Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `di-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
+Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `damla-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
 
 **Kalibrasyon (yerel tahmin için):** Claude Code'da `/usage`'ın gösterdiği oturum yüzdesini bir kez gir; limit, yerelde sayılan tokenlarla o yüzde eşleşecek şekilde ayarlanır:
 
 ```bash
-di-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler → "Kalibre et"
+damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler → "Kalibre et"
 ```
 
 ### Arama (Super+R)
 
-**Super+R** orta island'da bir arama kutusu açar: uygulamalar, dosyalar (Dosyalar/Nautilus), ayarlar, hesap makinesi ve arama sağlayıcısı olan diğer uygulamalar — GNOME'un genel bakış aramasının kullandığı aynı sağlayıcılar. Yazdıkça sonuçlar gelir; ↑/↓ (ya da Tab) seçer, Enter açar, Esc ya da tekrar Super+R kapatır. Kısayol `shortcut-search` ayarıyla değiştirilebilir (örn. `di-config set shortcut-search "['<Super>space']"`).
+**Super+R** orta island'da bir arama kutusu açar: uygulamalar, dosyalar (Dosyalar/Nautilus), ayarlar, hesap makinesi ve arama sağlayıcısı olan diğer uygulamalar — GNOME'un genel bakış aramasının kullandığı aynı sağlayıcılar. Yazdıkça sonuçlar gelir; ↑/↓ (ya da Tab) seçer, Enter açar, Esc ya da tekrar Super+R kapatır. Kısayol `shortcut-search` ayarıyla değiştirilebilir (örn. `damla-config set shortcut-search "['<Super>space']"`).
 
 ### Sağ island
 
@@ -305,11 +305,11 @@ Claude'a bir mesaj gönderdiğinde panel hapında **küçük turuncu bir dalga +
 Bir kez kurulum (Claude Code'un kendi hook özelliğini kullanır, `~/.claude/settings.json`'a üç girdi ekler, önce yedek alır):
 
 ```bash
-ln -sfn "$PWD/tools/di-claude-hook" ~/.local/bin/di-claude-hook   # install.sh bunu zaten yapar
-di-config claude-hooks install    # kaldırmak: di-config claude-hooks remove · durum: status
+ln -sfn "$PWD/tools/damla-claude-hook" ~/.local/bin/damla-claude-hook   # install.sh bunu zaten yapar
+damla-config claude-hooks install    # kaldırmak: damla-config claude-hooks remove · durum: status
 ```
 
-Akış: Claude Code → `tools/di-claude-hook` → yerel D-Bus (`/org/gnome/Shell/Extensions/DynamicIsland`) → island. İnternete hiçbir şey gitmez; betik her koşulda anında çıkar, Claude'u bekletmez. Kapatmak için ayar: `claude-notify`.
+Akış: Claude Code → `tools/damla-claude-hook` → yerel D-Bus (`/org/gnome/Shell/Extensions/Damla`) → island. İnternete hiçbir şey gitmez; betik her koşulda anında çıkar, Claude'u bekletmez. Kapatmak için ayar: `claude-notify`.
 
 ### Claude kota uyarısı
 
@@ -320,7 +320,7 @@ Akış: Claude Code → `tools/di-claude-hook` → yerel D-Bus (`/org/gnome/Shel
 Claude Code bir araç için izin isterken (örn. `Bash: git push origin main`) island'da komut özetiyle birlikte **Reddet / İzin ver** düğmeleri çıkar. Claude Code'un `PermissionRequest` hook'unu kullanır.
 
 Güvenlik tasarımı:
-- Ayar **varsayılan kapalı** (`claude-permission-buttons`); `di-config claude-hooks install` ek olarak bu hook'u da kurar.
+- Ayar **varsayılan kapalı** (`claude-permission-buttons`); `damla-config claude-hooks install` ek olarak bu hook'u da kurar.
 - **Hiçbir şey kendiliğinden onaylanmaz.** İzin yalnızca düğmeye fare tıklamasıyla verilir (Enter/klavye yok). Cevap vermezsen, island kapanırsa, zaman aşımına uğrarsa, eklenti kapalıysa ya da hata olursa hook hiçbir şey yazmaz ve Claude Code **normal izin penceresini** gösterir (test: `tests/claudepermission.test.py`).
 - Claude'un penceresine zaten bakıyorsan ya da Rahatsız Etme açıksa düğmeler çıkmaz; normal pencere gelir.
 - **Göremediğin şeye izin verilmez.** Island'da düğmeler yalnızca isteğin tamamı gösterilebiliyorsa çıkar: Bash komutu 120 karakterden uzunsa ya da araç özetlenemiyorsa (MCP araçları, Task, Glob…) island'a hiç sorulmaz, karar Claude Code'un kendi penceresinde verilir ("Claude seni bekliyor" bildirimi yine gelir). Gösterilen komut tek satıra kısaltılmaz, satırlara sarılarak tamamı görünür.
@@ -328,7 +328,7 @@ Güvenlik tasarımı:
 - Birden çok istek sırayla gösterilir; ekrandakinin arkasında en fazla 8 istek bekler, fazlası Claude Code'un penceresine gider.
 - Başka bir yerel süreç D-Bus'a sahte istek gönderebilir ama **izin veremez**: onay yalnızca bekleyen hook çağrısına, tıklamayla döner.
 
-Kurulum: `di-config claude-hooks install` ve `di-config set claude-permission-buttons true`.
+Kurulum: `damla-config claude-hooks install` ve `damla-config set claude-permission-buttons true`.
 
 ### Uygulama başına ses
 
@@ -340,11 +340,11 @@ Bilgisayar prizdeyken pil simgesi yeşil ve şimşekli olur — şarj sınırı 
 
 ### Temalar
 
-`di-config` → Görünüm → **Renk teması**: Mürekkep (siyah, varsayılan), Gece mavisi, Gün batımı, Orman, Gül. Tema island'ın zeminini, kenarını (üstüne gelince parlar) ve varsayılan vurgu rengini birlikte değiştirir. **Vurgu rengini** ayrıca elle seçersen o, temanın rengini ezer; "tema rengi" seçeneği temanınkine döner. Müzik çalarken kenar albüm renginde yanmaya devam eder.
+`damla-config` → Görünüm → **Renk teması**: Mürekkep (siyah, varsayılan), Gece mavisi, Gün batımı, Orman, Gül. Tema island'ın zeminini, kenarını (üstüne gelince parlar) ve varsayılan vurgu rengini birlikte değiştirir. **Vurgu rengini** ayrıca elle seçersen o, temanın rengini ezer; "tema rengi" seçeneği temanınkine döner. Müzik çalarken kenar albüm renginde yanmaya devam eder.
 
 ### Eski ayarların taşınması
 
-Daha önce `di-config` ile kaydedilmiş `center-modules` / `center-compact-modules` listeleri varsayılanı ezdiği için, eklenti ilk açılışında `cpu, ram, temp, net, battery` kimliklerini bu listelerden **sol island'ın listelerine taşır** (sıran ve seçimlerin korunur), sonra `layout-version=2` yazar. Yeni modüller (GPU, disk, grafik, süreçler) sol island'a eklenir.
+Daha önce `damla-config` ile kaydedilmiş `center-modules` / `center-compact-modules` listeleri varsayılanı ezdiği için, eklenti ilk açılışında `cpu, ram, temp, net, battery` kimliklerini bu listelerden **sol island'ın listelerine taşır** (sıran ve seçimlerin korunur), sonra `layout-version=2` yazar. Yeni modüller (GPU, disk, grafik, süreçler) sol island'a eklenir.
 
 ### Grafikler
 
@@ -373,8 +373,8 @@ Eklenti GSettings'i dinler. Bir ayar değişince 150 ms bekler, island'ları sı
 
 ```
 install.sh                 # kurulum
-tools/di-config            # terminal arayüzü + CLI (Python, curses; ek bağımlılık yok)
-dynamic-island@10sinan.github.io/
+tools/damla-config            # terminal arayüzü + CLI (Python, curses; ek bağımlılık yok)
+damla@10sinan.github.io/
 ├── metadata.json
 ├── prefs.js               # GNOME Uzantılar uygulamasındaki ayar penceresi (Adwaita)
 ├── extension.js           # ayarları okur, island'ları kurar, değişince yeniden kurar
@@ -420,7 +420,7 @@ tests/
 ├── claudepermission.test.py  # izin hook'u: allow/deny/ask yolları
 ├── diconfig.test.py       # claude-hooks: settings.json izinlerinin korunması
 ├── fake-player.py         # testlerde kullanılan sahte MPRIS oynatıcı
-├── tui.test.py            # di-config'i sahte terminalde tuşlarla sürer
+├── tui.test.py            # damla-config'i sahte terminalde tuşlarla sürer
 ├── headless-smoke.sh      # izole headless shell başlatır
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
@@ -463,8 +463,8 @@ export default class FooModule extends IslandModule {
 ```
 
 2. `modules/index.js` içinde `CENTER_MODULES` ya da `QS_MODULES` haritasına `foo: FooModule` ekle.
-3. Modülü listeye ekle: `di-config set center-modules cpu,ram,foo`. TUI'de görünmesi için
-   `tools/di-config` içindeki `CENTER_ALL` / `QS_ALL` listelerine ve `MODULE_NAMES`'e ekle.
+3. Modülü listeye ekle: `damla-config set center-modules cpu,ram,foo`. TUI'de görünmesi için
+   `tools/damla-config` içindeki `CENTER_ALL` / `QS_ALL` listelerine ve `MODULE_NAMES`'e ekle.
 
 ## Test
 
@@ -532,11 +532,11 @@ Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, 
 ## Loglar
 
 ```bash
-journalctl -b -o cat /usr/bin/gnome-shell | grep -E "dynamic-island|JS ERROR"
-gnome-extensions info dynamic-island@10sinan.github.io
+journalctl -b -o cat /usr/bin/gnome-shell | grep -E "damla|JS ERROR"
+gnome-extensions info damla@10sinan.github.io
 ```
 
-Satırlar `[dynamic-island] [center]` ya da `[dynamic-island] [qs]` önekiyle gelir.
+Satırlar `[damla] [center]` ya da `[damla] [qs]` önekiyle gelir.
 `module brightness not available` gibi satırlar hata değildir; bu sistemde o kaynak olmadığı anlamına gelir.
 
 ## Diğer eklentilerle uyum

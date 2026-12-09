@@ -321,7 +321,7 @@ export default class TogglesModule extends IslandModule {
             return;
         this._nm.dbus_set_property(this._NM.DBUS_PATH, this._NM.DBUS_INTERFACE, 'WirelessEnabled',
             new GLib.Variant('b', !this._nm.wireless_enabled), 2000, null)
-            .catch(e => console.warn(`[dynamic-island] Wi-Fi toggle failed: ${e.message}`));
+            .catch(e => console.warn(`[damla] Wi-Fi toggle failed: ${e.message}`));
     }
 
     _toggleBt() {
@@ -455,7 +455,7 @@ export default class TogglesModule extends IslandModule {
             try {
                 Util.spawn(['gnome-control-center', settingsPanel]);
             } catch (e) {
-                console.warn(`[dynamic-island] settings: ${e.message}`);
+                console.warn(`[damla] settings: ${e.message}`);
             }
             this.ctx?.collapse?.();
         });
@@ -631,7 +631,7 @@ export default class TogglesModule extends IslandModule {
         this._btBusy.add(path);
         this._renderBt();
         this._bt.connect_service(path, !device.connected, null)
-            .catch(e => console.warn(`[dynamic-island] Bluetooth ${device.alias}: ${e.message}`))
+            .catch(e => console.warn(`[damla] Bluetooth ${device.alias}: ${e.message}`))
             .finally(() => {
                 this._btBusy?.delete(path);
                 this._pageSig = null;

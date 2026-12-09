@@ -44,7 +44,7 @@ export class Caffeine {
             try {
                 fn();
             } catch (e) {
-                console.warn('[dynamic-island] caffeine subscriber failed', e);
+                console.warn('[damla] caffeine subscriber failed', e);
             }
         }
     }
@@ -69,7 +69,7 @@ export class Caffeine {
      */
     set(seconds) {
         this._queue = this._queue.then(() => this._set(seconds))
-            .catch(e => console.warn(`[dynamic-island] keep-awake failed: ${e?.message ?? e}`));
+            .catch(e => console.warn(`[damla] keep-awake failed: ${e?.message ?? e}`));
         return this._queue;
     }
 
@@ -86,7 +86,7 @@ export class Caffeine {
             try {
                 const res = await new Promise((resolve, reject) => {
                     Gio.DBus.session.call(BUS, PATH, BUS, 'Inhibit',
-                        new GLib.Variant('(susu)', ['Dynamic Island', 0, 'Keep awake', FLAG_SUSPEND | FLAG_IDLE]),
+                        new GLib.Variant('(susu)', ['Damla', 0, 'Keep awake', FLAG_SUSPEND | FLAG_IDLE]),
                         new GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, 3000, null,
                         (conn, r) => {
                             try {
@@ -98,7 +98,7 @@ export class Caffeine {
                 });
                 this._cookie = res.deepUnpack()[0];
             } catch (e) {
-                console.warn(`[dynamic-island] keep-awake failed: ${e.message}`);
+                console.warn(`[damla] keep-awake failed: ${e.message}`);
                 this._emit();
                 return;
             }

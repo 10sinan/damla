@@ -26,7 +26,7 @@
 # Usage: tests/headless-hover.sh      Exit status 0 = all scenarios behave.
 set -u
 export HERE="$(cd "$(dirname "$0")/.." && pwd)"
-export UUID="dynamic-island@10sinan.github.io"
+export UUID="damla@10sinan.github.io"
 export HELPER="di-test-helper@local"
 export SANDBOX="$(mktemp -d -t di-hover-XXXXXX)"
 trap 'rm -rf "$SANDBOX"' EXIT

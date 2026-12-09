@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 tests/diconfig.test.py — `di-config claude-hooks` keeps settings.json private.
+"""python3 tests/diconfig.test.py — `damla-config claude-hooks` keeps settings.json private.
 
 Works on a temporary copy only; the real ~/.claude is never touched."""
 import contextlib
@@ -12,7 +12,7 @@ import stat
 import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-TOOL = os.path.join(HERE, "..", "tools", "di-config")
+TOOL = os.path.join(HERE, "..", "tools", "damla-config")
 loader = importlib.machinery.SourceFileLoader("di_config", TOOL)
 spec = importlib.util.spec_from_loader("di_config", loader)
 mod = importlib.util.module_from_spec(spec)
@@ -71,6 +71,37 @@ with tempfile.TemporaryDirectory() as tmp:
     except OSError:
         pass
     ok(os.path.getsize(target) == 0, "symlink target untouched")
+    os.unlink(path + ".tmp")
+
+    # rename (Dynamic Island -> Damla): migrate swaps the old di-claude-hook entries for new ones
+    old = "/home/x/.local/bin/di-claude-hook"
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"model": "x", "hooks": {
+            "Stop": [{"hooks": [{"type": "command", "command": old}]},
+                     {"hooks": [{"type": "command", "command": "/usr/bin/other-hook"}]}],
+            "Notification": [{"hooks": [{"type": "command", "command": old}]}]}}, f)
+    os.chmod(path, 0o640)
+    hooks("migrate")
+    d = json.load(open(path, encoding="utf-8"))
+    cmds = [h["command"] for ev in d["hooks"].values() for e in ev for h in e["hooks"]]
+    ok(not any(c.endswith("di-claude-hook") for c in cmds), f"old hook gone: {cmds}")
+    ok(set(d["hooks"]) == set(mod.HOOK_EVENTS), f"migrate installs every event: {list(d['hooks'])}")
+    ok("/usr/bin/other-hook" in cmds, "someone else's hook is kept")
+    ok(d["model"] == "x" and mode(path) == 0o640, "migrate keeps other keys and the mode")
+
+    # no old entries: migrate writes nothing (it must not install hooks nobody asked for)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"model": "y"}, f)
+    before = os.stat(path).st_mtime_ns
+    hooks("migrate")
+    ok(os.stat(path).st_mtime_ns == before and json.load(open(path)) == {"model": "y"},
+       "migrate without old hooks leaves the file alone")
+
+    # remove also takes old entries away
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": old}]}]}}, f)
+    hooks("remove")
+    ok("hooks" not in json.load(open(path)), "remove drops old di-claude-hook entries too")
 
 print(f"{fails} FAILED" if fails else "diconfig ok")
 raise SystemExit(1 if fails else 0)

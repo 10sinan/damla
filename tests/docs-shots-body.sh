@@ -67,7 +67,7 @@ close() { ev "$1.actor.hover = false; true" >/dev/null; sleep 2; }
 # not show up: the list only accepts these two keys. Again after every rebuild (theme change).
 fake_agents() {
     ev "$CL._agents = new (class extends Map { set(k, v) { return k === 'a' || k === 'b' ? super.set(k, v) : this; } })(); const n = Date.now(); \
-    $CL._agents.set('a', {session: 'a', cwd: '/h/dynamic-island', t: n - 3000, subT: 0, tool: {id: 't1', name: 'Bash', target: 'npm test'}, text: '', prompt: '', pending: 't1'}); \
+    $CL._agents.set('a', {session: 'a', cwd: '/h/damla', t: n - 3000, subT: 0, tool: {id: 't1', name: 'Bash', target: 'npm test'}, text: '', prompt: '', pending: 't1'}); \
     $CL._agents.set('b', {session: 'b', cwd: '/h/notes', t: n - 7 * 60000, subT: 0, tool: {id: 't2', name: 'Edit', target: 'lib/x.js'}, text: '', prompt: '', pending: null}); \
     $CL._renderAgents(); true" >/dev/null
 }

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-HOOK = os.path.join(HERE, "..", "tools", "di-claude-hook")
+HOOK = os.path.join(HERE, "..", "tools", "damla-claude-hook")
 loader = importlib.machinery.SourceFileLoader("hook", HOOK)
 spec = importlib.util.spec_from_loader("hook", loader)
 hook = importlib.util.module_from_spec(spec)
@@ -23,8 +23,8 @@ def ok(cond, msg):
         print("FAIL", msg)
 
 
-a = hook.build_args({"hook_event_name": "Stop", "cwd": "/home/x/projects/dynamic-island/"}, [10, 5])
-ok(a and a[-5:] == ["done", "dynamic-island", "", "10,5", ""], f"Stop -> done: {a}")
+a = hook.build_args({"hook_event_name": "Stop", "cwd": "/home/x/projects/damla/"}, [10, 5])
+ok(a and a[-5:] == ["done", "damla", "", "10,5", ""], f"Stop -> done: {a}")
 a = hook.build_args({"hook_event_name": "UserPromptSubmit", "cwd": "/p/app", "session_id": "abc"}, [7])
 ok(a and a[-5:] == ["working", "app", "", "7", "abc"], f"UserPromptSubmit -> working: {a}")
 a = hook.build_args({"hook_event_name": "Notification", "cwd": "/p/app",

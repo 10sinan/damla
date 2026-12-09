@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""di-claude-hook — Claude Code hook that tells the Dynamic Island extension
+"""damla-claude-hook — Claude Code hook that tells the Damla extension
 when you send Claude a prompt (UserPromptSubmit), when it finishes (Stop)
 or waits for you (Notification).
 
 Claude Code runs it with the hook's JSON on stdin. It never blocks or fails
 Claude: whatever happens it exits 0 within about a second.
 
-Install with:  di-config claude-hooks install
+Install with:  damla-config claude-hooks install
 """
 import json
 import os
@@ -15,10 +15,10 @@ import subprocess
 import sys
 
 DEST = "org.gnome.Shell"
-PATH = "/org/gnome/Shell/Extensions/DynamicIsland"
-METHOD = "org.gnome.Shell.Extensions.DynamicIsland.ClaudeEvent"
-PERMISSION_METHOD = "org.gnome.Shell.Extensions.DynamicIsland.ClaudePermission"
-PERMISSION_WAIT_S = 50   # Claude Code's hook limit is set to 55 s by `di-config claude-hooks install`
+PATH = "/org/gnome/Shell/Extensions/Damla"
+METHOD = "org.gnome.Shell.Extensions.Damla.ClaudeEvent"
+PERMISSION_METHOD = "org.gnome.Shell.Extensions.Damla.ClaudePermission"
+PERMISSION_WAIT_S = 50   # Claude Code's hook limit is set to 55 s by `damla-config claude-hooks install`
 
 
 def ancestors(pid=None, limit=40):
@@ -137,7 +137,7 @@ def decision_output(answer):
     if answer == "allow":
         decision = {"behavior": "allow"}
     elif answer == "deny":
-        decision = {"behavior": "deny", "message": "Denied from Dynamic Island", "interrupt": False}
+        decision = {"behavior": "deny", "message": "Denied from Damla", "interrupt": False}
     else:
         return None
     return json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}})

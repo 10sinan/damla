@@ -182,7 +182,7 @@ export default class SearchModule extends IslandModule {
                 }
             } catch (e) {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    console.debug(`[dynamic-island] search provider ${p.id}: ${e.message}`);
+                    console.debug(`[damla] search provider ${p.id}: ${e.message}`);
             }
             done();
         });
@@ -311,7 +311,7 @@ export default class SearchModule extends IslandModule {
             else
                 throw new Error('provider cannot activate results');
         } catch (e) {
-            console.warn(`[dynamic-island] search: could not open ${r.meta.name}: ${e.message}`);
+            console.warn(`[damla] search: could not open ${r.meta.name}: ${e.message}`);
         }
         this.ctx?.collapse?.();
     }

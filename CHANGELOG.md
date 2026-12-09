@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Değişenler
+
+- **Ad değişti: Dynamic Island → Damla.** "Dynamic Island" Apple'ın bir özelliğinin adı. Eklenti kimliği artık `damla@10sinan.github.io`, ayar şeması `org.gnome.shell.extensions.damla`, D-Bus yolu `/org/gnome/Shell/Extensions/Damla`, araçlar `damla-config` ve `damla-claude-hook`. GNOME bunu yeni bir eklenti olarak görür. **Güncelleyenler için:** `./install.sh` eski eklenti ve araç bağlantılarını kaldırır, eski ayarları (yeni yerde ayar yoksa) Damla'ya kopyalar ve `~/.claude/settings.json`'daki eski `di-claude-hook` kayıtlarını `damla-config claude-hooks migrate` ile yenileriyle değiştirir (eski kayıt yoksa dosyaya dokunmaz). Sonra oturumu kapatıp aç ve `gnome-extensions enable damla@10sinan.github.io` çalıştır. Kod içindeki `di-` önekleri (CSS sınıfları vb.) değişmedi. Kontrol: `tests/diconfig.test.py` (migrate: eski kayıtlar gider, başkasının hook'u ve dosya izinleri kalır, eski kayıt yoksa dosya değişmez; remove eski kayıtları da siler), `install.sh` geçici bir ev dizininde eski kurulumla (bağlantılar, ayarlar, hook; ikinci çalıştırma tekrar eklemez), `tests/headless-smoke.sh`, `tests/headless-hover.sh`, `tests/headless-quota-failure.sh`.
+
 ## 0.3.0 - 2026-12-09
 
 ### Değişenler

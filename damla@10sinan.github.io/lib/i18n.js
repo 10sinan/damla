@@ -109,9 +109,9 @@ const TR = {
     'No paired devices': 'Eşleşmiş cihaz yok',
     // settings window
     'Cancel': 'Vazgeç', 'Enable': 'Aç',
-    'Let Dynamic Island use your Claude login?': 'Dynamic Island Claude girişini kullansın mı?',
-    'To show your real plan quota it reads the login token that Claude Code keeps in ~/.claude/.credentials.json and sends it to api.anthropic.com, and nowhere else, about every 3 minutes. The token is never logged or saved by Dynamic Island. If a request fails the feature switches itself off. Turn it on only if you are comfortable with this.':
-        'Gerçek kotayı göstermek için Claude Code\'un ~/.claude/.credentials.json dosyasında tuttuğu giriş anahtarını okur ve yaklaşık 3 dakikada bir yalnızca api.anthropic.com\'a gönderir. Anahtar Dynamic Island tarafından asla loglanmaz ya da kaydedilmez. Bir istek başarısız olursa özellik kendiliğinden kapanır. Yalnızca bununla rahatsan aç.',
+    'Let Damla use your Claude login?': 'Damla Claude girişini kullansın mı?',
+    'To show your real plan quota it reads the login token that Claude Code keeps in ~/.claude/.credentials.json and sends it to api.anthropic.com, and nowhere else, about every 3 minutes. The token is never logged or saved by Damla. If a request fails the feature switches itself off. Turn it on only if you are comfortable with this.':
+        'Gerçek kotayı göstermek için Claude Code\'un ~/.claude/.credentials.json dosyasında tuttuğu giriş anahtarını okur ve yaklaşık 3 dakikada bir yalnızca api.anthropic.com\'a gönderir. Anahtar Damla tarafından asla loglanmaz ya da kaydedilmez. Bir istek başarısız olursa özellik kendiliğinden kapanır. Yalnızca bununla rahatsan aç.',
     'General': 'Genel', 'Timing': 'Zamanlama', 'Modules': 'Modüller', 'Islands': 'Island\'lar',
     'Center island': 'Orta island', 'Replaces the panel clock': 'Paneldeki saatin yerine geçer',
     'Left island': 'Sol island', 'Statistics; replaces the Activities button': 'İstatistik; Activities düğmesinin yerine geçer',
@@ -178,7 +178,7 @@ const TR = {
     'Claude is done': 'Claude bitti', 'Claude needs permission': 'Claude izin istiyor',
     'Claude is waiting for you': 'Claude seni bekliyor', 'wants to use %s': '%s kullanmak istiyor',
     'waiting for your reply': 'yanıtını bekliyor', 'Claude Code notifications': 'Claude Code bildirimleri',
-    'When Claude finishes or waits for you (run: di-config claude-hooks install)': 'Claude bitince ya da seni beklerken (kurulum: di-config claude-hooks install)',
+    'When Claude finishes or waits for you (run: damla-config claude-hooks install)': 'Claude bitince ya da seni beklerken (kurulum: damla-config claude-hooks install)',
     'Calibrate: session % shown by /usage': 'Kalibre et: /usage\'daki oturum yüzdesi',
     'Enter a percentage between 1 and 100': '1 ile 100 arasında bir yüzde gir',
     'No active Claude session to calibrate with': 'Kalibrasyon için aktif Claude oturumu yok',

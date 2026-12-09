@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the di-config curses UI in a pseudo-terminal with scripted keys,
+"""Drive the damla-config curses UI in a pseudo-terminal with scripted keys,
 dump the screen, and check that settings were written.
 
 Run inside a throw-away dconf (never touches your real settings):
@@ -16,7 +16,7 @@ import sys
 import termios
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOL = os.path.join(HERE, "..", "tools", "di-config")
+TOOL = os.path.join(HERE, "..", "tools", "damla-config")
 DUMP = os.environ.get("DUMP", "/dev/stdout")
 
 # Keys: go to "Zamanlama" (2), hover delay +2 steps, down, leave delay -1 step,

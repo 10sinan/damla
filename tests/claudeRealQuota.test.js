@@ -1,7 +1,7 @@
 // Run: gjs -m tests/claudeRealQuota.test.js
 // When the real-quota service switches the feature off: at once on credential
 // problems, after 3 network / server failures in a row otherwise.
-import {MAX_FAILURES, RealQuota} from '../dynamic-island@10sinan.github.io/lib/claudeRealQuota.js';
+import {MAX_FAILURES, RealQuota} from '../damla@10sinan.github.io/lib/claudeRealQuota.js';
 
 let failures = 0;
 const check = (name, cond) => {

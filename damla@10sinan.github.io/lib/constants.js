@@ -1,9 +1,9 @@
 // Fixed values. Everything a user may want to change lives in GSettings
-// (schemas/*.gschema.xml, edited with tools/di-config).
+// (schemas/*.gschema.xml, edited with tools/damla-config).
 
 import Clutter from 'gi://Clutter';
 
-export const LOG_PREFIX = '[dynamic-island]';
+export const LOG_PREFIX = '[damla]';
 
 // Geometry (logical pixels)
 export const PANEL_INSET = 2;        // compact pill = panel height - 2 * inset
