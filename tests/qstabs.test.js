@@ -3,6 +3,7 @@ import {visibleTabs, showTabBar, tabTitle, batteryTimeLeft, batteryTimeText, awa
     from '../damla@10sinan.github.io/lib/qsTabs.js';
 import {nextProfile, PROFILE_ORDER} from '../damla@10sinan.github.io/lib/powerProfiles.js';
 import {setLanguage} from '../damla@10sinan.github.io/lib/i18n.js';
+import {PageRegistry} from '../damla@10sinan.github.io/lib/qsPages.js';
 
 let fails = 0;
 const eq = (a, b, m) => {
@@ -51,6 +52,46 @@ eq(nextProfile(['power-saver', 'balanced', 'performance'], 'performance'), 'powe
 eq(nextProfile(['performance', 'balanced'], 'balanced'), 'performance', 'skips missing saver');
 eq(nextProfile([], 'balanced'), null, 'no profiles');
 eq(nextProfile(['balanced'], 'x'), 'balanced', 'unknown current: first');
+
+// page registry (one per island; the tab bar and the QS modules share it)
+{
+    const reg = new PageRegistry();
+    eq(reg.current, 'general', 'registry starts on general');
+    eq(reg.ids(), [], 'registry starts empty');
+    const seen = [];
+    reg.subscribe(s => seen.push(JSON.stringify(s)));
+    let closed = 0;
+    reg.register({id: 'network', build: () => {}, onClose: () => closed++});
+    reg.open('network');
+    eq(reg.current, 'network', 'open a registered page');
+    eq(seen.at(-1), JSON.stringify({ids: ['network'], current: 'network'}), 'subscriber sees ids + current');
+    reg.close();
+    eq(reg.current, 'general', 'close goes back to general');
+    eq(closed, 1, 'owner told once on close');
+    reg.close();
+    eq(closed, 1, 'closing general again tells nobody');
+    reg.open('nope');
+    eq(reg.current, 'general', 'unknown page: nothing happens');
+    reg.open('network');
+    reg.unregister('network');
+    eq(reg.current, 'general', 'unregistering the open page goes back to general');
+    eq(closed, 2, 'owner told when its open page goes away');
+    eq(reg.ids(), [], 'unregistered');
+    reg.register({id: 'system', build: () => {}});
+    reg.open('system');
+    reg.register({id: 'system', build: () => {}});
+    eq([reg.current, reg.ids()], ['general', ['system']], 'registering again replaces and closes the old page');
+    reg.destroy();
+    let threw = false;
+    try {
+        reg.register({id: 'sound', build: () => {}});
+        reg.open('sound');
+        reg.close();
+    } catch {
+        threw = true;
+    }
+    eq([threw, reg.ids(), reg.current], [false, [], 'general'], 'after destroy: no error, no change');
+}
 
 print(fails ? `${fails} FAILED` : 'qstabs ok');
 if (fails)

@@ -284,6 +284,44 @@ shot qs-power 1300 0 620 480
 ev "$SY._togglePowerRow(); $Q._hold(false); true" >/dev/null; sleep 0.9
 echo "   released, pointer elsewhere -> collapsed: $(ev "$Q.mode")"
 
+echo "== QS tabs (page registry + tab bar)"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
+# TODO(qs-tabs T6): drop these stubs once toggles / sliders / system register their own pages
+ev "for (const id of ['network', 'sound', 'system']) if (!$TB.ctx.pages.page(id)) $TB.ctx.pages.register({id, build: h => h.add_child(new imports.gi.St.Label({text: 'stub ' + id}))}); true" >/dev/null
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
+expect "tabs: bar order" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network","sound","system"]'
+expect "tabs: bar shown" "$(ev "$TB._bar.visible")" 'true'
+SEC_BEFORE="$(ev "$OTHERS")"
+ev "$TB.ctx.pages.open('system'); true" >/dev/null; sleep 0.8
+expect "tabs: system page open" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'system:true'
+expect "tabs: other sections hidden on a page" "$(ev "$Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).some(m => $Q._expandedActors.get(m).visible)")" 'false'
+expect "tabs: system button checked" "$(ev "$TB._buttons.get('system').checked + ':' + $TB._buttons.get('general').checked")" 'true:false'
+shot qs-tab-system 1300 0 620 520
+ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.8
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
+expect "tabs: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
+ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.5
+dset qs-modules "['toggles']"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: only network left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network"]'
+dset qs-modules "['system']"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "tabs: only system left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","system"]'
+dset qs-modules "[]"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "tabs: no pages -> no bar" "$(ev "JSON.stringify($TB._tabIds) + ':' + $TB._bar.visible")" '["general"]:false'
+dreset qs-modules; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
+echo
+
 echo "== slider drag keeps the island open"
 ev "$Q.actor.hover = true; true" >/dev/null; sleep 0.6
 ev "$Q._hold(true); $Q.actor.hover = false; true" >/dev/null; sleep 0.6

@@ -1400,3 +1400,38 @@
     font-weight: 800;
     color: #1a0f0b;
 }
+
+/* Quick Settings tabs (modules/qs/tabs.js) */
+.di-qs-tabs-root {
+    spacing: 10px;
+}
+
+.di-qs-tabs {
+    spacing: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-tab {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 9.5pt;
+    font-weight: 600;
+    padding: 5px 0;
+    border-radius: 11px;
+    transition-duration: 160ms;
+}
+
+.di-qs-tab:hover {
+    color: #ffffff;
+}
+
+.di-qs-tab:checked {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.di-qs-page {
+    spacing: 8px;
+    min-width: 348px;
+}

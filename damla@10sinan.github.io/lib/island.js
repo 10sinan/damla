@@ -35,6 +35,7 @@ import {hexToRgb, mix} from './color.js';
 import {SpringGroup} from './spring.js';
 import {perimeterPoints, perimeterLength, waveOffset} from './wave.js';
 import Cairo from 'gi://cairo';
+import {PageRegistry} from './qsPages.js';
 
 /** Single place for the island's diagnostics (errors only; nothing is logged in normal operation). */
 const logIsland = {
@@ -1525,6 +1526,8 @@ export class Island {
             // a module takes the whole expanded view (Wi-Fi / Bluetooth pages):
             // every other module's expanded content is hidden until focus(null)
             focus: m => this._focusModule(m),
+            // Quick Settings pages (tabs): modules register them, the tab bar draws them
+            pages: this._pages = new PageRegistry(),
         };
 
         // fixed modules + every configurable module referenced by the settings,
@@ -1715,6 +1718,8 @@ export class Island {
             }
         }
         this._modules = [];
+        this._pages?.destroy();
+        this._pages = null;
         this._expandedActors.clear();
         this._focusHidden = null;
         this._compactModules = [];
