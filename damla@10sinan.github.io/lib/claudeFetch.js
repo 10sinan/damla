@@ -31,7 +31,7 @@ export async function fetchQuota(holder, cancellable) {
             return {error: 'Login expired · opening Claude Code renews it', expired: true};
         const Soup = (await import('gi://Soup?version=3.0')).default;
         Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
-        holder.soup ??= new Soup.Session({timeout: 10, user_agent: 'dynamic-island'});
+        holder.soup ??= new Soup.Session({timeout: 10, user_agent: 'damla'});
         const msg = Soup.Message.new('GET', QUOTA_URL);
         // the token goes to api.anthropic.com and nowhere else: a redirect is
         // not followed (it ends up as a non-200 answer below)
@@ -50,7 +50,7 @@ export async function fetchQuota(holder, cancellable) {
         if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
             return {cancelled: true};
         // fixed text on purpose: nothing from the request (headers, token) may reach a log
-        console.debug('[dynamic-island] claude quota request failed');
+        console.debug('[damla] claude quota request failed');
         return {error: 'Anthropic not reachable'};
     }
 }

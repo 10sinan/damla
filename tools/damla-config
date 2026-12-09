@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""di-config — Dynamic Island ayarları için terminal arayüzü.
+"""damla-config — Damla ayarları için terminal arayüzü.
 
 Kullanım:
-    di-config                     etkileşimli arayüz (curses)
-    di-config list                tüm ayarları yazdır
-    di-config get <anahtar>
-    di-config set <anahtar> <değer>
-    di-config reset [anahtar]     bir ayarı ya da hepsini varsayılana döndür
-    di-config claude-calibrate <yüzde>
+    damla-config                     etkileşimli arayüz (curses)
+    damla-config list                tüm ayarları yazdır
+    damla-config get <anahtar>
+    damla-config set <anahtar> <değer>
+    damla-config reset [anahtar]     bir ayarı ya da hepsini varsayılana döndür
+    damla-config claude-calibrate <yüzde>
                                   Claude kartını /usage'daki oturum yüzdesine göre ayarla
-    di-config claude-hooks install|remove|status
+    damla-config claude-hooks install|remove|status|migrate
                                   Claude Code bildirimleri için hook'ları kur / kaldır
 
 Değişiklikler GSettings'e yazılır; eklenti bunları dinler ve island'ları
@@ -26,8 +26,8 @@ gi.require_version("Gio", "2.0")
 gi.require_version("GLib", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
-UUID = "dynamic-island@10sinan.github.io"
-SCHEMA_ID = "org.gnome.shell.extensions.dynamic-island"
+UUID = "damla@10sinan.github.io"
+SCHEMA_ID = "org.gnome.shell.extensions.damla"
 
 # ----------------------------------------------------------------- schema
 
@@ -47,7 +47,7 @@ def open_settings():
             schema = src.lookup(SCHEMA_ID, False)
             if schema:
                 return Gio.Settings.new_full(schema, None, None), schema
-    sys.exit("di-config: derlenmiş şema bulunamadı. Önce ./install.sh çalıştır.")
+    sys.exit("damla-config: derlenmiş şema bulunamadı. Önce ./install.sh çalıştır.")
 
 
 # ----------------------------------------------------------------- model
@@ -112,8 +112,8 @@ EN = {
     "Claude token limiti (5 saatte)": "Claude token limit (per 5 h)",
     "Claude Code bildirimleri": "Claude Code notifications",
     "Claude: izni island'dan ver / reddet": "Claude: allow / deny permissions from the island",
-    "Claude izin isterken island'da İzin ver / Reddet düğmeleri çıkar (yalnızca fare tıklamasıyla; hiçbir şey kendiliğinden onaylanmaz). Cevap vermezsen normal izin penceresi gelir. Kurulum: di-config claude-hooks install":
-        "When Claude asks for permission the island shows Allow / Deny buttons (mouse click only; nothing is ever approved automatically). If you don't answer, the normal permission dialog appears. Setup: di-config claude-hooks install",
+    "Claude izin isterken island'da İzin ver / Reddet düğmeleri çıkar (yalnızca fare tıklamasıyla; hiçbir şey kendiliğinden onaylanmaz). Cevap vermezsen normal izin penceresi gelir. Kurulum: damla-config claude-hooks install":
+        "When Claude asks for permission the island shows Allow / Deny buttons (mouse click only; nothing is ever approved automatically). If you don't answer, the normal permission dialog appears. Setup: damla-config claude-hooks install",
     "Claude: açık ajanları üstüne gelince göster": "Claude: show open agents on hover",
     "Orta island'daki Claude kartının üstüne gelince etkin Claude Code oturumları ve ne yaptıkları listelenir. Yerel kayıtlardan okunur; komut ve dosya adları ekranda görünür, hiçbir şey dışarı gönderilmez.":
         "Hovering the Claude card in the centre island lists the active Claude Code sessions and what they are doing. Read from the local logs; commands and file names appear on screen, nothing is sent anywhere.",
@@ -123,8 +123,8 @@ EN = {
     "Claude: Anthropic'ten gerçek kota": "Claude: real quota from Anthropic",
     "Claude kartı /usage ile aynı rakamları gösterir (5 saat + haftalık). Claude Code giriş anahtarını okur, yalnızca api.anthropic.com'a gönderir.":
         "The Claude card shows the same numbers as /usage (5-hour + weekly). Reads Claude Code's login token and sends it only to api.anthropic.com.",
-    "Claude bitince ya da seni beklerken orta island turuncu dalgalı çizgiyle açılır. Bir kez: di-config claude-hooks install":
-        "When Claude finishes or waits for you the centre island opens with a wavy orange outline. Once: di-config claude-hooks install",
+    "Claude bitince ya da seni beklerken orta island turuncu dalgalı çizgiyle açılır. Bir kez: damla-config claude-hooks install":
+        "When Claude finishes or waits for you the centre island opens with a wavy orange outline. Once: damla-config claude-hooks install",
     "Orta island'daki Claude kartı için 5 saatlik oturum limitin (bin token). 0 = yalnızca kullanılanı göster; yazarsan kalan yüzdeyi görürsün. Kullanım yerel kayıtlardan tahmin edilir.":
         "Your 5-hour session limit (thousands of tokens) for the Claude card in the center island. 0 = just show what was used; set it to see the percentage left. Usage is estimated from local logs.",
     "İmleç üstünde değilken bu süre sonunda kapanır. 0 = asla.": "Closes after this time when not hovered. 0 = never.",
@@ -277,13 +277,13 @@ TABS = [
         dict(key="meeting-mode", kind="bool", label="Toplantı modu (mikrofon/kamera → Rahatsız Etme)",
              help="Mikrofon ya da kamera kullanılırken Rahatsız Etme otomatik açılır, bitince 10 sn sonra eski haline döner."),
         dict(key="claude-notify", kind="bool", label="Claude Code bildirimleri",
-             help="Claude bitince ya da seni beklerken orta island turuncu dalgalı çizgiyle açılır. Bir kez: di-config claude-hooks install"),
+             help="Claude bitince ya da seni beklerken orta island turuncu dalgalı çizgiyle açılır. Bir kez: damla-config claude-hooks install"),
         dict(key="claude-real-usage", kind="bool", label="Claude: Anthropic'ten gerçek kota",
              help="Claude kartı /usage ile aynı rakamları gösterir (5 saat + haftalık). Claude Code giriş anahtarını okur, yalnızca api.anthropic.com'a gönderir."),
         dict(key="claude-quota-alerts", kind="bool", label="Claude: kotanın %80 ve %95'inde uyar",
              help="5 saatlik ya da haftalık kullanım %80 ve %95'i geçince island bir kez uyarır. Gerçek kota ayarı açık olmalı."),
         dict(key="claude-permission-buttons", kind="bool", label="Claude: izni island'dan ver / reddet",
-             help="Claude izin isterken island'da İzin ver / Reddet düğmeleri çıkar (yalnızca fare tıklamasıyla; hiçbir şey kendiliğinden onaylanmaz). Cevap vermezsen normal izin penceresi gelir. Kurulum: di-config claude-hooks install"),
+             help="Claude izin isterken island'da İzin ver / Reddet düğmeleri çıkar (yalnızca fare tıklamasıyla; hiçbir şey kendiliğinden onaylanmaz). Cevap vermezsen normal izin penceresi gelir. Kurulum: damla-config claude-hooks install"),
         dict(key="claude-agents-panel", kind="bool", label="Claude: üstüne gelince oturum ayrıntıları ve ajanlar",
              help="Orta island'daki Claude kartının üstüne gelince oturumun hızı, bu hızla limitin ne zaman biteceği, etkin Claude Code oturumları ve ne yaptıkları görünür. Yerel kayıtlardan okunur; komut ve dosya adları ekranda görünür, hiçbir şey dışarı gönderilmez."),
         dict(key="claude-token-limit", kind="int", step=1000, unit="K", label="Claude token limiti (5 saatte)",
@@ -520,7 +520,7 @@ class App:
             scr.refresh()
             return
 
-        self.put(0, 2, "Dynamic Island", self.attr(2, curses.A_BOLD))
+        self.put(0, 2, "Damla", self.attr(2, curses.A_BOLD))
         self.put(0, 17, T("· ayarlar"), self.attr(3))
         note = T("değişiklikler anında uygulanır")
         self.put(0, w - len(note) - 2, note, self.attr(3))
@@ -752,12 +752,19 @@ HOOK_EVENTS = ("UserPromptSubmit", "Stop", "Notification", "PermissionRequest")
 
 def hook_command():
     here = os.path.dirname(os.path.realpath(__file__))
-    installed = os.path.expanduser("~/.local/bin/di-claude-hook")
-    return installed if os.path.exists(installed) else os.path.join(here, "di-claude-hook")
+    installed = os.path.expanduser("~/.local/bin/damla-claude-hook")
+    return installed if os.path.exists(installed) else os.path.join(here, "damla-claude-hook")
 
 
-def _is_ours(entry):
-    return any(str(h.get("command", "")).endswith("di-claude-hook") for h in entry.get("hooks", []) if isinstance(h, dict))
+HOOK_NAMES = ("damla-claude-hook", "di-claude-hook")   # di-: before the rename to Damla
+
+
+def _is_ours(entry, names=HOOK_NAMES):
+    return any(str(h.get("command", "")).endswith(names) for h in entry.get("hooks", []) if isinstance(h, dict))
+
+
+def _is_old(entry):
+    return _is_ours(entry, ("di-claude-hook",))
 
 
 def claude_hooks(action):
@@ -769,6 +776,16 @@ def claude_hooks(action):
         with open(CLAUDE_SETTINGS, encoding="utf-8") as f:
             data = json.load(f)
     hooks = data.get("hooks") or {}
+    if action == "migrate":
+        # after the rename: swap old di-claude-hook entries for new ones; without any, change nothing
+        if not any(_is_old(e) for ev in hooks.values() if isinstance(ev, list) for e in ev):
+            return
+        for ev in list(hooks):
+            if isinstance(hooks[ev], list):
+                hooks[ev] = [e for e in hooks[ev] if not _is_old(e)] or None
+                if hooks[ev] is None:
+                    hooks.pop(ev)
+        action = "install"
     present = {ev: any(_is_ours(e) for e in hooks.get(ev, [])) for ev in HOOK_EVENTS}
     if action == "status":
         for ev in HOOK_EVENTS:
@@ -792,7 +809,7 @@ def claude_hooks(action):
                 hooks.pop(ev, None)
         msg = "Claude Code hook'ları kaldırıldı."
     else:
-        sys.exit("kullanım: di-config claude-hooks install|remove|status")
+        sys.exit("kullanım: damla-config claude-hooks install|remove|status|migrate")
     if hooks:
         data["hooks"] = hooks
     else:
@@ -876,7 +893,7 @@ def claude_calibrate(settings, pct_text):
     try:
         pct = float(pct_text.replace(",", ".").rstrip("%"))
     except ValueError:
-        sys.exit("kullanım: di-config claude-calibrate <yüzde>   (/usage'daki oturum yüzdesi, örn. 37)")
+        sys.exit("kullanım: damla-config claude-calibrate <yüzde>   (/usage'daki oturum yüzdesi, örn. 37)")
     used = claude_window()
     if not used or not 0 < pct <= 100:
         sys.exit("Aktif Claude oturumu yok ya da yüzde 1-100 arasında değil.")
@@ -902,7 +919,7 @@ def main():
         cli(settings, schema, sys.argv[1:])
         return
     if not sys.stdout.isatty():
-        sys.exit("di-config: etkileşimli arayüz bir terminal gerektirir (ya da: di-config list).")
+        sys.exit("damla-config: etkileşimli arayüz bir terminal gerektirir (ya da: damla-config list).")
     os.environ.setdefault("ESCDELAY", "25")
     curses.wrapper(lambda scr: App(scr, settings, schema).run())
 

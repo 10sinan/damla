@@ -3,7 +3,7 @@
 import {
     IDLE_MAX_MS, MAX_LISTED, ROW_PX, WORKING_MS, listAgents, parseActivity, projectName, pruneAgents, rowBudget,
     commandProgram, shortActivity, shortPath, summarizeTool, updateAgent,
-} from '../dynamic-island@10sinan.github.io/lib/claudeAgents.js';
+} from '../damla@10sinan.github.io/lib/claudeAgents.js';
 
 let failures = 0;
 const check = (name, cond, detail = '') => {

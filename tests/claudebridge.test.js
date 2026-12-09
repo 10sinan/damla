@@ -1,6 +1,6 @@
 // Run: gjs -m tests/claudebridge.test.js
 // The token bucket that keeps other processes from flooding the Claude bridge.
-import {TokenBucket} from '../dynamic-island@10sinan.github.io/lib/claudeBridge.js';
+import {TokenBucket} from '../damla@10sinan.github.io/lib/claudeBridge.js';
 
 let failures = 0;
 const check = (name, cond) => {

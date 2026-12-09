@@ -677,17 +677,17 @@ echo
 echo "== Claude Code notifications (hook -> D-Bus -> island)"
 CT="$C._activityInner.get_child()"
 W0=$(ev "Math.round($C._bg.width)")
-echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/dynamic-island","session_id":"s1"}' | python3 "$HERE/tools/di-claude-hook"; sleep 1.2
+echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/damla","session_id":"s1"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 1.2
 NF="$EXT._features.find(f => f._working)"
 WP1=$(ev "$NF._wavePhase.toFixed(2)"); sleep 0.3; WP2=$(ev "$NF._wavePhase.toFixed(2)")
 echo "   working: accessory in pill=$(ev "!!$C._accessory && $C._accessory.get_parent() === $C._compactRow") label=$(ev "$NF._pillLabel?.text") pill $W0 -> $(ev "Math.round($C._bg.width)") wave $WP1 -> $WP2"
 shot claude-working 560 0 800 60
-echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/di-claude-hook"; sleep 0.5
+echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.5
 echo "   two sessions: label=$(ev "$NF._pillLabel?.text")"
-echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/di-claude-hook"; sleep 0.4
+echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.4
 ev "$C.endActivity('claude'); true" >/dev/null; sleep 1
 echo "   one finished: label=$(ev "$NF._pillLabel?.text")"
-echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/dynamic-island","session_id":"s1"}' | python3 "$HERE/tools/di-claude-hook"; sleep 0.25
+echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/damla","session_id":"s1"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.25
 echo "   Stop: activity=$(ev "$C.activityKey") mode=$(ev "$C.mode") title=$(ev "$CT?.get_child_at_index(1).get_child_at_index(0).text") sub=$(ev "$CT?.get_child_at_index(1).get_child_at_index(1).text")"
 shot claude-grow 460 0 1000 120
 sleep 0.6
@@ -696,7 +696,7 @@ echo "   wavy outline: actor=$(ev "!!$C._outline") alpha=$(ev "$C._outlineFx?.al
 shot claude-done 460 0 1000 120
 sleep 6.5
 echo "   after 6 s: activity=$(ev "$C.activityKey") outline removed=$(ev "!$C._outline") working indicator gone=$(ev "!$C._accessory")"
-echo '{"hook_event_name":"Notification","cwd":"/p/app","message":"Claude needs your permission to use Bash"}' | python3 "$HERE/tools/di-claude-hook"; sleep 0.8
+echo '{"hook_event_name":"Notification","cwd":"/p/app","message":"Claude needs your permission to use Bash"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.8
 echo "   permission: title=$(ev "$CT?.get_child_at_index(1).get_child_at_index(0).text") sub=$(ev "$CT?.get_child_at_index(1).get_child_at_index(1).text") duration=$(ev "$C._activity?.duration")"
 shot claude-waiting 460 0 1000 120
 ev "$C.endActivity('claude'); true" >/dev/null; sleep 1
@@ -708,7 +708,7 @@ EDW="global.display.list_all_windows().find(w => w.get_wm_class()?.toLowerCase()
 ev "Main.activateWindow($EDW); true" >/dev/null; sleep 1
 WPID=$(ev "$EDW?.get_pid()")
 echo "   editor window: pid=$WPID focused=$(ev "global.display.focus_window === $EDW")"
-CALL="gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/DynamicIsland --method org.gnome.Shell.Extensions.DynamicIsland.ClaudeEvent"
+CALL="gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/Damla --method org.gnome.Shell.Extensions.Damla.ClaudeEvent"
 $CALL done proj "" "$WPID,1" "" >/dev/null; sleep 0.8
 echo "   window focused (pid $WPID): shown=$(ev "$C.activityKey === 'claude'")"
 ev "$EDW.minimize(); true" >/dev/null; sleep 0.5
@@ -718,19 +718,19 @@ ev "$C._onActivityClicked(1); true" >/dev/null; sleep 0.8
 echo "   click -> Claude's window focused: $(ev "global.display.focus_window?.get_pid() === $WPID") island=$(ev "$C.mode")"
 kill $ED 2>/dev/null; sleep 1
 dset claude-notify false; sleep 1.2
-echo '{"hook_event_name":"Stop","cwd":"/x"}' | python3 "$HERE/tools/di-claude-hook"; sleep 0.6
-echo "   claude-notify=false: shown=$(ev "$C.activityKey === 'claude'") D-Bus object gone=$(gdbus introspect --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/DynamicIsland 2>/dev/null | grep -c ClaudeEvent)"
+echo '{"hook_event_name":"Stop","cwd":"/x"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.6
+echo "   claude-notify=false: shown=$(ev "$C.activityKey === 'claude'") D-Bus object gone=$(gdbus introspect --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/Damla 2>/dev/null | grep -c ClaudeEvent)"
 dreset claude-notify; sleep 1.2
 
 echo "== Claude permission buttons + quota warnings"
-PERM="gdbus call --session --timeout 20 --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/DynamicIsland --method org.gnome.Shell.Extensions.DynamicIsland.ClaudePermission"
+PERM="gdbus call --session --timeout 20 --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/Damla --method org.gnome.Shell.Extensions.Damla.ClaudePermission"
 NF="$EXT._features.find(f => f._perm)"
 $PERM app Bash "rm -rf build" "" s1 > "$SANDBOX/perm0.txt" 2>&1 &
 PP0=$!; sleep 1
 echo "   setting off (default): immediate answer=$(cat "$SANDBOX/perm0.txt") shown=$(ev "$C.activityKey === 'claude-permission'")"
 dset claude-permission-buttons true; sleep 1.5
 NF="$EXT._features.find(f => f._perm)"
-$PERM dynamic-island Bash "git push origin main" "" s1 > "$SANDBOX/perm1.txt" 2>&1 &
+$PERM damla Bash "git push origin main" "" s1 > "$SANDBOX/perm1.txt" 2>&1 &
 PP1=$!; sleep 1
 echo "   on: activity=$(ev "$C.activityKey") mode=$(ev "$C.mode") waiting=$([ -s "$SANDBOX/perm1.txt" ] && echo answered-too-early || echo waiting)"
 echo "   texts: $(ev "JSON.stringify($C._activityInner.get_child().get_children().map(c => c.text ?? c.get_children?.().map(x => x.text ?? x.get_children?.().map(y => y.text).join('/')).join('|')))")"
@@ -738,7 +738,7 @@ shot claude-permission 360 0 1200 260
 BTNS="$C._activityInner.get_child().get_child_at_index(2).get_children()"
 ev "$BTNS[1].emit('clicked', 1); true" >/dev/null; sleep 0.8
 wait $PP1; echo "   Allow clicked -> hook got: $(cat "$SANDBOX/perm1.txt") activity after=$(ev "String($C.activityKey)")"
-$PERM dynamic-island Edit "/x/y.py" "" s1 > "$SANDBOX/perm2.txt" 2>&1 &
+$PERM damla Edit "/x/y.py" "" s1 > "$SANDBOX/perm2.txt" 2>&1 &
 PP2=$!; sleep 1.2
 ev "$BTNS[0].emit('clicked', 1); true" >/dev/null 2>&1
 BTNS="$C._activityInner.get_child().get_child_at_index(2).get_children()"

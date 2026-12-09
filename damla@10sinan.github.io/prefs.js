@@ -1,5 +1,5 @@
-// Settings window (GNOME Extensions app -> Dynamic Island -> Settings).
-// The same settings are available in the terminal with `di-config`.
+// Settings window (GNOME Extensions app -> Damla -> Settings).
+// The same settings are available in the terminal with `damla-config`.
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
@@ -47,7 +47,7 @@ const NAMES = () => ({
     powersaver: _('Power saver on / off'),
 });
 
-export default class DynamicIslandPrefs extends ExtensionPreferences {
+export default class DamlaPrefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const s = this.getSettings();
         setLanguage(s.get_string('language'));
@@ -307,11 +307,11 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         const page = new Adw.PreferencesPage({title: 'Claude', icon_name: 'utilities-terminal-symbolic'});
         const feat = new Adw.PreferencesGroup({title: 'Claude Code'});
         this._switch(s, feat, 'claude-notify', _('Claude Code notifications'),
-            _('When Claude finishes or waits for you (run: di-config claude-hooks install)'));
+            _('When Claude finishes or waits for you (run: damla-config claude-hooks install)'));
         this._confirmSwitch(s, feat, window, 'claude-real-usage', _('Claude: real quota from Anthropic'),
             _('Same numbers as /usage. Reads Claude Code\'s login token and sends it only to api.anthropic.com'),
-            _('Let Dynamic Island use your Claude login?'),
-            _('To show your real plan quota it reads the login token that Claude Code keeps in ~/.claude/.credentials.json and sends it to api.anthropic.com, and nowhere else, about every 3 minutes. The token is never logged or saved by Dynamic Island. If a request fails the feature switches itself off. Turn it on only if you are comfortable with this.'));
+            _('Let Damla use your Claude login?'),
+            _('To show your real plan quota it reads the login token that Claude Code keeps in ~/.claude/.credentials.json and sends it to api.anthropic.com, and nowhere else, about every 3 minutes. The token is never logged or saved by Damla. If a request fails the feature switches itself off. Turn it on only if you are comfortable with this.'));
         this._switch(s, feat, 'claude-quota-alerts', _('Claude: warn at 80% and 95% of the quota'),
             _('Needs the real quota setting above'));
         this._switch(s, feat, 'claude-permission-buttons', _('Claude: allow / deny permissions from the island'),

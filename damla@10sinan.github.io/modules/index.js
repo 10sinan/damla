@@ -3,7 +3,7 @@
 //
 // To add a module: create modules/<name>.js (default-export a class extending
 // IslandModule from ./base.js), add it to a map below, then enable it with
-// `di-config` (or `di-config set center-modules "['calendar','<name>']"`).
+// `damla-config` (or `damla-config set center-modules "['calendar','<name>']"`).
 import ClockModule from './clock.js';
 import SearchModule from './search.js';
 import MusicModule from './music.js';

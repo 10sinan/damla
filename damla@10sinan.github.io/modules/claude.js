@@ -380,7 +380,7 @@ export default class ClaudeUsageModule extends IslandModule {
                 this._lastScan = GLib.get_monotonic_time() / 1e6;
             } catch (e) {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    console.debug(`[dynamic-island] claude usage scan failed: ${e.message}`);
+                    console.debug(`[damla] claude usage scan failed: ${e.message}`);
             } finally {
                 this._scanning = false;
             }

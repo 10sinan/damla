@@ -3,7 +3,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {MAX_ART_BYTES, allPublic, assertPublicHost, checkArtUrl, isPrivateHost, readCapped} from '../dynamic-island@10sinan.github.io/lib/artFetch.js';
+import {MAX_ART_BYTES, allPublic, assertPublicHost, checkArtUrl, isPrivateHost, readCapped} from '../damla@10sinan.github.io/lib/artFetch.js';
 
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async', 'read_bytes_finish');
 

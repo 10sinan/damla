@@ -1,15 +1,15 @@
-// D-Bus entry point for the Claude Code hook (tools/di-claude-hook):
-//   object  /org/gnome/Shell/Extensions/DynamicIsland  on the shell's own bus name
-//   method  org.gnome.Shell.Extensions.DynamicIsland.ClaudeEvent(kind, project, message, pids, session)
+// D-Bus entry point for the Claude Code hook (tools/damla-claude-hook):
+//   object  /org/gnome/Shell/Extensions/Damla  on the shell's own bus name
+//   method  org.gnome.Shell.Extensions.Damla.ClaudeEvent(kind, project, message, pids, session)
 // Only local processes of this user's session can call it; it just shows a
 // notification in the island.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-export const OBJECT_PATH = '/org/gnome/Shell/Extensions/DynamicIsland';
+export const OBJECT_PATH = '/org/gnome/Shell/Extensions/Damla';
 const IFACE = `
 <node>
-  <interface name="org.gnome.Shell.Extensions.DynamicIsland">
+  <interface name="org.gnome.Shell.Extensions.Damla">
     <method name="ClaudeEvent">
       <arg type="s" direction="in" name="kind"/>
       <arg type="s" direction="in" name="project"/>
@@ -81,7 +81,7 @@ export class ClaudeBridge {
         try {
             this._onEvent?.(ev);
         } catch (e) {
-            console.warn(`[dynamic-island] claude event failed: ${e.message}`);
+            console.warn(`[damla] claude event failed: ${e.message}`);
         }
     }
 
@@ -118,7 +118,7 @@ export class ClaudeBridge {
         try {
             this._onPermission(req, reply);
         } catch (e) {
-            console.warn(`[dynamic-island] claude permission failed: ${e.message}`);
+            console.warn(`[damla] claude permission failed: ${e.message}`);
             reply('ask');
         }
     }

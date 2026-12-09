@@ -11,9 +11,9 @@ set -u
 export CYCLES="${1:-10}"
 export SHOTS="${2:-}"
 export HERE="$(cd "$(dirname "$0")/.." && pwd)"
-export UUID="dynamic-island@10sinan.github.io"
+export UUID="damla@10sinan.github.io"
 export HELPER="di-test-helper@local"
-export SCHEMA="org.gnome.shell.extensions.dynamic-island"
+export SCHEMA="org.gnome.shell.extensions.damla"
 export SANDBOX="$(mktemp -d -t di-smoke-XXXXXX)"
 [ -n "${KEEP:-}" ] || trap 'rm -rf "$SANDBOX"' EXIT
 
@@ -48,7 +48,7 @@ dbus-run-session -- bash "${BODY:-$HERE/tests/smoke-body.sh}" 2>&1 | tee "$SANDB
     grep -vE "^dbus-daemon|^$|WARNING \*\*|goa-daemon|libgoaidentity|discover_other_daemon|fusermount|Gdk-Message|bus can.t be made|calendar-server|portal"
 
 echo "== extension log lines"
-grep -E "dynamic-island|JS ERROR|JS WARNING|already disposed|CRITICAL" "$SANDBOX/shell.log" |
+grep -E "damla|JS ERROR|JS WARNING|already disposed|CRITICAL" "$SANDBOX/shell.log" |
     grep -v "modules ready\|not available on this system" | sort | uniq -c | head -40
 echo "== total log lines: $(wc -l < "$SANDBOX/shell.log")"
 # `if`, not `&&`: with DI_LOG unset a bare `[ ... ] && ...` made the whole script exit 1

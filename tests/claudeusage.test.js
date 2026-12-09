@@ -1,7 +1,7 @@
 // gjs -m tests/claudeusage.test.js
 import {parseLine, addEntry, windowStats, formatTokens, splitDuration, billable, WINDOW_MS, calibratedLimit,
     paceOf, outlook, PACE_MS}
-    from '../dynamic-island@10sinan.github.io/lib/claudeUsage.js';
+    from '../damla@10sinan.github.io/lib/claudeUsage.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; print(`FAIL ${m}`); } };

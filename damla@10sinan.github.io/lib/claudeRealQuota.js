@@ -98,7 +98,7 @@ export class RealQuota {
     _giveUp() {
         this._dead = true;
         this._rows = null;
-        console.debug('[dynamic-island] Claude quota unavailable: feature switched off');
+        console.debug('[damla] Claude quota unavailable: feature switched off');
         try {
             this._settings?.set_boolean('claude-real-usage', false);
         } catch {

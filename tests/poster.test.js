@@ -1,5 +1,5 @@
 // Run: gjs -m tests/poster.test.js
-import {backdropRgba, posterCoverRgba} from '../dynamic-island@10sinan.github.io/lib/poster.js';
+import {backdropRgba, posterCoverRgba} from '../damla@10sinan.github.io/lib/poster.js';
 
 let failures = 0;
 const check = (name, cond, detail = '') => {

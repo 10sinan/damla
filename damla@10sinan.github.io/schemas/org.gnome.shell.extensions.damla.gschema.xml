@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.dynamic-island"
-          path="/org/gnome/shell/extensions/dynamic-island/">
+  <schema id="org.gnome.shell.extensions.damla"
+          path="/org/gnome/shell/extensions/damla/">
 
     <!-- Which islands -->
     <key name="center-enabled" type="b">
@@ -158,7 +158,7 @@
     </key>
     <key name="claude-notify" type="b">
       <default>true</default>
-      <summary>Show Claude Code notifications (finished / waiting) in the centre island; needs `di-config claude-hooks install`</summary>
+      <summary>Show Claude Code notifications (finished / waiting) in the centre island; needs `damla-config claude-hooks install`</summary>
     </key>
     <key name="claude-real-usage" type="b">
       <default>false</default>
@@ -170,7 +170,7 @@
     </key>
     <key name="claude-permission-buttons" type="b">
       <default>false</default>
-      <summary>Answer Claude Code permission requests with Allow / Deny buttons in the centre island (mouse click only; needs the PermissionRequest hook: di-config claude-hooks install)</summary>
+      <summary>Answer Claude Code permission requests with Allow / Deny buttons in the centre island (mouse click only; needs the PermissionRequest hook: damla-config claude-hooks install)</summary>
     </key>
     <key name="claude-agents-panel" type="b">
       <default>true</default>
