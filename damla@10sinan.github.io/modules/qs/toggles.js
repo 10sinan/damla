@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getRfkillManager} from 'resource:///org/gnome/shell/ui/status/rfkill.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 
@@ -134,16 +135,13 @@ export default class TogglesModule extends IslandModule {
             this._strip.add_child(this._toggles[k].actor);
         this._heroRow = heroRow;
 
-        if (this._nm || this._bt) {
-            this.ctx?.pages?.register({
-                id: 'network',
-                build: host => this._buildNetworkPage(host),
-                onClose: () => this._dropNetworkPage(),
-            });
-        }
-
+        this._netRegistered = false;
         this._root.connect('destroy', () => {
             this.ctx?.pages?.unregister('network');
+            this._netRegistered = false;
+            this._hideTip();
+            this._tip?.destroy();
+            this._tip = null;
             this._root = this._strip = this._heroRow = this._toggles = this._heroes = null;
             this._heroMore = {};
         });
@@ -230,16 +228,38 @@ export default class TogglesModule extends IslandModule {
             onToggle();
         });
         const paint = this._painter(button, bubble);
+        const name = () => button.accessible_name;
+        button.connect('notify::hover', () => (button.hover ? this._showTip(button, name()) : this._hideTip()));
         return {
             actor: button, button, icon, title,
             set: ({on, subtitle, visible = true, iconName: name}) => {
                 button.visible = visible;
                 paint(on);
                 button.accessible_name = subtitle ? `${title}: ${subtitle}` : title;
+                if (button.hover && this._tip?.visible)
+                    this._tip.text = button.accessible_name;
                 if (name && icon.icon_name !== name)
                     icon.icon_name = name;
             },
         };
+    }
+
+    /** The strip has no visible names: hovering a chip shows "Name: state" under it. */
+    _showTip(actor, text) {
+        if (!this._tip) {
+            this._tip = new St.Label({style_class: 'di-qs-tip', visible: false});
+            Main.layoutManager.uiGroup.add_child(this._tip);
+        }
+        this._tip.text = text;
+        const [x, y] = actor.get_transformed_position();
+        const [w, h] = actor.get_transformed_size();
+        const [, tw] = this._tip.get_preferred_width(-1);
+        this._tip.set_position(Math.round(x + w / 2 - tw / 2), Math.round(y + h + 6));
+        this._tip.show();
+    }
+
+    _hideTip() {
+        this._tip?.hide();
     }
 
     // ------------------------------------------------------------ state
@@ -306,6 +326,20 @@ export default class TogglesModule extends IslandModule {
 
         if (this._heroRow)
             this._heroRow.visible = this._heroes.some(h => h.visible);
+        // the Network tab exists only while there is something to show on it
+        const wantNet = !!(this._wifiDevice() || this._bt?.default_adapter);
+        if (wantNet !== this._netRegistered) {
+            this._netRegistered = wantNet;
+            if (wantNet) {
+                this.ctx?.pages?.register({
+                    id: 'network',
+                    build: host => this._buildNetworkPage(host),
+                    onClose: () => this._dropNetworkPage(),
+                });
+            } else {
+                this.ctx?.pages?.unregister('network');
+            }
+        }
         if (this._netOpen) {
             this._renderWifi();
             this._renderBt();
@@ -318,6 +352,10 @@ export default class TogglesModule extends IslandModule {
 
     onShown() {
         this._sync();
+    }
+
+    onHidden() {
+        this._hideTip();
     }
 
     // ------------------------------------------------------------ actions
@@ -619,6 +657,8 @@ export default class TogglesModule extends IslandModule {
     }
 
     destroy() {
+        this._tip?.destroy();
+        this._tip = null;
         this._connectTimer?.clear();
         this._unsubCaffeine?.();
         this._unsubCaffeine = this._caffeine = null;

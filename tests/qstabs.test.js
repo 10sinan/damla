@@ -1,5 +1,5 @@
 // gjs -m tests/qstabs.test.js — quick settings tabs: which tabs show, battery time, power profile order
-import {visibleTabs, showTabBar, tabTitle, batteryTimeLeft, batteryTimeText, awakeLabel, awakeStep, AWAKE_STEPS, TAB_ORDER}
+import {visibleTabs, showTabBar, tabTitle, batteryTimeLeft, batteryTimeText, awakeLabel, awakeStep, AWAKE_STEPS, firstNumber, TAB_ORDER}
     from '../damla@10sinan.github.io/lib/qsTabs.js';
 import {nextProfile, PROFILE_ORDER} from '../damla@10sinan.github.io/lib/powerProfiles.js';
 import {setLanguage} from '../damla@10sinan.github.io/lib/i18n.js';
@@ -32,6 +32,12 @@ eq(batteryTimeLeft({status: 'Discharging', ...full, powerNow: 0}), null, 'no pow
 eq(batteryTimeLeft({status: 'Not charging', ...full, powerNow: 5e6}), null, 'plugged, not charging: no time');
 eq(batteryTimeLeft({status: 'Full', ...full, powerNow: 5e6}), null, 'full: no time');
 eq(batteryTimeLeft({status: 'Discharging', energyNow: NaN, energyFull: 60e6, powerNow: 5e6}), null, 'missing value');
+
+// sysfs reads: a missing file reads as null; it must not count as 0
+eq(firstNumber([null, '4100000']), 4100000, 'missing energy_now falls through to charge_now');
+eq(firstNumber(['', ' 12 ']), 12, 'empty read falls through');
+eq(firstNumber(['0', '5']), 0, 'a real 0 is kept');
+eq(Number.isNaN(firstNumber([null, null])), true, 'nothing readable: NaN');
 
 setLanguage('en');
 eq(batteryTimeText('Discharging', 7800), '2 h 10 min left', 'en discharging text');

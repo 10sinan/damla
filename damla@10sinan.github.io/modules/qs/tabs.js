@@ -64,8 +64,14 @@ export default class QsTabsModule extends IslandModule {
     }
 
     _show(id) {
+        // General's height, measured as we leave it: a shorter page is padded to it so the
+        // island does not shrink away from the pointer (it opened from General's bottom row)
+        const inner = this._root.get_parent()?.get_parent();
+        if (this._shown === 'general')
+            this._generalH = inner?.get_preferred_height(-1)[1] ?? 0;
         this._shown = id;
         this._host.remove_all_transitions();
+        this._host.set({min_height_set: false, natural_height_set: false});
         this._host.destroy_all_children();
         if (id === 'general') {
             this._host.hide();
@@ -79,6 +85,12 @@ export default class QsTabsModule extends IslandModule {
         }
         this.ctx?.focus?.(this);
         this._host.show();
+        const shortBy = (this._generalH ?? 0) - (inner?.get_preferred_height(-1)[1] ?? 0);
+        if (shortBy > 0) {
+            // min AND natural: a min above the natural height aborts Clutter's box layout
+            const h = this._host.get_preferred_height(-1)[1] + shortBy;
+            this._host.set({min_height: h, natural_height: h});
+        }
         this._host.set({opacity: 0, translation_x: 26});
         this._host.ease({opacity: 255, translation_x: 0, duration: C.SLIDE_IN_MS, mode: C.EASE_SLIDE});
         this.ctx?.requestExpandedRelayout?.();

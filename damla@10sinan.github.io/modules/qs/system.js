@@ -11,7 +11,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 import {IslandModule} from '../base.js';
 import {_} from '../../lib/i18n.js';
 import {PowerProfiles} from '../../lib/powerProfiles.js';
-import {AWAKE_STEPS, awakeLabel, awakeStep, batteryTimeLeft, batteryTimeText} from '../../lib/qsTabs.js';
+import {AWAKE_STEPS, awakeLabel, awakeStep, batteryTimeLeft, batteryTimeText, firstNumber} from '../../lib/qsTabs.js';
 import {pressFeedback} from '../../lib/widgets.js';
 import {listDir, tryReadText} from '../../lib/proc.js';
 
@@ -118,7 +118,10 @@ export default class SystemModule extends IslandModule {
             const l = new St.Label({style_class: 'di-qs-segment-label', text, x_expand: true, natural_width: 0, min_width: 0});
             b.set_child(l);
             b._key = key;
-            b.connect('clicked', () => onPick(key));
+            b.connect('clicked', () => {
+                onPick(key);
+                this._syncPage();   // toggle_mode unchecks a clicked active button; same value = no signal
+            });
             seg.add_child(b);
         }
         return seg;
@@ -228,14 +231,9 @@ export default class SystemModule extends IslandModule {
             return;
         this._batPageLabel.text = text;
         this._batPageIcon.icon_name = this._batIcon.icon_name;
-        const num = async names => {
-            for (const n of names) {
-                const v = Number(await tryReadText(`${this._bat}/${n}`, this.cancellable));
-                if (Number.isFinite(v))
-                    return v;
-            }
-            return NaN;
-        };
+        // a missing file reads as null: firstNumber skips it (charge_* batteries have no energy_*)
+        const num = async names => firstNumber(
+            await Promise.all(names.map(n => tryReadText(`${this._bat}/${n}`, this.cancellable))));
         const energy = await num(['energy_now', 'charge_now']);
         const full = await num(['energy_full', 'charge_full']);
         const power = Math.abs(await num(['power_now', 'current_now']));

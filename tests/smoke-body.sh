@@ -273,6 +273,21 @@ TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 expect "genel: hero cards" "$(ev "JSON.stringify($TG._heroes.map(h => h.style_class.includes('di-qs-hero')))")" '[true,true]'
 expect "genel: strip chips (power profiles present headless, no airplane)" "$(ev "$TG._strip.get_children().filter(c => c.visible).length")" '5'
 expect "qs: no wider with cards" "$(ev "$Q._bg.width")" '386'
+# strip chips have no visible name: hovering shows a tooltip (with the keep-awake time)
+ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
+expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tip?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
+ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
+expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
+# a machine with no Wi-Fi device and no Bluetooth adapter: no Network tab (faked, nothing written)
+ev "global._realNm = $TG._nm; global._realBt = $TG._bt; const wrap = (o, over) => new Proxy(o, {get: (t, k) => k in over ? over[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._nm = wrap(global._realNm, {get_devices: () => []}); $TG._bt = wrap(global._realBt, {default_adapter: null}); $TG._sync(); true" >/dev/null; sleep 0.4
+expect "no network devices: no Network tab" "$(ev "$TB._tabIds.includes('network')")" 'false'
+ev "$TG._nm = global._realNm; $TG._bt = global._realBt; delete global._realNm; delete global._realBt; $TG._sync(); true" >/dev/null; sleep 0.4
+expect "devices back: Network tab back" "$(ev "$TB._tabIds.includes('network')")" 'true'
+# a page shorter than General must not shrink the island under the pointer
+H_GENERAL="$(ev "$Q._bg.height")"
+ev "$TB.ctx.pages.register({id: 'clipboard', build: h => h.add_child(new imports.gi.St.Label({text: 'tiny'}))}); $TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1.2
+expect "short page: island not shorter than general" "$(ev "$Q._bg.height >= $H_GENERAL - 1")" 'true'
+ev "$TB.ctx.pages.close(); $TB.ctx.pages.unregister('clipboard'); true" >/dev/null; sleep 0.8
 ev "$TG._heroMore.wifi.emit('clicked', 1); true" >/dev/null; sleep 1.5
 expect "network page: open" "$(ev "$TB.ctx.pages.current")" 'network'
 expect_re "network page: wifi + bt sections" "$(ev "$TG._netSections().map(b => b.get_child_at_index(0).get_child_at_index(0).text).join(',')")" 'Wi-Fi,Bluetooth'
@@ -296,6 +311,11 @@ expect "system page: power-mode segment (service present headless)" "$(ev "$SY._
 expect "system page: battery section only with a battery" "$(ev "!!$SY._batSection?.visible === !!$SY._bat")" 'true'
 echo "   battery line: $(ev "$SY._batSection?.visible ? $SY._batPageLabel.text + ' / ' + $SY._batTimeLabel.text : 'none'")"
 expect "system page: keep awake off at start" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '0'
+# clicking the active power mode keeps it shown as chosen (set() stubbed: the service is real;
+# a real click on a toggle_mode button unchecks it before 'clicked')
+ev "global._ppSet = $SY._power.set; $SY._power.set = () => {}; const b = $SY._ppSegment.get_children().find(c => c.checked); b.checked = false; b.emit('clicked', 1); true" >/dev/null; sleep 0.3
+expect "power mode: active stays checked after a click on it" "$(ev "$SY._ppSegment.get_children().filter(c => c.checked).length")" '1'
+ev "$SY._power.set = global._ppSet; delete global._ppSet; true" >/dev/null
 # Headless has no org.gnome.SessionManager, so keep-awake cannot really start here:
 # check the click asks for 30 min, then fake the remaining time to check the shown step.
 # (Power mode is the REAL system service: never clicked here.)

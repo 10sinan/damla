@@ -77,3 +77,15 @@ export function awakeStep(remaining) {
     const timed = AWAKE_STEPS.filter(s => s > 0);
     return timed.find(s => remaining <= s + 5) ?? timed.at(-1);
 }
+
+/** First number among raw sysfs reads; a missing file (null) or '' is skipped, not read as 0. */
+export function firstNumber(reads) {
+    for (const r of reads) {
+        if (r === null || r === undefined || String(r).trim() === '')
+            continue;
+        const v = Number(r);
+        if (Number.isFinite(v))
+            return v;
+    }
+    return NaN;
+}

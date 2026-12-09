@@ -1548,3 +1548,11 @@
 .di-battery-button:hover {
     background-color: rgba(255, 255, 255, 0.08);
 }
+
+.di-qs-tip {
+    color: #ffffff;
+    font-size: 9pt;
+    padding: 4px 9px;
+    border-radius: 9px;
+    background-color: rgba(20, 20, 20, 0.92);
+}
