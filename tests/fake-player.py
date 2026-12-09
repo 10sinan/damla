@@ -64,9 +64,44 @@ ROOT_PROPS = {
     "CanQuit": GLib.Variant("b", False),
 }
 
+def make_art_cover(path, top, bottom, sun, size=256):
+    """An abstract "album cover" for the README pictures: a sky gradient, a soft
+    sun with a glow, and dark hills. Drawn here, so no real artwork is shown."""
+    import math
+    data = bytearray()
+    cx, cy, r = size * 0.62, size * 0.42, size * 0.17
+    for y in range(size):
+        t = y / (size - 1)
+        sky = [top[i] + (bottom[i] - top[i]) * t for i in range(3)]
+        for x in range(size):
+            c = list(sky)
+            d = math.hypot(x - cx, y - cy)
+            glow = max(0.0, 1 - d / (r * 3.2)) ** 2 * 0.55
+            c = [c[i] + (sun[i] - c[i]) * glow for i in range(3)]
+            if d < r:
+                edge = min(1.0, (r - d) / 1.5)
+                c = [c[i] + (sun[i] - c[i]) * edge for i in range(3)]
+            # two rows of hills, the front one darker
+            h1 = size * (0.70 + 0.05 * math.sin(x / size * 5.0 + 1.3))
+            h2 = size * (0.80 + 0.04 * math.sin(x / size * 7.0 + 4.0))
+            if y > h1:
+                c = [c[i] * 0.45 for i in range(3)]
+            if y > h2:
+                c = [c[i] * 0.45 for i in range(3)]
+            data += bytes(max(0, min(255, int(v))) for v in c)
+    pb = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(data)), GdkPixbuf.Colorspace.RGB,
+                                         False, 8, size, size, size * 3)
+    pb.savev(path, "png", [], [])
+
+
 COVERS = [os.path.join(ART_DIR, "red.png"), os.path.join(ART_DIR, "blue.png")]
-make_cover(COVERS[0], (225, 45, 35))
-make_cover(COVERS[1], (30, 90, 230))
+if os.environ.get("FAKE_PRETTY"):
+    # README pictures: drawn "artwork" instead of the flat test colours
+    make_art_cover(COVERS[0], (120, 30, 90), (250, 120, 60), (255, 225, 150))
+    make_art_cover(COVERS[1], (15, 25, 80), (60, 110, 200), (220, 235, 255))
+else:
+    make_cover(COVERS[0], (225, 45, 35))
+    make_cover(COVERS[1], (30, 90, 230))
 
 TRACKS = [
     {"title": "Yak", "artist": ["Aydın Kurtoğlu"], "album": "Heyecan", "len": 207_000_000, "art": COVERS[0]},
