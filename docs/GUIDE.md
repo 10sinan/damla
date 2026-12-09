@@ -104,8 +104,8 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 Gereksinimler: **GNOME Shell 50**, `glib-compile-schemas` (Fedora: `glib2-devel`, Debian/Ubuntu: `libglib2.0-bin`), isteğe bağlı `python3` (`damla-config` ve Claude hook'u için).
 
 ```bash
-git clone https://github.com/10sinan/dynamic-island.git
-cd dynamic-island
+git clone https://github.com/10sinan/damla.git
+cd damla
 ./install.sh        # şemayı derler; eklentiyi, damla-config'i ve damla-claude-hook'u ~/.local altına symlink'ler
 # → oturumu BİR KEZ kapatıp tekrar aç (Wayland'da shell yeniden başlatılamaz)
 gnome-extensions enable damla@10sinan.github.io
