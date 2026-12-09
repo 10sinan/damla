@@ -16,6 +16,7 @@ import NetModule from './net.js';
 import BatteryModule from './battery.js';
 
 import QsStatusModule from './qs/status.js';
+import QsTabsModule from './qs/tabs.js';
 import SlidersModule from './qs/sliders.js';
 import GpuModule from './stats/gpu.js';
 import DiskModule from './stats/disk.js';
@@ -29,7 +30,7 @@ import SystemModule from './qs/system.js';
 
 /** Always present, before the configurable ones. */
 export const CENTER_FIXED = [ClockModule, SearchModule];
-export const QS_FIXED = [QsStatusModule];
+export const QS_FIXED = [QsStatusModule, QsTabsModule];
 export const STATS_FIXED = [];
 
 /** id -> class, selectable from settings. */

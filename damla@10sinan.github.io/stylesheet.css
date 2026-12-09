@@ -613,10 +613,6 @@
     background-color: rgba(255, 255, 255, 0.20);
 }
 
-.di-power-row {
-    spacing: 6px;
-}
-
 .di-power-choice {
     padding: 7px 8px;
 }
@@ -981,14 +977,7 @@
     padding: 2px 8px;
 }
 
-/* volume drawer: sound output + app volume, inside the sliders card */
-.di-drawer {
-    spacing: 6px;
-    margin: 2px 0 4px 0;
-    padding-top: 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
+/* "Sound" tab: sound output + app volume sections */
 .di-drawer-section {
     spacing: 4px;
 }
@@ -1399,4 +1388,171 @@
     font-size: 13pt;
     font-weight: 800;
     color: #1a0f0b;
+}
+
+/* Quick Settings tabs (modules/qs/tabs.js) */
+.di-qs-tabs-root {
+    spacing: 10px;
+}
+
+.di-qs-tabs {
+    spacing: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-tab {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 9.5pt;
+    font-weight: 600;
+    padding: 5px 0;
+    border-radius: 11px;
+    transition-duration: 160ms;
+}
+
+.di-qs-tab:hover {
+    color: #ffffff;
+}
+
+.di-qs-tab:checked {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.di-qs-page {
+    spacing: 8px;
+    min-width: 348px;
+}
+
+/* Quick Settings "General": Wi-Fi / Bluetooth cards and the icon strip */
+.di-qs-hero-row {
+    spacing: 8px;
+}
+
+.di-qs-hero {
+    width: 170px;
+    border-radius: 18px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    color: #f2f2f2;
+    transition-duration: 200ms;
+}
+
+.di-qs-hero:checked {
+    background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.09);
+}
+
+.di-qs-hero-main {
+    border-radius: 18px;
+    padding: 10px 8px;
+    transition-duration: 150ms;
+}
+
+.di-qs-hero-main:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-hero-more {
+    width: 26px;
+    height: 26px;
+    margin-right: 6px;
+    border-radius: 13px;
+    color: rgba(255, 255, 255, 0.65);
+    transition-duration: 150ms;
+}
+
+.di-qs-hero-more:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.di-qs-strip {
+    spacing: 6px;
+    padding: 6px;
+    border-radius: 18px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.di-qs-chip {
+    border-radius: 16px;
+    transition-duration: 150ms;
+}
+
+.di-qs-chip-bubble {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    transition-duration: 220ms;
+}
+
+.di-qs-chip:hover .di-qs-chip-bubble {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Quick Settings "System" tab */
+.di-qs-page-group {
+    spacing: 6px;
+}
+
+.di-qs-segment {
+    spacing: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-segment-item {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 9.5pt;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 11px;
+    transition-duration: 160ms;
+}
+
+.di-qs-segment-label {
+    text-align: center;
+}
+
+.di-qs-segment-item:hover {
+    color: #ffffff;
+}
+
+.di-qs-segment-item:checked {
+    color: #0b0b0b;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.di-qs-battery-row {
+    spacing: 10px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-session-row {
+    spacing: 6px;
+}
+
+.di-battery-button {
+    border-radius: 12px;
+    padding: 2px 6px;
+    transition-duration: 150ms;
+}
+
+.di-battery-button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.di-qs-tip {
+    color: #ffffff;
+    font-size: 9pt;
+    padding: 4px 9px;
+    border-radius: 9px;
+    background-color: rgba(20, 20, 20, 0.92);
 }

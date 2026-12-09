@@ -1,4 +1,5 @@
-// Clipboard history (last 10 copies) for the right island.
+// Clipboard history (last 10 copies): the "Clipboard" tab of the right island
+// (a page in ctx.pages; nothing on the first screen).
 // Click an entry to put it back on the clipboard, then paste it yourself.
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
@@ -27,6 +28,17 @@ export default class ClipboardModule extends IslandModule {
     }
 
     buildExpanded() {
+        this.ctx?.pages?.register({
+            id: 'clipboard',
+            build: host => host.add_child(this._buildList()),
+            onClose: () => {
+                this._list = this._scroll = this._clear = null;   // the host destroys the actors
+            },
+        });
+        return null;
+    }
+
+    _buildList() {
         const box = new St.BoxLayout({style_class: 'di-clip', orientation: Clutter.Orientation.VERTICAL});
         const head = new St.BoxLayout({style_class: 'di-clip-head'});
         head.add_child(new St.Label({style_class: 'di-section-title', text: _('CLIPBOARD HISTORY'), x_expand: true,
@@ -92,6 +104,7 @@ export default class ClipboardModule extends IslandModule {
     }
 
     destroy() {
+        this.ctx?.pages?.unregister('clipboard');
         this._unsub?.();
         this._store = null;
         this._list = this._scroll = this._clear = null;

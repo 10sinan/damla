@@ -1,0 +1,103 @@
+// One per island: the Quick Settings pages (tabs) the modules offer, and
+// which one is open. No St here: the tab bar (modules/qs/tabs.js) draws it.
+
+/**
+ * @typedef {object} Page
+ * @property {string} id       tab id (lib/qsTabs.js TAB_ORDER)
+ * @property {(host: object) => void} build   fills the page host
+ * @property {() => void} [onClose]           the page left the screen
+ */
+export class PageRegistry {
+    constructor() {
+        /** @type {Map<string, Page>} */
+        this._pages = new Map();
+        this._current = 'general';
+        this._subs = new Set();
+        this._dead = false;
+    }
+
+    get current() {
+        return this._current;
+    }
+
+    ids() {
+        return [...this._pages.keys()];
+    }
+
+    page(id) {
+        return this._pages.get(id) ?? null;
+    }
+
+    register(page) {
+        if (this._dead)
+            return;
+        if (this._pages.has(page.id))
+            this.unregister(page.id);
+        this._pages.set(page.id, page);
+        this._emit();
+    }
+
+    unregister(id) {
+        if (this._dead || !this._pages.has(id))
+            return;
+        if (this._current === id)
+            this._leave();
+        this._pages.delete(id);
+        this._emit();
+    }
+
+    open(id) {
+        if (this._dead || id === this._current)
+            return;
+        if (id === 'general') {
+            this.close();
+            return;
+        }
+        if (!this._pages.has(id))
+            return;
+        this._leave();
+        this._current = id;
+        this._emit();
+    }
+
+    close() {
+        if (this._dead || this._current === 'general')
+            return;
+        this._leave();
+        this._emit();
+    }
+
+    /** @returns {() => void} unsubscribe */
+    subscribe(fn) {
+        this._subs.add(fn);
+        return () => this._subs.delete(fn);
+    }
+
+    destroy() {
+        this._dead = true;
+        this._pages.clear();
+        this._subs.clear();
+        this._current = 'general';
+    }
+
+    _leave() {
+        const page = this._pages.get(this._current);
+        this._current = 'general';
+        try {
+            page?.onClose?.();
+        } catch (e) {
+            console.warn(`[damla] page ${page.id} close failed: ${e}`);
+        }
+    }
+
+    _emit() {
+        const state = {ids: this.ids(), current: this._current};
+        for (const fn of [...this._subs]) {
+            try {
+                fn(state);
+            } catch (e) {
+                console.warn(`[damla] page subscriber failed: ${e}`);
+            }
+        }
+    }
+}

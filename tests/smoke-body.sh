@@ -266,23 +266,105 @@ echo "   geometry: $(state "$Q")"
 shot qs-panel 1300 0 620 480
 # dark style lives in the sandbox dconf only -> safe to click
 BEFORE="$(gsettings get org.gnome.desktop.interface color-scheme)"
-ev "$TG._toggles.dark.actor.get_child_at_index(0).emit('clicked', 1); true" >/dev/null; sleep 0.4
+ev "$TG._toggles.dark.button.emit('clicked', 1); true" >/dev/null; sleep 0.4
 echo "   dark toggle click: color-scheme $BEFORE -> $(gsettings get org.gnome.desktop.interface color-scheme), toggle=$(ev "$TG._toggles.dark.actor.has_style_pseudo_class('checked')")"
 gsettings reset org.gnome.desktop.interface color-scheme
-ev "$TG._openPage('wifi'); true" >/dev/null; sleep 1.5
-echo "   wifi page: visible=$(ev "$TG._pageBox.visible") rows=$(ev "$TG._pageBox.get_child_at_index(1)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "genel: hero cards" "$(ev "JSON.stringify($TG._heroes.map(h => h.style_class.includes('di-qs-hero')))")" '[true,true]'
+expect "genel: strip chips (power profiles present headless, no airplane)" "$(ev "$TG._strip.get_children().filter(c => c.visible).length")" '5'
+expect "qs: no wider with cards" "$(ev "$Q._bg.width")" '386'
+# strip chips have no visible name: hovering shows a tooltip (with the keep-awake time)
+ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
+expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tip?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
+ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
+expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
+# a machine with no Wi-Fi device and no Bluetooth adapter: no Network tab (faked, nothing written)
+ev "global._realNm = $TG._nm; global._realBt = $TG._bt; const wrap = (o, over) => new Proxy(o, {get: (t, k) => k in over ? over[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._nm = wrap(global._realNm, {get_devices: () => []}); $TG._bt = wrap(global._realBt, {default_adapter: null}); $TG._sync(); true" >/dev/null; sleep 0.4
+expect "no network devices: no Network tab" "$(ev "$TB._tabIds.includes('network')")" 'false'
+ev "$TG._nm = global._realNm; $TG._bt = global._realBt; delete global._realNm; delete global._realBt; $TG._sync(); true" >/dev/null; sleep 0.4
+expect "devices back: Network tab back" "$(ev "$TB._tabIds.includes('network')")" 'true'
+# a page shorter than General must not shrink the island under the pointer
+H_GENERAL="$(ev "$Q._bg.height")"
+ev "$TB.ctx.pages.register({id: 'clipboard', build: h => h.add_child(new imports.gi.St.Label({text: 'tiny'}))}); $TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1.2
+expect "short page: island not shorter than general" "$(ev "$Q._bg.height >= $H_GENERAL - 1")" 'true'
+ev "$TB.ctx.pages.close(); $TB.ctx.pages.unregister('clipboard'); true" >/dev/null; sleep 0.8
+ev "$TG._heroMore.wifi.emit('clicked', 1); true" >/dev/null; sleep 1.5
+expect "network page: open" "$(ev "$TB.ctx.pages.current")" 'network'
+expect_re "network page: wifi + bt sections" "$(ev "$TG._netSections().map(b => b.get_child_at_index(0).get_child_at_index(0).text).join(',')")" 'Wi-Fi,Bluetooth'
+echo "   wifi rows=$(ev "$TG._wifiBox.get_child_at_index(1)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
 echo "   focus: other sections hidden on the page: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
-shot qs-wifi 1300 0 620 520
-ev "$TG._closePage(); $TG._openPage('bt'); true" >/dev/null; sleep 0.8
-echo "   bluetooth page: children=$(ev "$TG._pageBox.get_n_children()") title=$(ev "$TG._pageBox.get_child_at_index(0).get_child_at_index(1).text")"
-shot qs-bt 1300 0 620 480
-ev "$TG._closePage(); true" >/dev/null; sleep 0.8
+shot qs-wifi 1300 0 620 620
+# Wi-Fi turned off while the page is open: the Bluetooth section must stay
+# NM here is the REAL system service: never write to it. Pretend Wi-Fi is off
+# through a proxy on this module only, then put the real client back.
+ev "global._realNm = $TG._nm; $TG._nm = new Proxy(global._realNm, {get: (t, k) => k === 'wireless_enabled' ? false : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._wifiSig = null; $TG._renderWifi(); true" >/dev/null; sleep 0.5
+expect "network page: bt section survives wifi off" "$(ev "$TG._btBox?.mapped === true && $TG._wifiBox?.mapped === true")" 'true'
+expect_re "network page: wifi section says off" "$(ev "$TG._wifiBox.get_child_at_index(1).get_child_at_index(0).get_child_at_index(0).text")" 'Wi-Fi off|Wi-Fi kapalı'
+ev "$TG._nm = global._realNm; delete global._realNm; true" >/dev/null
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
 echo "   back: sections restored: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
-ev "$SY._togglePowerRow(); true" >/dev/null; sleep 0.6
-echo "   power row: $(ev "$SY._powerRow.visible") choices=$(ev "$SY._powerRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")"
+expect "network page closed: boxes dropped" "$(ev "$TG._wifiBox === null && $TG._btBox === null")" 'true'
+ev "$SY._powerButton.emit('clicked', 1); true" >/dev/null; sleep 1
+expect "system page: opened by power button" "$(ev "$TB.ctx.pages.current")" 'system'
+expect_re "system page: session choices (headless offers only log out)" "$(ev "$SY._sessionRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")" '.*(Log out|Oturumu kapat)'
+expect "system page: power-mode segment (service present headless)" "$(ev "$SY._ppSegment?.visible === true && $SY._ppSegment.get_children().filter(c => c.checked).length")" '1'
+expect "system page: battery section only with a battery" "$(ev "!!$SY._batSection?.visible === !!$SY._bat")" 'true'
+echo "   battery line: $(ev "$SY._batSection?.visible ? $SY._batPageLabel.text + ' / ' + $SY._batTimeLabel.text : 'none'")"
+expect "system page: keep awake off at start" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '0'
+# clicking the active power mode keeps it shown as chosen (set() stubbed: the service is real;
+# a real click on a toggle_mode button unchecks it before 'clicked')
+ev "global._ppSet = $SY._power.set; $SY._power.set = () => {}; const b = $SY._ppSegment.get_children().find(c => c.checked); b.checked = false; b.emit('clicked', 1); true" >/dev/null; sleep 0.3
+expect "power mode: active stays checked after a click on it" "$(ev "$SY._ppSegment.get_children().filter(c => c.checked).length")" '1'
+ev "$SY._power.set = global._ppSet; delete global._ppSet; true" >/dev/null
+# Headless has no org.gnome.SessionManager, so keep-awake cannot really start here:
+# check the click asks for 30 min, then fake the remaining time to check the shown step.
+# (Power mode is the REAL system service: never clicked here.)
+ev "global._awakeSet = []; const c = $EXT._caffeine; global._awakeOrig = c.set; c.set = sec => { global._awakeSet.push(sec); return global._awakeOrig.call(c, sec); }; true" >/dev/null
+ev "$SY._awakeSegment.get_child_at_index(1).emit('clicked', 1); true" >/dev/null; sleep 0.5
+expect "keep awake: 30 min button asks for 1800 s" "$(ev "JSON.stringify(global._awakeSet)")" '[1800]'
+ev "const c = $EXT._caffeine; c.set = global._awakeOrig; delete global._awakeOrig; Object.defineProperty(c, 'remaining', {get: () => 1790, configurable: true}); c._emit(); true" >/dev/null; sleep 0.3
+expect "keep awake 30 min shown as chosen" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '1'
+ev "const c = $EXT._caffeine; delete c.remaining; c._emit(); true" >/dev/null; sleep 0.3
+expect "keep awake back off" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '0'
 shot qs-power 1300 0 620 480
-ev "$SY._togglePowerRow(); $Q._hold(false); true" >/dev/null; sleep 0.9
+ev "$TB.ctx.pages.close(); $Q._hold(false); true" >/dev/null; sleep 0.9
 echo "   released, pointer elsewhere -> collapsed: $(ev "$Q.mode")"
+
+echo "== QS tabs (page registry + tab bar)"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
+expect "tabs: bar order" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network","sound","system"]'
+expect "tabs: bar shown" "$(ev "$TB._bar.visible")" 'true'
+SEC_BEFORE="$(ev "$OTHERS")"
+ev "$TB.ctx.pages.open('system'); true" >/dev/null; sleep 0.8
+expect "tabs: system page open" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'system:true'
+expect "tabs: other sections hidden on a page" "$(ev "$Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).some(m => $Q._expandedActors.get(m).visible)")" 'false'
+expect "tabs: system button checked" "$(ev "$TB._buttons.get('system').checked + ':' + $TB._buttons.get('general').checked")" 'true:false'
+shot qs-tab-system 1300 0 620 520
+ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.8
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
+expect "tabs: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
+ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.5
+dset qs-modules "['toggles']"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
+expect "tabs: only network left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network"]'
+dset qs-modules "['system']"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "tabs: only system left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","system"]'
+dset qs-modules "[]"; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "tabs: no pages -> no bar" "$(ev "JSON.stringify($TB._tabIds) + ':' + $TB._bar.visible")" '["general"]:false'
+dreset qs-modules; sleep 1.8
+Q="$ISL.find(i => i._id === 'qs')"
+ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
+echo
 
 echo "== slider drag keeps the island open"
 ev "$Q.actor.hover = true; true" >/dev/null; sleep 0.6
@@ -612,7 +694,12 @@ echo "   a PNG image: kind=$(ev "$CL.items[0].kind") thumbnail=$(ev "!!$CL.items
 ev "const nl = String.fromCharCode(10); imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.CLIPBOARD, 'uzun satir' + nl + nl + '   cok bosluk    ve satir sonlari'); true" >/dev/null; sleep 0.6
 echo "   whitespace collapsed in the list text: '$(ev "$CL.items[0].preview")'"
 CLM="$Q._modules.find(m => m.constructor.id === 'clipboard')"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1.2
+expect "clipboard tab present" "$(ev "$TB._tabIds.includes('clipboard')")" 'true'
+expect "clipboard not on general" "$(ev "$CLM._list === null || $CLM._list === undefined")" 'true'
+ev "$TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1
+expect "clipboard page open" "$(ev "$TB.ctx.pages.current + ':' + $CLM._list?.mapped")" 'clipboard:true'
 echo "   right island shows $(ev "$CLM._list.get_n_children()") rows for $(ev "$CL.items.length") entries; Temizle visible=$(ev "$CLM._clear.visible")"
 shot qs-clipboard 1260 0 660 560
 WANT="$(ev "$CL.items[2].text")"   # a text entry (entry 1 is the image)
@@ -628,6 +715,7 @@ echo "   a settings change rebuilds the islands but keeps the history: $BEFORE_N
 dreset hover-expand-delay; sleep 1.2
 dset clipboard-history false; sleep 1.2
 echo "   clipboard-history=false -> store gone: $(ev "$EXT._clip === null") section hidden: $(ev "!$Q._modules.some(m => m.constructor.id === 'clipboard')")"
+expect "clipboard tab gone" "$(ev "$Q._modules.find(m => m.constructor.id === 'qs-tabs')._tabIds.includes('clipboard')")" 'false'
 dset clipboard-history true; sleep 1.2
 echo "   back on, fresh and empty (history is never kept when switched off): $(ev "!!$EXT._clip") entries=$(ev "$EXT._clip.items.length")"
 
@@ -811,19 +899,28 @@ MX="$SL._mixer"
 paplay --client-name=di-test "$SANDBOX/silence.wav" >/dev/null 2>&1 &
 PA=$!
 sleep 2
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1
-echo "   playing: rows=$(ev "$MX._rows.size") visible=$(ev "$MX._box?.visible") name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(1).get_child_at_index(0).text")"
-ev "[...$MX._rows.values()][0]?.slider && ([...$MX._rows.values()][0].slider.value = 0.4); true" >/dev/null; sleep 0.5
-echo "   slider 40% -> stream volume: $(ev "(() => { const e = [...$MX._rows.values()][0]; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "[...$MX._rows.values()][0]?.pct.text")"
-echo "   chevron visible=$(ev "$SL._chev?.visible") drawer closed by default: $(ev "!$SL._open && !$SL._drawer?.visible")"
+expect "sound: no chevron on general" "$(ev "$SL._chev === undefined || $SL._chev === null")" 'true'
+expect "sound: no drawer on general" "$(ev "$SL._drawer === undefined || $SL._drawer === null")" 'true'
 shot qs-volume-closed 1300 0 620 520
-ev "$SL._toggleDrawer(); true" >/dev/null; sleep 1
-echo "   drawer opened: open=$(ev "$SL._open") visible=$(ev "$SL._drawer?.visible") opacity=$(ev "$SL._drawer?.opacity")"
+ev "$TB.ctx.pages.open('sound'); true" >/dev/null; sleep 1
+expect "sound page: open" "$(ev "$TB.ctx.pages.current")" 'sound'
+expect "sound page: test stream row" "$(ev "[...$MX._rows.values()].some(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')")" 'true'
+expect "sound page: mixer visible" "$(ev "$MX._box?.mapped")" 'true'
+expect "sound page: volume row" "$(ev "$SL._pageVol?.slider.mapped")" 'true'
+echo "   playing: name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(1).get_child_at_index(0).text")"
+# only ever move the test's own stream: the sound server is the real one
+TEST_ROW="[...$MX._rows.values()].find(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')"
+ev "$TEST_ROW?.slider && ($TEST_ROW.slider.value = 0.4); true" >/dev/null; sleep 0.5
+echo "   slider 40% -> stream volume: $(ev "(() => { const e = $TEST_ROW; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "$TEST_ROW?.pct.text")"
+expect "sound page: main slider follows general" "$(ev "$SL._pageVol.slider.value === $SL._volSlider.value")" 'true'
 shot qs-mixer 1300 0 620 620
-ev "$SL._toggleDrawer(); true" >/dev/null; sleep 0.6
-echo "   drawer closed again: visible=$(ev "$SL._drawer?.visible")"
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
+expect "sound page closed: general slider back" "$(ev "$SL._volSlider?.mapped")" 'true'
+expect "sound page closed: page refs dropped" "$(ev "$SL._pageVol === null && $MX._box === null")" 'true'
 wait $PA 2>/dev/null; sleep 1.5
-echo "   finished: rows=$(ev "$MX._rows.size") hidden=$(ev "!$MX._box?.visible")"
+echo "   finished: rows=$(ev "$MX._rows.size")"
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
 echo
 

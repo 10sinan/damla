@@ -14,7 +14,7 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 |---|---|---|
 | **Sol** (Activities'in yerine) | `CPU 8%  RAM 62%` (seçilebilir) | CPU, RAM, sıcaklık, ağ, pil, **GPU**, **disk** karoları · son 60 sn'nin **canlı CPU / RAM / ağ grafiği** · **en çok CPU ve bellek kullanan 3 uygulama** |
 | **Orta** (saatin yerine) | saat, bildirim noktası, **müzik (kapak + equalizer)** | en üstte **büyük saat + tarih** · **müzik kartı** · **takvim** (ay görünümü, ‹ › ile ay değiştir, başlığa tıkla = bugün) · **bildirim listesi** (tıkla = aç, × = kapat, Temizle) |
-| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | **ses + parlaklık kaydırıcıları** · **düğmeler**: Wi-Fi ›, Bluetooth ›, Karanlık, Gece ışığı, Rahatsız etme, Uçak modu, Güç modu · **pano geçmişi** (son 10 kopya) · **pil + ekran görüntüsü, ayarlar, kilit, güç** (Uyku / Yeniden başlat / Kapat / Oturumu kapat) |
+| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | **sekmeler**: Genel · Ağ · Ses · Sistem (· Pano). **Genel:** ses + parlaklık kaydırıcıları, Wi-Fi ve Bluetooth kartları, simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu), pil + ekran görüntüsü, ayarlar, kilit, güç |
 
 - **Super+A:** GNOME'un Quick Settings kısayolu (varsayılan `Super+A`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+A`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
 - **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `damla-config`'ten sol island'ı kapat: `stats-enabled=false`.
@@ -41,12 +41,12 @@ Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** dest
 
 **Varsayılan olarak kapalıdır** (kopyaladığın her şeyi okuduğu için). Açmak: Ayarlar → Özellikler → *Pano geçmişi* ya da `damla-config set clipboard-history true`.
 
-Açıkken sağ island'da **son 10 kopya** listelenir (metin ve resim; resimler küçük resimle). Bir kayda tıklayınca **panoya geri konur**, sen istediğin yere kendin yapıştırırsın (otomatik yapıştırma yok: terminalde ve bazı uygulamalarda yanlış çalışır). Liste 5-6 satırdan uzunsa tekerlekle kayar, **Temizle** hepsini siler.
+Açıkken sağ island'da **Pano** sekmesi çıkar ve **son 10 kopya** orada listelenir (metin ve resim; resimler küçük resimle). Bir kayda tıklayınca **panoya geri konur**, sen istediğin yere kendin yapıştırırsın (otomatik yapıştırma yok: terminalde ve bazı uygulamalarda yanlış çalışır). Liste 5-6 satırdan uzunsa tekerlekle kayar, **Temizle** hepsini siler.
 
 - **Yalnızca bellekte tutulur**, diske hiçbir şey yazılmaz; oturumu ya da eklentiyi kapatınca silinir. Ayar değiştirince (island'lar yeniden kurulurken) silinmez.
 - Parola yöneticilerinin ve gizli bilgi servislerinin "bu gizli" işaretiyle (`x-kde-passwordManagerHint`, `org.freedesktop.Secret…`, `x-nspasswordmanager` vb.) kopyaladığı içerik hiç okunmaz. Bu işaret uygulamanın iyi niyetine bağlıdır: işaretlemeyen bir uygulamadan kopyalanan parola listeye girer.
 - Aynı şeyi tekrar kopyalarsan yeni satır eklenmez, üste taşınır. Çok uzun metinler 20 000 karakterde, 8 MB'tan büyük resimler hiç kaydedilmez.
-- `clipboard-history=false` (varsayılan) ile izleme tamamen durur ve bölüm kaybolur. Kurulu `gnome-clipboard` gibi bir pano eklentisiyle birlikte çalışır, ikisi birbirini etkilemez.
+- `clipboard-history=false` (varsayılan) ile izleme tamamen durur ve Pano sekmesi kaybolur. Kurulu `gnome-clipboard` gibi bir pano eklentisiyle birlikte çalışır, ikisi birbirini etkilemez.
 
 ### Olay göstergeleri
 
@@ -173,7 +173,7 @@ damla-config reset                                       # hepsini varsayılana 
 | `shortcut-qs` | açık | Super+A (GNOME'un Quick Settings kısayolu) sağ island'ı açar |
 | `screenshot-preview` | açık | ekran görüntüsü küçük resmi (bildirim önizlemeye bağlı) |
 | `layout-version` | 2 | iç kullanım: eski kayıtlı listelerin otomatik taşınması |
-| `qs-modules` | sliders, toggles, clipboard, system | sağ island bölümleri (yukarıdan aşağı) |
+| `qs-modules` | sliders, toggles, clipboard, system | sağ island'da hangi bölümlerin ve sekmelerin görüneceği (sıra sabit) |
 | `show-seconds` | kapalı | island saatinde saniye |
 | `osd-enabled` | açık | ses/parlaklık göstergesi island'da |
 | `music-popup` | açık | şarkı değişince kısa önizleme |
@@ -252,8 +252,8 @@ Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirle
 ### Çalışma alanları, ses çıkışı, uyanık tut
 
 - **Çalışma alanları (sol island):** Her çalışma alanı bir kart; içindeki pencereler listelenir. Pencereye tıkla → o pencereye geçer, başlığa tıkla → o çalışma alanına geçer (Activities düğmesinin yerini tutar).
-- **Ses çıkışı (sağ island):** Ses kaydırıcısının yanındaki **›** ile açılan menüde, birden fazla çıkış varsa (hoparlör, kulaklık, Bluetooth, HDMI) listelenir; tıklayınca varsayılan çıkış olur.
-- **Uyanık tut (sağ island, düğmeler):** Ekranın kararmasını ve uykuya geçmeyi engeller. Her tıkta: 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı. Açıkken panelde küçük bir güneş simgesi görünür.
+- **Ses çıkışı (sağ island, Ses sekmesi):** Birden fazla çıkış varsa (hoparlör, kulaklık, Bluetooth, HDMI) listelenir; tıklayınca varsayılan çıkış olur.
+- **Uyanık tut (sağ island):** Ekranın kararmasını ve uykuya geçmeyi engeller. Genel'deki şerit düğmesi her tıkta 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı arasında döner; Sistem sekmesinde süre doğrudan seçilir. Açıkken panelde küçük bir güneş simgesi görünür.
 - **Disk bildirimi:** "Büyük dosya işlemi" artık yalnızca yaklaşık 10 sn boyunca sürekli ~150 MB/s üstü disk kullanımında çıkar, 2 dakikada en fazla bir kez; biten işlem için de en az 2 GB taşınmış olmalıdır.
 
 ### Claude Code kullanımı (orta island)
@@ -294,7 +294,14 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 ### Sağ island
 
-Düğmeler koyu cam kartlar; açık olanın simgesi vurgu renginde bir dairede. Wi-Fi ve Bluetooth ›  sayfası island'ın tamamını kaplar (ses, pano ve sistem bölümleri o sırada gizlenir), sağdan kayarak açılır: üstte geri düğmesi + aç/kapa anahtarı, "Bağlı ağ / Diğer ağlar" (Bluetooth: "Bağlı / Cihazlarım") bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, en altta "Diğer ayarlar…" (GNOME Ayarlar'ın ilgili sayfası).
+Üstte sekmeler var: **Genel · Ağ · Ses · Sistem** ve pano geçmişi açıksa **Pano**. Island her açıldığında Genel'den başlar; bir sekme açıkken Genel'in bölümleri gizlenir, sekme içeriği sağdan kayarak gelir.
+
+- **Genel:** ses ve parlaklık kaydırıcıları; Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa yapar, **›** Ağ sekmesini açar); tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut; Uçak modu yalnızca GNOME gösterdiğinde); en altta pil ile ekran görüntüsü, ayarlar, kilit ve **⏻**. Pil ve ⏻ Sistem sekmesini açar.
+- **Ağ:** Wi-Fi ve Bluetooth tek sayfada, her biri kendi aç/kapa anahtarıyla: "Bağlı ağ / Diğer ağlar" ve "Bağlı / Cihazlarım" bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, her bölümün altında "Diğer ayarlar…".
+- **Ses:** ses kaydırıcısı, ses çıkışı seçimi ve uygulama başına ses.
+- **Sistem:** güç modu (Tasarruf / Dengeli / Performans; power-profiles-daemon yoksa gizli), uyanık tut süresi (Kapalı / 30 dk / 1 sa / 3 sa / Sürekli), pil (yüzde, durum, dolmasına ya da bitmesine kalan süre) ve Uyku / Yeniden başlat / Kapat / Oturumu kapat.
+
+`qs-modules` ayarı hangi bölümlerin ve sekmelerin görüneceğini belirler, sıralarını değil: `toggles` Genel'deki kartları ve Ağ sekmesini, `sliders` kaydırıcıları ve Ses sekmesini, `system` alt satırı ve Sistem sekmesini getirir.
 
 ### Claude Code bildirimleri
 
@@ -332,7 +339,7 @@ Kurulum: `damla-config claude-hooks install` ve `damla-config set claude-permiss
 
 ### Uygulama başına ses
 
-Ses kaydırıcısının yanındaki **›** ile açılan menüde, ses çalan her uygulama (tarayıcı, Spotify, Discord...) için ayrı kaydırıcı; simgeye tıklayınca o uygulama sessize alınır. Menü island kapanınca kendiliğinden kapanır. Ne çıkış seçeneği ne de ses çalan uygulama varsa **›** görünmez.
+Sağ island'ın **Ses** sekmesinde, ses çalan her uygulama (tarayıcı, Spotify, Discord...) için ayrı kaydırıcı; simgeye tıklayınca o uygulama sessize alınır. Ses çalan uygulama yoksa bu bölüm görünmez.
 
 ### Pil simgesi
 
@@ -507,7 +514,7 @@ tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendin
 - OSD ve bildirimin arka arkaya iki kez doğru görünmesi
 - kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+A ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
 - müzik: oynatıcının bulunması, kapaktan renk, Next / PlayPause / konum atlama, şarkı değişince önizleme, oynatıcı kapanınca pill'in eski haline dönmesi (sahte MPRIS oynatıcıyla)
-- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde kaydırıcılar, düğmeler, Wi-Fi/Bluetooth alt sayfaları, güç satırı
+- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sekmeler (Genel, Ağ, Ses, Sistem, Pano), kartlar, simge şeridi, kaydırıcılar
 - kaydırıcı sürüklenirken island'ın açık kalması
 - özellikler kapatılınca ve `disable` sonrasında GNOME'un kendi OSD'sine ve bildirim balonuna dönülmesi
 

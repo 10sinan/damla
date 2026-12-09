@@ -1,6 +1,6 @@
 // Volume + brightness sliders (GNOME's own Slider widget, island-styled).
-// The volume row has a chevron that opens a drawer in place with the sound
-// output chooser and the per-app volumes (audio.js / mixer.js sections).
+// The "Sound" tab (a page in ctx.pages) repeats the volume slider and adds the
+// sound output chooser and the per-app volumes (audio.js / mixer.js sections).
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
@@ -12,9 +12,6 @@ import {IslandModule} from '../base.js';
 import {_} from '../../lib/i18n.js';
 import AudioSection from './audio.js';
 import MixerSection from './mixer.js';
-
-const DRAWER_IN_MS = 260;
-const DRAWER_OUT_MS = 130;
 
 function volumeIcon(frac, muted) {
     if (muted || frac <= 0)
@@ -37,10 +34,10 @@ export default class SlidersModule extends IslandModule {
             this._control.connect('default-sink-changed', () => this._bindStream()),
             this._control.connect('state-changed', () => this._bindStream()),
         ];
-        this._audio = new AudioSection(this.ctx, () => this._drawerChanged());
-        this._mixer = new MixerSection(this.ctx, () => this._drawerChanged());
+        this._audio = new AudioSection(this.ctx, () => this.ctx?.requestExpandedRelayout?.());
+        this._mixer = new MixerSection(this.ctx, () => this.ctx?.requestExpandedRelayout?.());
         await Promise.all([this._audio.init(), this._mixer.init()]);
-        this._open = false;
+        this._pageVol = null;
         this._manager = Main.brightnessManager ?? null;
         this._managerId = this._manager?.connect('changed', () => this._bindScale()) ?? 0;
     }
@@ -69,17 +66,15 @@ export default class SlidersModule extends IslandModule {
         return row;
     }
 
-    buildExpanded() {
-        const box = new St.BoxLayout({style_class: 'di-sliders', orientation: Clutter.Orientation.VERTICAL});
-
-        // volume: icon toggles mute
-        this._volIcon = new St.Icon({icon_name: 'audio-volume-high-symbolic', icon_size: 16});
-        const mute = new St.Button({style_class: 'di-icon-button', child: this._volIcon, can_focus: false});
+    /** [mute icon] ───●── 58% : one volume row, bound to the default sink. */
+    _volumeRow() {
+        const icon = new St.Icon({icon_name: 'audio-volume-high-symbolic', icon_size: 16});
+        const mute = new St.Button({style_class: 'di-icon-button', child: icon, can_focus: false});
         mute.connect('clicked', () => {
             if (this._stream)
                 this._stream.change_is_muted(!this._stream.is_muted);
         });
-        this._volSlider = this._slider(v => {
+        const slider = this._slider(v => {
             const s = this._stream;
             if (!s)
                 return;
@@ -88,22 +83,18 @@ export default class SlidersModule extends IslandModule {
                 s.change_is_muted(false);
             s.push_volume();
         });
-        this._volPct = new St.Label({style_class: 'di-slider-pct', y_align: Clutter.ActorAlign.CENTER});
-        const volRow = this._row(mute, this._volSlider, this._volPct);
-        this._chev = new St.Button({style_class: 'di-icon-button di-drawer-toggle', can_focus: false, visible: false,
-            accessible_name: _('Sound output and app volume'),
-            child: new St.Icon({icon_name: 'pan-end-symbolic', icon_size: 14})});
-        this._chev.set_pivot_point(0.5, 0.5);
-        this._chev.connect('clicked', () => this._toggleDrawer());
-        volRow.add_child(this._chev);
-        box.add_child(volRow);
+        const pct = new St.Label({style_class: 'di-slider-pct', y_align: Clutter.ActorAlign.CENTER});
+        return {row: this._row(mute, slider, pct), slider, icon, pct};
+    }
 
-        // drawer: output chooser + per-app volumes, closed until the chevron is used
-        this._drawer = new St.BoxLayout({style_class: 'di-drawer', orientation: Clutter.Orientation.VERTICAL,
-            visible: false});
-        this._drawer.add_child(this._audio.build());
-        this._drawer.add_child(this._mixer.build());
-        box.add_child(this._drawer);
+    buildExpanded() {
+        const box = new St.BoxLayout({style_class: 'di-sliders', orientation: Clutter.Orientation.VERTICAL});
+
+        const vol = this._volumeRow();
+        this._volSlider = vol.slider;
+        this._volIcon = vol.icon;
+        this._volPct = vol.pct;
+        box.add_child(vol.row);
 
         // brightness (only with a controllable backlight)
         const light = new St.Button({style_class: 'di-icon-button', can_focus: false,
@@ -116,81 +107,35 @@ export default class SlidersModule extends IslandModule {
         this._lightRow = this._row(light, this._lightSlider, this._lightPct);
         box.add_child(this._lightRow);
 
+        this.ctx?.pages?.register({
+            id: 'sound',
+            build: host => this._buildSoundPage(host),
+            onClose: () => {
+                this._pageVol = null;   // the host destroys the actors; the sections clean up on destroy
+            },
+        });
+
         box.connect('destroy', () => {
-            this._volSlider = this._lightSlider = this._chev = this._drawer = null;
-            this._open = false;
+            this.ctx?.pages?.unregister('sound');
+            this._volSlider = this._lightSlider = null;
         });
         this._bindStream();
         this._bindScale();
-        this._drawerChanged();
         return box;
     }
 
-    // ------------------------------------------------------------ drawer
+    // ------------------------------------------------------------ sound page
 
-    /** A section appeared / disappeared / changed size. */
-    _drawerChanged() {
-        if (!this._drawer)
-            return;
-        const has = this._audio.hasContent || this._mixer.hasContent;
-        this._chev.visible = has;
-        if (!has && this._open)
-            this._setDrawer(false, false);
-        else if (this._open)
-            this.ctx?.requestExpandedRelayout?.();
-    }
-
-    _toggleDrawer() {
-        this._setDrawer(!this._open, true);
-    }
-
-    /**
-     * The drawer takes its full size at once so the island's spring morph
-     * measures the final layout; its content fades and rises in (and fades
-     * out before the island shrinks).
-     */
-    _setDrawer(open, animate) {
-        const d = this._drawer;
-        if (!d || open === this._open)
-            return;
-        this._open = open;
-        d.remove_all_transitions();
-        this._chev?.ease({
-            rotation_angle_z: open ? 90 : 0,
-            duration: animate ? 200 : 0,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
-        if (open) {
-            d.set({visible: true, opacity: animate ? 0 : 255, translation_y: animate ? -8 : 0});
-            this.ctx?.requestExpandedRelayout?.();
-            if (animate) {
-                d.ease({opacity: 255, translation_y: 0, delay: 60, duration: DRAWER_IN_MS,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
-            }
-            return;
-        }
-        const done = () => {
-            if (!this._drawer || this._open)
-                return;
-            this._drawer.hide();
-            this.ctx?.requestExpandedRelayout?.();
-        };
-        if (!animate) {
-            d.opacity = 255;
-            done();
-            return;
-        }
-        d.ease({opacity: 0, translation_y: -6, duration: DRAWER_OUT_MS, mode: Clutter.AnimationMode.EASE_IN_QUAD,
-            onComplete: done});
+    _buildSoundPage(host) {
+        this._pageVol = this._volumeRow();
+        host.add_child(this._pageVol.row);
+        host.add_child(this._audio.build());
+        host.add_child(this._mixer.build());
+        this._syncVolume();
     }
 
     onShown() {
         this._audio?.onShown();
-    }
-
-    /** Back to the calm view whenever the island closes. */
-    onHidden() {
-        this._setDrawer(false, false);
     }
 
     _bindStream() {
@@ -213,11 +158,14 @@ export default class SlidersModule extends IslandModule {
         const s = this._stream;
         const frac = s ? Math.min(1, s.volume / this._control.get_vol_max_norm()) : 0;
         const muted = !s || s.is_muted;
+        const rows = [{slider: this._volSlider, icon: this._volIcon, pct: this._volPct}, this._pageVol].filter(Boolean);
         this._syncing = true;
-        this._volSlider.value = muted ? 0 : frac;
+        for (const r of rows) {
+            r.slider.value = muted ? 0 : frac;
+            r.icon.icon_name = volumeIcon(frac, muted);
+            r.pct.text = s ? (muted ? _('muted') : `${Math.round(frac * 100)}%`) : '–';
+        }
         this._syncing = false;
-        this._volIcon.icon_name = volumeIcon(frac, muted);
-        this._volPct.text = s ? (muted ? _('muted') : `${Math.round(frac * 100)}%`) : '–';
     }
 
     _bindScale() {
@@ -255,7 +203,7 @@ export default class SlidersModule extends IslandModule {
         this._mixer?.destroy();
         this._audio = this._mixer = null;
         this._stream = this._control = this._scale = this._manager = null;
-        this._volSlider = this._lightSlider = this._chev = this._drawer = null;
+        this._volSlider = this._lightSlider = this._pageVol = null;
         super.destroy();
     }
 }
