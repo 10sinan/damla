@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Değişenler
+
+- **Hızlı ayarlar (sağ island) yeni düzende:** üstte sekmeler var: Genel · Ağ · Ses · Sistem ve pano geçmişi açıksa Pano. Genel'de ses ve parlaklık kaydırıcıları, Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa, **›** Ağ sekmesi), tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, gerektiğinde Uçak modu) ve pil ile ekran görüntüsü / ayarlar / kilit / ⏻ duruyor. Wi-Fi ve Bluetooth sayfaları Ağ sekmesinde birleşti. Ses kaydırıcısının yanındaki ok ve açılan bölme kalktı: ses çıkışı ve uygulama sesleri Ses sekmesinde. Güç düğmesinin açtığı satır kalktı: ⏻ ve pil Sistem sekmesini açıyor; orada güç modu (üç seçenek yan yana), uyanık tut süresi (Kapalı / 30 dk / 1 sa / 3 sa / Sürekli), pil (yeni: dolmasına ya da bitmesine kalan süre) ve Uyku / Yeniden başlat / Kapat / Oturumu kapat var. Island her açıldığında Genel'den başlıyor, genişliği değişmedi. `qs-modules` artık hangi bölümlerin ve sekmelerin görüneceğini belirliyor, sıralarını değil. Yeni ayar yok. Kontrol: `tests/qstabs.test.js` (sekme listesi, pil süresi, güç modu sırası, uyanık tut adımı, sayfa kaydı), `tests/headless-smoke.sh` "QS panel" / "QS tabs" / "per-app volume" / "clipboard history" (kartlar, şerit, genişlik, Ağ / Ses / Sistem / Pano sekmeleri, yeniden açılınca Genel, sayfa açıkken yeniden kurulum, Wi-Fi kapalıyken Ağ sayfası), `tests/headless-hover.sh`. Gerçek oturumda henüz denenmedi; headless'ta uyanık tut gerçekten başlatılamıyor (SessionManager yok) ve güç modu tıklanmıyor.
+
 ## 0.4.0 - 2026-12-09
 
 ### Değişenler
