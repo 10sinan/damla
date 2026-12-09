@@ -7,6 +7,6 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.dynamic-island",
   "url": "https://github.com/10sinan/dynamic-island",
-  "version": 2,
-  "version-name": "0.2.0"
+  "version": 3,
+  "version-name": "0.3.0"
 }
