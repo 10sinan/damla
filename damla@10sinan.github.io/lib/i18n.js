@@ -91,6 +91,8 @@ const TR = {
     'charging': 'şarj oluyor', 'plugged in': 'prizde',
     'full': 'dolu',
     'Saver': 'Tasarruf',
+    'Network': 'Ağ', 'Sound': 'Ses', 'System': 'Sistem', 'Clipboard': 'Pano', 'Always': 'Sürekli',
+    'Full in %s': '%s içinde dolar',
     'Balanced': 'Dengeli',
     'Performance': 'Performans',
     'Dark': 'Karanlık',
