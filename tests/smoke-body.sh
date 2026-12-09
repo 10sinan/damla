@@ -266,18 +266,29 @@ echo "   geometry: $(state "$Q")"
 shot qs-panel 1300 0 620 480
 # dark style lives in the sandbox dconf only -> safe to click
 BEFORE="$(gsettings get org.gnome.desktop.interface color-scheme)"
-ev "$TG._toggles.dark.actor.get_child_at_index(0).emit('clicked', 1); true" >/dev/null; sleep 0.4
+ev "$TG._toggles.dark.button.emit('clicked', 1); true" >/dev/null; sleep 0.4
 echo "   dark toggle click: color-scheme $BEFORE -> $(gsettings get org.gnome.desktop.interface color-scheme), toggle=$(ev "$TG._toggles.dark.actor.has_style_pseudo_class('checked')")"
 gsettings reset org.gnome.desktop.interface color-scheme
-ev "$TG._openPage('wifi'); true" >/dev/null; sleep 1.5
-echo "   wifi page: visible=$(ev "$TG._pageBox.visible") rows=$(ev "$TG._pageBox.get_child_at_index(1)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+expect "genel: hero cards" "$(ev "JSON.stringify($TG._heroes.map(h => h.style_class.includes('di-qs-hero')))")" '[true,true]'
+expect "genel: strip chips (power profiles present headless, no airplane)" "$(ev "$TG._strip.get_children().filter(c => c.visible).length")" '5'
+expect "qs: no wider with cards" "$(ev "$Q._bg.width")" '386'
+ev "$TG._heroMore.wifi.emit('clicked', 1); true" >/dev/null; sleep 1.5
+expect "network page: open" "$(ev "$TB.ctx.pages.current")" 'network'
+expect_re "network page: wifi + bt sections" "$(ev "$TG._netSections().map(b => b.get_child_at_index(0).get_child_at_index(0).text).join(',')")" 'Wi-Fi,Bluetooth'
+echo "   wifi rows=$(ev "$TG._wifiBox.get_child_at_index(1)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
 echo "   focus: other sections hidden on the page: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
-shot qs-wifi 1300 0 620 520
-ev "$TG._closePage(); $TG._openPage('bt'); true" >/dev/null; sleep 0.8
-echo "   bluetooth page: children=$(ev "$TG._pageBox.get_n_children()") title=$(ev "$TG._pageBox.get_child_at_index(0).get_child_at_index(1).text")"
-shot qs-bt 1300 0 620 480
-ev "$TG._closePage(); true" >/dev/null; sleep 0.8
+shot qs-wifi 1300 0 620 620
+# Wi-Fi turned off while the page is open: the Bluetooth section must stay
+# NM here is the REAL system service: never write to it. Pretend Wi-Fi is off
+# through a proxy on this module only, then put the real client back.
+ev "global._realNm = $TG._nm; $TG._nm = new Proxy(global._realNm, {get: (t, k) => k === 'wireless_enabled' ? false : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._wifiSig = null; $TG._renderWifi(); true" >/dev/null; sleep 0.5
+expect "network page: bt section survives wifi off" "$(ev "$TG._btBox?.mapped === true && $TG._wifiBox?.mapped === true")" 'true'
+expect_re "network page: wifi section says off" "$(ev "$TG._wifiBox.get_child_at_index(1).get_child_at_index(0).get_child_at_index(0).text")" 'Wi-Fi off|Wi-Fi kapalı'
+ev "$TG._nm = global._realNm; delete global._realNm; true" >/dev/null
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
 echo "   back: sections restored: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
+expect "network page closed: boxes dropped" "$(ev "$TG._wifiBox === null && $TG._btBox === null")" 'true'
 ev "$SY._togglePowerRow(); true" >/dev/null; sleep 0.6
 echo "   power row: $(ev "$SY._powerRow.visible") choices=$(ev "$SY._powerRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")"
 shot qs-power 1300 0 620 480

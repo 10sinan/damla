@@ -51,7 +51,7 @@ export default class TogglesModule extends IslandModule {
     async init() {
         this._ids = [];   // [object, id] pairs, disconnected in destroy()
         this._connectTimer = new Timer();   // gives up the "connecting" spinner
-        this._page = 'grid';
+        this._netOpen = false;
 
         this._iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._color = new Gio.Settings({schema_id: 'org.gnome.settings-daemon.plugins.color'});
@@ -105,70 +105,78 @@ export default class TogglesModule extends IslandModule {
 
     buildExpanded() {
         this._root = new St.BoxLayout({style_class: 'di-toggles', orientation: Clutter.Orientation.VERTICAL});
-        this._grid = new St.BoxLayout({style_class: 'di-toggle-grid', orientation: Clutter.Orientation.VERTICAL});
-        this._pageBox = new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL,
-            visible: false});
-        this._root.add_child(this._grid);
-        this._root.add_child(this._pageBox);
+        const heroRow = new St.BoxLayout({style_class: 'di-qs-hero-row', x_expand: true});
+        this._strip = new St.BoxLayout({style_class: 'di-qs-strip', x_expand: true});
+        this._root.add_child(heroRow);
+        this._root.add_child(this._strip);
+        this._heroMore = {};
 
+        const openNetwork = () => this.ctx?.pages?.open('network');
         this._toggles = {
-            wifi: this._toggle('network-wireless-symbolic', 'Wi-Fi', () => this._toggleWifi(), () => this._openPage('wifi')),
-            bt: this._toggle('bluetooth-active-symbolic', 'Bluetooth', () => this._toggleBt(), () => this._openPage('bt')),
-            dark: this._toggle('dark-mode-symbolic', _('Dark'), () => this._iface.set_string('color-scheme',
+            wifi: this._hero('wifi', 'network-wireless-symbolic', 'Wi-Fi', () => this._toggleWifi(), openNetwork),
+            bt: this._hero('bt', 'bluetooth-active-symbolic', 'Bluetooth', () => this._toggleBt(), openNetwork),
+            dark: this._chip('dark-mode-symbolic', _('Dark'), () => this._iface.set_string('color-scheme',
                 this._iface.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark')),
-            night: this._toggle('night-light-symbolic', _('Night light'), () => this._color.set_boolean('night-light-enabled',
+            night: this._chip('night-light-symbolic', _('Night light'), () => this._color.set_boolean('night-light-enabled',
                 !this._color.get_boolean('night-light-enabled'))),
-            dnd: this._toggle('notifications-disabled-symbolic', _('Do not disturb'), () => this._notif.set_boolean('show-banners',
+            dnd: this._chip('notifications-disabled-symbolic', _('Do not disturb'), () => this._notif.set_boolean('show-banners',
                 !this._notif.get_boolean('show-banners'))),
-            airplane: this._toggle('airplane-mode-symbolic', _('Airplane mode'), () => {
+            power: this._chip('power-profile-balanced-symbolic', _('Power mode'), () => this._power?.cycle()),
+            awake: this._chip('weather-clear-symbolic', _('Keep awake'), () => this._caffeine?.cycle()),
+            airplane: this._chip('airplane-mode-symbolic', _('Airplane mode'), () => {
                 this._rfkill.airplaneMode = !this._rfkill.airplaneMode;
             }),
-            power: this._toggle('power-profile-balanced-symbolic', _('Power mode'), () => this._power?.cycle()),
-            awake: this._toggle('weather-clear-symbolic', _('Keep awake'), () => this._caffeine?.cycle()),
         };
-        this._order = ['wifi', 'bt', 'dark', 'night', 'dnd', 'airplane', 'power', 'awake'];
-        this._packed = null;
+        this._heroes = [this._toggles.wifi.actor, this._toggles.bt.actor];
+        for (const h of this._heroes)
+            heroRow.add_child(h);
+        for (const k of ['dark', 'night', 'dnd', 'power', 'awake', 'airplane'])
+            this._strip.add_child(this._toggles[k].actor);
+        this._heroRow = heroRow;
+
+        if (this._nm || this._bt) {
+            this.ctx?.pages?.register({
+                id: 'network',
+                build: host => this._buildNetworkPage(host),
+                onClose: () => this._dropNetworkPage(),
+            });
+        }
 
         this._root.connect('destroy', () => {
-            this._root = this._grid = this._pageBox = this._toggles = null;
+            this.ctx?.pages?.unregister('network');
+            this._root = this._strip = this._heroRow = this._toggles = this._heroes = null;
+            this._heroMore = {};
         });
         this._sync();
         return this._root;
     }
 
-    /** Two per row, only the visible ones: no gaps when a toggle is hidden. */
-    _pack() {
-        if (!this._grid || !this._toggles)
-            return;
-        const keys = this._order.filter(k => this._toggles[k].actor.visible);
-        const sig = keys.join(',');
-        if (sig === this._packed)
-            return;
-        this._packed = sig;
-        for (const k of this._order) {
-            const a = this._toggles[k].actor;
-            a.get_parent()?.remove_child(a);
-        }
-        this._grid.destroy_all_children();
-        let row = null;
-        keys.forEach((k, i) => {
-            if (i % 2 === 0) {
-                row = new St.BoxLayout({style_class: 'di-toggle-row'});
-                this._grid.add_child(row);
+    /** Paints a toggle's on/off state on its icon bubble. */
+    _painter(actor, bubble) {
+        let wasOn = null;
+        return on => {
+            if (on === wasOn)
+                return;
+            wasOn = on;
+            if (on) {
+                actor.add_style_pseudo_class('checked');
+                bubble.set_style(`background-color: ${this.accent}; color: #0b0b0b;`);
+            } else {
+                actor.remove_style_pseudo_class('checked');
+                bubble.set_style(null);
             }
-            row.add_child(this._toggles[k].actor);
-        });
-        // hidden ones stay parented (in a hidden holder) so they can be re-shown by _sync()
-        this._hiddenHolder = new St.Widget({visible: false});
-        this._grid.add_child(this._hiddenHolder);
-        for (const k of this._order.filter(k => !keys.includes(k)))
-            this._hiddenHolder.add_child(this._toggles[k].actor);
-        this.ctx?.requestExpandedRelayout?.();
+        };
     }
 
-    /** [(icon)  Title / subtitle] (+ optional › opening a sub-page) */
-    _toggle(iconName, title, onToggle, onArrow = null) {
-        const outer = new St.BoxLayout({style_class: 'di-toggle', x_expand: true});
+    _bounce(bubble) {
+        bubble.remove_all_transitions();
+        bubble.set_scale(0.82, 0.82);
+        bubble.ease({scale_x: 1, scale_y: 1, duration: C.POP_MS, mode: C.EASE_POP});
+    }
+
+    /** Big card: [(icon) Title / subtitle   ›]. The card toggles, › opens the network page. */
+    _hero(key, iconName, title, onToggle, onMore) {
+        const card = new St.BoxLayout({style_class: 'di-qs-hero', x_expand: true});
         const bubble = new St.Bin({style_class: 'di-toggle-bubble', y_align: Clutter.ActorAlign.CENTER,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
         const icon = new St.Icon({icon_name: iconName, icon_size: 16});
@@ -177,45 +185,57 @@ export default class TogglesModule extends IslandModule {
             y_align: Clutter.ActorAlign.CENTER});
         const t = label(title, 'di-toggle-title');
         const sub = label('', 'di-toggle-sub');
+        for (const l of [t, sub])
+            l.set({natural_width: 0, min_width: 0, x_expand: true});
         text.add_child(t);
         text.add_child(sub);
         const inner = new St.BoxLayout({style_class: 'di-toggle-inner', x_expand: true});
         inner.add_child(bubble);
         inner.add_child(text);
-        const main = new St.Button({style_class: 'di-toggle-main', child: inner, x_expand: true, can_focus: false});
-        main.connect('clicked', () => {
-            // small press bounce on the icon
-            bubble.remove_all_transitions();
-            bubble.set_scale(0.82, 0.82);
-            bubble.ease({scale_x: 1, scale_y: 1, duration: C.POP_MS, mode: C.EASE_POP});
+        const button = new St.Button({style_class: 'di-qs-hero-main', child: inner, x_expand: true, can_focus: false,
+            accessible_name: title});
+        button.connect('clicked', () => {
+            this._bounce(bubble);
             onToggle();
         });
-        outer.add_child(main);
-        if (onArrow) {
-            const arrow = new St.Button({style_class: 'di-toggle-arrow', can_focus: false,
-                y_align: Clutter.ActorAlign.CENTER,
-                child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 12})});
-            arrow.connect('clicked', () => onArrow());
-            outer.add_child(arrow);
-        }
-        let wasOn = null;
+        card.add_child(button);
+        const more = new St.Button({style_class: 'di-qs-hero-more', can_focus: false, y_align: Clutter.ActorAlign.CENTER,
+            accessible_name: _('Network'), child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 12})});
+        more.connect('clicked', () => onMore());
+        card.add_child(more);
+        this._heroMore[key] = more;
+        const paint = this._painter(card, bubble);
         return {
-            actor: outer,
-            icon,
+            actor: card, button, icon, title,
             set: ({on, subtitle, visible = true, iconName: name}) => {
-                outer.visible = visible;
-                if (on !== wasOn) {
-                    wasOn = on;
-                    if (on) {
-                        outer.add_style_pseudo_class('checked');
-                        bubble.set_style(`background-color: ${this.accent}; color: #0b0b0b;`);
-                    } else {
-                        outer.remove_style_pseudo_class('checked');
-                        bubble.set_style(null);
-                    }
-                }
+                card.visible = visible;
+                paint(on);
                 if (sub.text !== (subtitle ?? ''))
                     sub.text = subtitle ?? '';
+                if (name && icon.icon_name !== name)
+                    icon.icon_name = name;
+            },
+        };
+    }
+
+    /** Small round icon in the strip; the title is its tooltip / accessible name. */
+    _chip(iconName, title, onToggle) {
+        const bubble = new St.Bin({style_class: 'di-qs-chip-bubble', pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
+        const icon = new St.Icon({icon_name: iconName, icon_size: 16});
+        bubble.set_child(icon);
+        const button = new St.Button({style_class: 'di-qs-chip', child: bubble, x_expand: true, can_focus: false,
+            accessible_name: title, x_align: Clutter.ActorAlign.CENTER});
+        button.connect('clicked', () => {
+            this._bounce(bubble);
+            onToggle();
+        });
+        const paint = this._painter(button, bubble);
+        return {
+            actor: button, button, icon, title,
+            set: ({on, subtitle, visible = true, iconName: name}) => {
+                button.visible = visible;
+                paint(on);
+                button.accessible_name = subtitle ? `${title}: ${subtitle}` : title;
                 if (name && icon.icon_name !== name)
                     icon.icon_name = name;
             },
@@ -284,11 +304,12 @@ export default class TogglesModule extends IslandModule {
             iconName: PP_ICONS[profile],
         });
 
-        this._pack();
-        if (this._page === 'wifi')
+        if (this._heroRow)
+            this._heroRow.visible = this._heroes.some(h => h.visible);
+        if (this._netOpen) {
             this._renderWifi();
-        else if (this._page === 'bt')
             this._renderBt();
+        }
     }
 
     async tick() {
@@ -296,12 +317,7 @@ export default class TogglesModule extends IslandModule {
     }
 
     onShown() {
-        this._closePage(false);
         this._sync();
-    }
-
-    onHidden() {
-        this._closePage(false);   // reopen on the toggles, with every section back
     }
 
     // ------------------------------------------------------------ actions
@@ -319,44 +335,35 @@ export default class TogglesModule extends IslandModule {
             this._bt.default_adapter_powered = !this._bt.default_adapter_powered;
     }
 
-    // ------------------------------------------------------------ sub-pages
-    // A page takes the whole island (other sections hide, see ctx.focus) and
-    // slides in from the right; "back" slides the toggles in from the left.
+    // ------------------------------------------------------------ network page
+    // Wi-Fi and Bluetooth, one section each, on the "Network" tab. The tab bar
+    // (modules/qs/tabs.js) hosts it and hides the other sections meanwhile.
 
-    _openPage(page) {
-        this._page = page;
-        this._pageSig = null;
+    _buildNetworkPage(host) {
+        this._netOpen = true;
+        this._wifiSig = this._btSig = null;
         this._pageFresh = true;   // stagger the rows of the first render
-        this.ctx?.focus?.(this);
-        this._grid.hide();
-        this._pageBox.show();
-        if (page === 'wifi') {
-            this._wifiDevice()?.request_scan_async(null).catch(() => {});
-            this._renderWifi();
-        } else {
-            this._renderBt();
-        }
-        this._slideIn(this._pageBox, 1);
+        this._wifiBox = this._wifiDevice()
+            ? new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL}) : null;
+        this._btBox = this._bt?.default_adapter
+            ? new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL}) : null;
+        for (const b of this._netSections())
+            host.add_child(b);
+        this._wifiDevice()?.request_scan_async(null).catch(() => {});
+        this._renderWifi();
+        this._renderBt();
+        this._pageFresh = false;
     }
 
-    _closePage(animate = true) {
-        if (this._page === 'grid' || !this._pageBox)
-            return;
-        this._page = 'grid';
-        this._pageSig = null;
+    _dropNetworkPage() {
+        this._netOpen = false;
+        this._wifiBox = this._btBox = null;   // the host destroys the actors
+        this._wifiSig = this._btSig = null;
         this._connecting = null;
-        this._pageBox.hide();
-        this._pageBox.destroy_all_children();
-        this._grid.show();
-        this.ctx?.focus?.(null);
-        if (animate)
-            this._slideIn(this._grid, -1);
     }
 
-    _slideIn(actor, dir) {
-        actor.remove_all_transitions();
-        actor.set({opacity: 0, translation_x: 26 * dir});
-        actor.ease({opacity: 255, translation_x: 0, duration: C.SLIDE_IN_MS, mode: C.EASE_SLIDE});
+    _netSections() {
+        return [this._wifiBox, this._btBox].filter(Boolean);
     }
 
     _switch(on, onToggle) {
@@ -379,10 +386,6 @@ export default class TogglesModule extends IslandModule {
 
     _pageHeader(title, on, onToggle) {
         const header = new St.BoxLayout({style_class: 'di-page-header'});
-        const back = new St.Button({style_class: 'di-page-back', can_focus: false, y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({icon_name: 'go-previous-symbolic', icon_size: 14})});
-        back.connect('clicked', () => this._closePage());
-        header.add_child(back);
         const t = label(title, 'di-page-title');
         t.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         t.x_expand = true;
@@ -400,12 +403,14 @@ export default class TogglesModule extends IslandModule {
      * @param {() => Clutter.Actor} header  built only when the page is rebuilt
      * @param {Array<Clutter.Actor>} body  section labels and rows, top to bottom
      */
-    _renderPage(signature, header, body, empty, settingsPanel) {
-        if (signature === this._pageSig)
+    _renderPage(kind, signature, header, body, empty, settingsPanel) {
+        const box = kind === 'wifi' ? this._wifiBox : this._btBox;
+        const sigKey = kind === 'wifi' ? '_wifiSig' : '_btSig';
+        if (!box || signature === this[sigKey])
             return;
-        this._pageSig = signature;
-        this._pageBox.destroy_all_children();
-        this._pageBox.add_child(header());
+        this[sigKey] = signature;
+        box.destroy_all_children();
+        box.add_child(header());
         const list = new St.BoxLayout({style_class: 'di-page-list', orientation: Clutter.Orientation.VERTICAL});
         if (!body.length) {
             const e = new St.BoxLayout({style_class: 'di-page-empty', orientation: Clutter.Orientation.VERTICAL,
@@ -421,8 +426,7 @@ export default class TogglesModule extends IslandModule {
                     mode: C.EASE_SLIDE});
             }
         });
-        this._pageFresh = false;
-        this._pageBox.add_child(list);
+        box.add_child(list);
 
         const more = new St.Button({style_class: 'di-page-more', can_focus: false, x_align: Clutter.ActorAlign.START,
             label: _('More settings…')});
@@ -434,7 +438,7 @@ export default class TogglesModule extends IslandModule {
             }
             this.ctx?.collapse?.();
         });
-        this._pageBox.add_child(more);
+        box.add_child(more);
         this.ctx?.requestExpandedRelayout?.();
     }
 
@@ -481,7 +485,7 @@ export default class TogglesModule extends IslandModule {
         const on = !!this._nm?.wireless_enabled;
         const header = () => this._pageHeader('Wi-Fi', on, () => this._toggleWifi());
         if (!dev || !on) {
-            this._renderPage('off', header, [], _('Wi-Fi off'), 'wifi');
+            this._renderPage('wifi', 'off', header, [], _('Wi-Fi off'), 'wifi');
             return;
         }
         const active = dev.active_access_point;
@@ -527,14 +531,14 @@ export default class TogglesModule extends IslandModule {
         }
         if (others.length)
             body.push(this._section(_('OTHER NETWORKS')), ...others);
-        this._renderPage(sig, header, body, _('Scanning for networks…'), 'wifi');
+        this._renderPage('wifi', sig, header, body, _('Scanning for networks…'), 'wifi');
     }
 
     _connectAp(dev, ap, ssid) {
         if (ap === dev.active_access_point)
             return;
         this._connecting = ssid;
-        this._pageSig = null;
+        this._wifiSig = null;
         this._renderWifi();
         const conn = dev.get_available_connections().find(c => ap.connection_valid(c));
         // Secured networks without a saved connection: GNOME's own network
@@ -547,7 +551,7 @@ export default class TogglesModule extends IslandModule {
         this._connectTimer.schedule(20000, () => {
             if (this._connecting === ssid) {
                 this._connecting = null;
-                this._pageSig = null;
+                this._wifiSig = null;
                 this._sync();
             }
         });
@@ -568,7 +572,7 @@ export default class TogglesModule extends IslandModule {
         const on = !!this._bt?.default_adapter_powered;
         const header = () => this._pageHeader('Bluetooth', on, () => this._toggleBt());
         if (!on) {
-            this._renderPage('off', header, [], _('Bluetooth off'), 'bluetooth');
+            this._renderPage('bt', 'off', header, [], _('Bluetooth off'), 'bluetooth');
             return;
         }
         this._btBusy ??= new Set();
@@ -595,7 +599,7 @@ export default class TogglesModule extends IslandModule {
             body.push(this._section(_('CONNECTED')), ...connected);
         if (paired.length)
             body.push(this._section(_('MY DEVICES')), ...paired);
-        this._renderPage(sig, header, body, _('No paired devices'), 'bluetooth');
+        this._renderPage('bt', sig, header, body, _('No paired devices'), 'bluetooth');
     }
 
     _toggleDevice(device) {
@@ -609,7 +613,7 @@ export default class TogglesModule extends IslandModule {
             .catch(e => console.warn(`[damla] Bluetooth ${device.alias}: ${e.message}`))
             .finally(() => {
                 this._btBusy?.delete(path);
-                this._pageSig = null;
+                this._btSig = null;
                 this._sync();
             });
     }
