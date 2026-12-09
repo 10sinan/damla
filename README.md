@@ -54,8 +54,8 @@
 GNOME Shell **50** gerekir.
 
 ```bash
-git clone https://github.com/10sinan/dynamic-island.git
-cd dynamic-island
+git clone https://github.com/10sinan/damla.git
+cd damla
 ./install.sh
 # oturumu bir kez kapatıp tekrar aç
 gnome-extensions enable damla@10sinan.github.io
