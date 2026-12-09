@@ -16,9 +16,8 @@ import {IslandModule} from '../base.js';
 import {_, _f, pct} from '../../lib/i18n.js';
 import {Timer} from '../../lib/disposer.js';
 import * as C from '../../lib/constants.js';
+import {PowerProfiles} from '../../lib/powerProfiles.js';
 
-const PP_BUS = 'org.freedesktop.UPower.PowerProfiles';
-const PP_PATH = '/org/freedesktop/UPower/PowerProfiles';
 const ppName = p => ({'power-saver': _('Saver'), 'balanced': _('Balanced'), 'performance': _('Performance')})[p];
 const PP_ICONS = {
     'power-saver': 'power-profile-power-saver-symbolic',
@@ -93,18 +92,9 @@ export default class TogglesModule extends IslandModule {
         }
 
         // Power profiles
-        try {
-            this._pp = await Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE,
-                null, PP_BUS, PP_PATH, PP_BUS, this.cancellable);
-            if (this._pp.g_name_owner)
-                this._on(this._pp, 'g-properties-changed', () => this._sync());
-            else
-                this._pp = null;
-        } catch (e) {
-            if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                throw e;
-            this._pp = null;
-        }
+        this._power = new PowerProfiles();
+        this._hasPower = await this._power.init(this.cancellable);
+        this._unsubPower = this._power.subscribe(() => this._sync());
     }
 
     _on(obj, sig, cb) {
@@ -133,7 +123,7 @@ export default class TogglesModule extends IslandModule {
             airplane: this._toggle('airplane-mode-symbolic', _('Airplane mode'), () => {
                 this._rfkill.airplaneMode = !this._rfkill.airplaneMode;
             }),
-            power: this._toggle('power-profile-balanced-symbolic', _('Power mode'), () => this._cyclePower()),
+            power: this._toggle('power-profile-balanced-symbolic', _('Power mode'), () => this._power?.cycle()),
             awake: this._toggle('weather-clear-symbolic', _('Keep awake'), () => this._caffeine?.cycle()),
         };
         this._order = ['wifi', 'bt', 'dark', 'night', 'dnd', 'airplane', 'power', 'awake'];
@@ -286,9 +276,9 @@ export default class TogglesModule extends IslandModule {
             });
         }
 
-        const profile = this._pp?.get_cached_property('ActiveProfile')?.unpack() ?? '';
+        const profile = this._hasPower ? this._power.active : '';
         T.power.set({
-            visible: !!this._pp,
+            visible: !!this._hasPower,
             on: profile !== '' && profile !== 'balanced',
             subtitle: ppName(profile) ?? profile,
             iconName: PP_ICONS[profile],
@@ -327,21 +317,6 @@ export default class TogglesModule extends IslandModule {
     _toggleBt() {
         if (this._bt?.default_adapter)
             this._bt.default_adapter_powered = !this._bt.default_adapter_powered;
-    }
-
-    _cyclePower() {
-        if (!this._pp)
-            return;
-        const available = (this._pp.get_cached_property('Profiles')?.deepUnpack() ?? [])
-            .map(p => p.Profile?.unpack?.() ?? p.Profile).filter(Boolean);
-        const order = ['power-saver', 'balanced', 'performance'].filter(p => available.includes(p));
-        if (!order.length)
-            return;
-        const cur = this._pp.get_cached_property('ActiveProfile')?.unpack();
-        const next = order[(order.indexOf(cur) + 1) % order.length];
-        this._pp.call('org.freedesktop.DBus.Properties.Set',
-            new GLib.Variant('(ssv)', [PP_BUS, 'ActiveProfile', new GLib.Variant('s', next)]),
-            Gio.DBusCallFlags.NONE, -1, null, null);
     }
 
     // ------------------------------------------------------------ sub-pages
@@ -649,7 +624,9 @@ export default class TogglesModule extends IslandModule {
             } catch {}
         }
         this._ids = [];
-        this._nm = this._bt = this._pp = this._rfkill = null;
+        this._unsubPower?.();
+        this._power?.destroy();
+        this._nm = this._bt = this._power = this._rfkill = null;
         this._iface = this._color = this._notif = null;
         this._toggles = null;
         super.destroy();
