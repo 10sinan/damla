@@ -6,6 +6,7 @@
 //   new track    short "now playing" preview
 // Everything is tinted with colours taken from the cover art.
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -18,17 +19,23 @@ import {IslandModule} from './base.js';
 import {MAX_ART_BYTES, artSocketGuard, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
 import {pressFeedback} from '../lib/widgets.js';
 import {accentFrom, clamp, hexToRgb, mix, palette, roundedRgba, tintFrom, toHex} from '../lib/color.js';
+import {backdropRgba, posterCoverRgba} from '../lib/poster.js';
 import * as C from '../lib/constants.js';
 
 const MPRIS = 'org.mpris.MediaPlayer2.';
 const PATH = '/org/mpris/MediaPlayer2';
 const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
-const COVER_PX = 176;            // decoded cover size (88 logical px at 2x)
+const POSTER = 160;              // the cover on the card's left edge: as high as the card
+const POSTER_PX = POSTER * 2;    // decoded at 2x
+const CARD_RADIUS = 20;          // .di-music-backdrop
+const BACKDROP_DARKEN = 0.35;    // the backdrop is a bit darker than the cover
+const BACKDROP_MAX_LUMA = 0.35;  // ...and a light cover darker still, so white text stays readable
+const POSTER_FADE_FROM = 0.55;   // the poster's right 45 % fades into the backdrop
+const BACKDROP_SETTLE_MS = 150;  // rebuild the backdrop once the card stops resizing
+const NO_ART_TINT = {r: 28, g: 28, b: 32};
 const ART_CACHE = 8;
 const ART_SETTLE_MS = 350;   // wait for a late cover URL after a track change
 const POPUP_MS = 4000;
-const VIDEO_MAX_W = 232;   // the live window preview fits into this box
-const VIDEO_MAX_H = 130;
 const EQ_FLAT = 0.22;
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call', 'call_finish');
@@ -45,13 +52,29 @@ function roundedPixbuf(src, px, radius) {
     return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(rgba), GdkPixbuf.Colorspace.RGB, true, 8, px, px, px * 4);
 }
 
+/** RGBA bytes (rowstride w * 4) as a pixbuf. */
+function rgbaPixbuf(bytes, w, h) {
+    return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes), GdkPixbuf.Colorspace.RGB, true, 8, w, h, w * 4);
+}
+
+/** RGBA bytes (rowstride w * 4) as actor content, as GNOME Shell's ui/screenshot.js does. */
+function imageContent(bytes, w, h) {
+    const ctx = global.stage.context.get_backend().get_cogl_context();
+    const content = St.ImageContent.new_with_preferred_size(w, h);
+    content.set_bytes(ctx, GLib.Bytes.new(bytes), Cogl.PixelFormat.RGBA_8888, w, h, w * 4);
+    return content;
+}
+
+function posterPixbuf(square) {
+    const sq = square.scale_simple(POSTER_PX, POSTER_PX, GdkPixbuf.InterpType.BILINEAR);
+    const rgba = posterCoverRgba(sq.get_pixels(), sq.get_n_channels(), sq.get_rowstride(), POSTER_PX,
+        CARD_RADIUS * 2, POSTER_FADE_FROM);
+    return rgbaPixbuf(rgba, POSTER_PX, POSTER_PX);
+}
+
 function formatTime(us) {
     const s = Math.max(0, Math.floor(us / 1e6));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function rgbCss({r, g, b}, a = 1) {
-    return a === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 /** set_style() restyles the actor even for an identical string: skip those (colour glides call this every frame). */
@@ -248,7 +271,7 @@ export default class MusicModule extends IslandModule {
         this._artCache = new Map();    // url -> Promise<{pixbuf, thumb, popup, accent, ...}|null>
         this._info = null;
         this._trackKey = null;
-        this._art = null;              // current {pixbuf, accent, tint}
+        this._art = null;              // current {poster, tiny, accent, tint, ...}
         this._artToken = 0;
         this._pos = 0;
         this._firstRefresh = true;
@@ -511,8 +534,6 @@ export default class MusicModule extends IslandModule {
         if (!playing)
             this._fill?.remove_all_transitions();
         this._updateBorder();
-        if (this.ctx?.isExpanded?.())
-            this._cardMotion(playing);
     }
 
     // ------------------------------------------------------------ cover art + colours
@@ -568,7 +589,7 @@ export default class MusicModule extends IslandModule {
         }
     }
 
-    /** -> {pixbuf, accent, tint} | null. Cached per URL. */
+    /** -> {poster, thumb, popup, tiny, accent, tint, ...} | null. Cached per URL. */
     _artFor(url) {
         if (!url)
             return Promise.resolve(null);
@@ -585,17 +606,17 @@ export default class MusicModule extends IslandModule {
                 const tiny = square.scale_simple(16, 16, GdkPixbuf.InterpType.BILINEAR);
                 const pal = palette(tiny.get_pixels(), tiny.get_n_channels(), tiny.get_rowstride(), 16, 16);
                 return {
-                    // one picture per use, each with the corner radius of its Cover (2x scale):
-                    // card 88 px / r 14, panel pill 18 px / r 6, popup 40 px / r 11
-                    pixbuf: roundedPixbuf(square, COVER_PX, 28),
+                    // one picture per use (2x scale): the card's poster (160 px, left corners
+                    // rounded like the card, fading out to the right), panel pill 18 px / r 6,
+                    // popup 40 px / r 11
+                    poster: posterPixbuf(square),
+                    tiny: {pixels: tiny.get_pixels(), ch: tiny.get_n_channels(), stride: tiny.get_rowstride()},
                     thumb: roundedPixbuf(square, 36, 12),
                     popup: roundedPixbuf(square, 80, 22),
                     accent: toHex(accentFrom(pal.primary)),
                     accent2: toHex(accentFrom(pal.secondary)),
                     tint: tintFrom(pal.primary),
                     tint2: tintFrom(pal.secondary),
-                    flow1: tintFrom(pal.secondary, 0.30),
-                    flow2: tintFrom(pal.primary, 0.30),
                 };
             })().catch(e => {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
@@ -638,24 +659,25 @@ export default class MusicModule extends IslandModule {
 
     _applyArt(art) {
         const accent = art?.accent ?? this.accent;
-        const tint = art?.tint ?? {r: 28, g: 28, b: 32};
-        this._cardCover?.set(art?.pixbuf ?? null, this._artDir ?? 0);
+        this._posterCover?.set(art?.poster ?? null, this._artDir ?? 0);
+        if (art?.poster)
+            this._poster?.remove_style_class_name('empty');
+        else
+            this._poster?.add_style_class_name('empty');
         this._artDir = 0;
         this._compactCover?.set(art?.thumb ?? null);
         this._popupCover?.set(art?.popup ?? null);
-        this._setTint(tint);
+        this._buildBackdrop(true);
         this._accentNow = accent;
         const target = {
             a: hexToRgb(accent),
             a2: hexToRgb(art?.accent2 ?? accent),
-            f1: art?.flow1 ?? tint,
-            f2: art?.flow2 ?? tint,
         };
         this._glideColors(target);
         this._updateBorder();
     }
 
-    /** Accent, equalizer, progress, flow layers and glow glide to the new palette. */
+    /** The equalizers glide to the new palette. */
     _glideColors(target) {
         this._colorTl?.stop();
         this._colorTl = null;
@@ -683,16 +705,7 @@ export default class MusicModule extends IslandModule {
 
     _paintColors(c) {
         this._colorsNow = c;
-        const hex = toHex;
-        const fade = (x, al) => `rgba(${x.r}, ${x.g}, ${x.b}, ${al})`;
-        const grad = (dir, from, to) => `background-gradient-direction: ${dir}; background-gradient-start: ${from}; background-gradient-end: ${to};`;
-        this._eqs().forEach(e => e.setColors(hex(c.a), hex(c.a2)));
-        setStyleIfChanged(this._fill, grad('horizontal', hex(c.a), hex(c.a2)));
-        setStyleIfChanged(this._playButton, `background-color: ${hex(c.a)};`);
-        // flowing colour layers behind the content, and the glow behind the cover
-        setStyleIfChanged(this._flowA, grad('horizontal', fade(c.f1, 0.95), fade(c.f1, 0)));
-        setStyleIfChanged(this._flowB, grad('horizontal', fade(c.f2, 0), fade(c.f2, 0.95)));
-        setStyleIfChanged(this._glow, grad('radial', fade(c.a, 0.55), fade(c.a, 0)));
+        this._eqs().forEach(e => e.setColors(toHex(c.a), toHex(c.a2)));
     }
 
     /**
@@ -708,58 +721,69 @@ export default class MusicModule extends IslandModule {
         this.ctx?.setBodyTint?.(playing && art?.tint ? {a: art.tint, b: art.tint2 ?? art.tint} : null);
     }
 
-    /** Slow colour flow, glow and cover pulse: only while the card is open and playing. */
-    _cardMotion(on) {
-        const E = C.EASE_LOOP;
-        const stop = a => a?.remove_all_transitions();
-        // Players report many property changes (volume, metadata, shuffle...);
-        // restarting the endless loops each time snaps them back to their
-        // start values. Only (re)start when the state really changes.
-        const prev = this._motion;
-        // (a loop Clutter dropped while the card was off screen is restarted)
-        if (prev && prev.on === on && prev.flow === this._flowA &&
-            (!on || this._flowA?.get_transition('opacity')))
+    /**
+     * The card's background: the cover, blurred and darkened, built for the card's
+     * exact size (rounded corners included) once per track and size. While the island
+     * springs open the card resizes every frame: the content stretches meanwhile and
+     * is rebuilt once the size has settled.
+     */
+    _buildBackdrop(artChanged = false) {
+        const card = this._card;
+        if (!card || this._dead)
             return;
-        this._motion = {on, flow: this._flowA};
-        for (const a of [this._flowA, this._flowB, this._glow, this._cardCover?.actor])
-            stop(a);
-        if (!this._flowA)
-            return;
-        if (!on) {
-            this._flowA.opacity = this._flowB.opacity = 150;
-            this._glow.set({opacity: 150, scale_x: 1, scale_y: 1});
-            this._cardCover?.actor.set_scale(1, 1);
+        // measuring a card that is not on screen asks St for styles it does not have
+        // yet: build when it is shown (notify::mapped) instead
+        if (!card.mapped) {
+            this._backSize = '';
             return;
         }
-        this._flowA.opacity = 255;
-        this._flowB.opacity = 40;
-        this._flowA.ease({opacity: 40, duration: C.AMBIENT_SLOW_MS, mode: E, repeatCount: -1, autoReverse: true});
-        this._flowB.ease({opacity: 255, duration: C.AMBIENT_SLOW_MS, mode: E, repeatCount: -1, autoReverse: true});
-        this._glow.set({opacity: 110, scale_x: 0.92, scale_y: 0.92});
-        this._glow.ease({opacity: 230, scale_x: 1.08, scale_y: 1.08, duration: C.AMBIENT_PULSE_MS, mode: E,
-            repeatCount: -1, autoReverse: true});
-        this._cardCover?.actor.ease({scale_x: 1.025, scale_y: 1.025, duration: C.AMBIENT_PULSE_MS, mode: E,
-            repeatCount: -1, autoReverse: true});
-    }
-
-    /** Cross-fade the card background to the new colour. */
-    _setTint(rgb) {
-        if (!this._tintNew)
+        const w = Math.round(card.width), h = Math.round(card.height);
+        if (!w || !h)
             return;
-        const css = `background-color: ${rgbCss(rgb)};`;
-        this._tintNew.remove_all_transitions();
-        this._tintNew.set_style(css);
-        this._tintNew.opacity = 0;
-        this._tintNew.ease({
+        const size = `${w}x${h}`;
+        if (!artChanged && size === this._backSize)
+            return;
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const pw = w * scale, ph = h * scale;
+        const art = this._art;
+        const t = art?.tiny;
+        const tint = art?.tint ?? NO_ART_TINT;
+        const bytes = t
+            ? backdropRgba(t.pixels, t.ch, t.stride, 16, pw, ph, CARD_RADIUS * scale, BACKDROP_DARKEN, BACKDROP_MAX_LUMA)
+            : backdropRgba(new Uint8Array([tint.r, tint.g, tint.b]), 3, 3, 1, pw, ph, CARD_RADIUS * scale, 0);
+        const content = imageContent(bytes, pw, ph);
+        this._backSize = size;
+        this._backNew.remove_all_transitions();
+        if (!artChanged) {
+            this._backOld.content = content;
+            this._backNew.opacity = 0;
+            return;
+        }
+        // a new track: cross-fade
+        this._backNew.content = content;
+        this._backNew.opacity = 0;
+        this._backNew.ease({
             opacity: 255,
             duration: C.COLOUR_MS,
             mode: C.EASE_FADE,
             onComplete: () => {
-                if (this._dead || !this._tintOld)
+                if (this._dead || !this._backOld)
                     return;
-                this._tintOld.set_style(css);
-                this._tintNew.opacity = 0;
+                this._backOld.content = content;
+                this._backNew.opacity = 0;
             },
+        });
+    }
+
+    _backdropResized() {
+        if (!this._card?.mapped)
+            return;
+        if (this._backTimer)
+            GLib.source_remove(this._backTimer);
+        this._backTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BACKDROP_SETTLE_MS, () => {
+            this._backTimer = 0;
+            this._buildBackdrop();
+            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -856,30 +880,37 @@ export default class MusicModule extends IslandModule {
     }
 
     buildExpanded() {
-        // card = [tint layers][content]
+        // card = [backdrop: old, new (cross-fade)][row: poster | text and controls]
         const card = new St.Widget({style_class: 'di-music', layout_manager: new Clutter.BinLayout(),
             x_expand: true, visible: !!this._info});
-        this._tintOld = new St.Widget({style_class: 'di-music-tint', x_expand: true, y_expand: true});
-        this._tintNew = new St.Widget({style_class: 'di-music-tint', x_expand: true, y_expand: true, opacity: 0});
-        card.add_child(this._tintOld);
-        card.add_child(this._tintNew);
-        // two colour layers that slowly cross-fade: the "flowing" background
-        this._flowA = new St.Widget({style_class: 'di-music-flow', x_expand: true, y_expand: true});
-        this._flowB = new St.Widget({style_class: 'di-music-flow', x_expand: true, y_expand: true});
-        card.add_child(this._flowA);
-        card.add_child(this._flowB);
+        const layer = opacity => new St.Widget({style_class: 'di-music-backdrop', x_expand: true, y_expand: true,
+            opacity, content_gravity: Clutter.ContentGravity.RESIZE_FILL});
+        this._backOld = layer(255);
+        this._backNew = layer(0);
+        card.add_child(this._backOld);
+        card.add_child(this._backNew);
+        this._backSize = '';
+        card.connect('notify::size', () => this._backdropResized());
+        card.connect('notify::mapped', () => {
+            if (!card.mapped)
+                return;
+            if (this._backNew.opacity > 0 && !this._backNew.get_transition('opacity')) {
+                // a track change's cross-fade was cut short when the card closed
+                this._backOld.content = this._backNew.content;
+                this._backNew.opacity = 0;
+            }
+            if (!this._backSize)
+                this._buildBackdrop();
+        });
 
         const row = new St.BoxLayout({style_class: 'di-music-row', x_expand: true});
-        this._cardCover = new Cover(88, 14);
-        this._cardCover.actor.set_pivot_point(0.5, 0.5);
-        // the glow lives in a 112 px square around the 88 px cover, inside the card
-        const coverWrap = new St.Widget({style_class: 'di-music-coverwrap', layout_manager: new Clutter.BinLayout(),
-            width: 112, height: 112, y_align: Clutter.ActorAlign.CENTER});
-        this._glow = new St.Widget({style_class: 'di-music-glow', x_expand: true, y_expand: true, opacity: 150});
-        this._glow.set_pivot_point(0.5, 0.5);
-        coverWrap.add_child(this._glow);
-        coverWrap.add_child(this._cardCover.actor);
-        row.add_child(coverWrap);
+        // the cover on the card's left edge, fading into the backdrop (baked into the picture)
+        this._posterCover = new Cover(POSTER, 0);
+        this._poster = this._posterCover.actor;
+        this._poster.add_style_class_name('di-music-poster');
+        this._poster.y_align = Clutter.ActorAlign.START;
+        this._posterPlaceholder = this._posterCover._placeholder;
+        row.add_child(this._poster);
 
         const col = new St.BoxLayout({style_class: 'di-music-col', orientation: Clutter.Orientation.VERTICAL,
             x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -919,8 +950,8 @@ export default class MusicModule extends IslandModule {
 
         // transport
         const controls = new St.BoxLayout({style_class: 'di-music-controls', x_align: Clutter.ActorAlign.CENTER});
-        const button = (iconName, style, onClick) => {
-            const icon = new St.Icon({icon_name: iconName, icon_size: 16});
+        const button = (iconName, style, onClick, size = 16) => {
+            const icon = new St.Icon({icon_name: iconName, icon_size: size});
             const b = new St.Button({style_class: style, child: icon, can_focus: false});
             b.connect('clicked', onClick);
             pressFeedback(b);
@@ -932,7 +963,7 @@ export default class MusicModule extends IslandModule {
             this._call('Previous');
         });
         [this._playButton, this._playIcon] = button('media-playback-start-symbolic', 'di-music-btn di-music-play',
-            () => this._call('PlayPause'));
+            () => this._call('PlayPause'), 20);
         [this._next] = button('media-skip-forward-symbolic', 'di-music-btn', () => this._call('Next'));
         col.add_child(controls);
 
@@ -940,8 +971,12 @@ export default class MusicModule extends IslandModule {
         card.add_child(row);
         this._card = card;
         card.connect('destroy', () => {
-            this._card = this._tintOld = this._tintNew = this._cardCover = this._cardEq = null;
-            this._flowA = this._flowB = this._glow = null;
+            if (this._backTimer)
+                GLib.source_remove(this._backTimer);
+            this._backTimer = 0;
+            this._card = this._backOld = this._backNew = this._posterCover = this._poster = this._cardEq = null;
+            this._posterPlaceholder = null;
+            this._backSize = '';
             this._title = this._artist = this._album = this._fill = this._track = null;
             this._progressBox = this._elapsed = this._remaining = null;
             this._prev = this._next = this._playButton = this._playIcon = null;
@@ -1001,11 +1036,6 @@ export default class MusicModule extends IslandModule {
 
     onShown() {
         this._fetchPosition();
-        this._cardMotion(this._info?.status === 'Playing');
-    }
-
-    onHidden() {
-        this._cardMotion(false);   // nothing animates while the card is closed
     }
 
     async tick() {

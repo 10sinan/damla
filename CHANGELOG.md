@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Değişenler
+
+- **Müzik kartı yeni görünümde:** kartın zemini artık kapağın bulanık, biraz koyulaştırılmış hali; kapak kartın sol kenarını üstten alta kaplıyor ve sağa doğru zemine eriyor. Açık renkli kapaklarda zemin yazı okunacak kadar koyulaştırılıyor. Oynat düğmesi renkli daire yerine sade beyaz ikon, ilerleme çizgisi beyaz. Çalarken kapağın nabız gibi atması, ışık halkası ve akan renk katmanları kalktı. Zemin ve kapak şarkı başına bir kez hesaplanıyor (`lib/poster.js`), çalarken ek yük yok. Kartın boyu (160 px) ve island'ın genişliği değişmedi. Kapak yoksa düz zemin üstünde müzik simgesi. README görselleri yenilendi. Kontrol: `tests/poster.test.js` (açık renkli kapak ve görünen şeridin parlaklığı dahil), `tests/smoke-body.sh` "music" (kart boyu, zeminin boyu, kapağın yeri ve arkasında kare olmaması, kapaksız şarkı; beyaz kapak yalnızca ekran görüntüsüyle).
+
 ## 0.2.0 - 2026-12-08
 
 ### Değişenler
