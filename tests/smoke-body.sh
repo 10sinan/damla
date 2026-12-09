@@ -289,17 +289,30 @@ ev "$TG._nm = global._realNm; delete global._realNm; true" >/dev/null
 ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
 echo "   back: sections restored: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
 expect "network page closed: boxes dropped" "$(ev "$TG._wifiBox === null && $TG._btBox === null")" 'true'
-ev "$SY._togglePowerRow(); true" >/dev/null; sleep 0.6
-echo "   power row: $(ev "$SY._powerRow.visible") choices=$(ev "$SY._powerRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")"
+ev "$SY._powerButton.emit('clicked', 1); true" >/dev/null; sleep 1
+expect "system page: opened by power button" "$(ev "$TB.ctx.pages.current")" 'system'
+expect_re "system page: session choices (headless offers only log out)" "$(ev "$SY._sessionRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")" '.*(Log out|Oturumu kapat)'
+expect "system page: power-mode segment (service present headless)" "$(ev "$SY._ppSegment?.visible === true && $SY._ppSegment.get_children().filter(c => c.checked).length")" '1'
+expect "system page: battery section only with a battery" "$(ev "!!$SY._batSection?.visible === !!$SY._bat")" 'true'
+echo "   battery line: $(ev "$SY._batSection?.visible ? $SY._batPageLabel.text + ' / ' + $SY._batTimeLabel.text : 'none'")"
+expect "system page: keep awake off at start" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '0'
+# Headless has no org.gnome.SessionManager, so keep-awake cannot really start here:
+# check the click asks for 30 min, then fake the remaining time to check the shown step.
+# (Power mode is the REAL system service: never clicked here.)
+ev "global._awakeSet = []; const c = $EXT._caffeine; global._awakeOrig = c.set; c.set = sec => { global._awakeSet.push(sec); return global._awakeOrig.call(c, sec); }; true" >/dev/null
+ev "$SY._awakeSegment.get_child_at_index(1).emit('clicked', 1); true" >/dev/null; sleep 0.5
+expect "keep awake: 30 min button asks for 1800 s" "$(ev "JSON.stringify(global._awakeSet)")" '[1800]'
+ev "const c = $EXT._caffeine; c.set = global._awakeOrig; delete global._awakeOrig; Object.defineProperty(c, 'remaining', {get: () => 1790, configurable: true}); c._emit(); true" >/dev/null; sleep 0.3
+expect "keep awake 30 min shown as chosen" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '1'
+ev "const c = $EXT._caffeine; delete c.remaining; c._emit(); true" >/dev/null; sleep 0.3
+expect "keep awake back off" "$(ev "$SY._awakeSegment.get_children().findIndex(c => c.checked)")" '0'
 shot qs-power 1300 0 620 480
-ev "$SY._togglePowerRow(); $Q._hold(false); true" >/dev/null; sleep 0.9
+ev "$TB.ctx.pages.close(); $Q._hold(false); true" >/dev/null; sleep 0.9
 echo "   released, pointer elsewhere -> collapsed: $(ev "$Q.mode")"
 
 echo "== QS tabs (page registry + tab bar)"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
-# TODO(qs-tabs T6): drop these stubs once toggles / sliders / system register their own pages
-ev "for (const id of ['network', 'sound', 'system']) if (!$TB.ctx.pages.page(id)) $TB.ctx.pages.register({id, build: h => h.add_child(new imports.gi.St.Label({text: 'stub ' + id}))}); true" >/dev/null
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
 expect "tabs: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
 expect "tabs: bar order" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network","sound","system"]'
@@ -867,12 +880,14 @@ expect "sound: no drawer on general" "$(ev "$SL._drawer === undefined || $SL._dr
 shot qs-volume-closed 1300 0 620 520
 ev "$TB.ctx.pages.open('sound'); true" >/dev/null; sleep 1
 expect "sound page: open" "$(ev "$TB.ctx.pages.current")" 'sound'
-expect "sound page: mixer row" "$(ev "$MX._rows.size")" '1'
+expect "sound page: test stream row" "$(ev "[...$MX._rows.values()].some(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')")" 'true'
 expect "sound page: mixer visible" "$(ev "$MX._box?.mapped")" 'true'
 expect "sound page: volume row" "$(ev "$SL._pageVol?.slider.mapped")" 'true'
 echo "   playing: name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(1).get_child_at_index(0).text")"
-ev "[...$MX._rows.values()][0]?.slider && ([...$MX._rows.values()][0].slider.value = 0.4); true" >/dev/null; sleep 0.5
-echo "   slider 40% -> stream volume: $(ev "(() => { const e = [...$MX._rows.values()][0]; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "[...$MX._rows.values()][0]?.pct.text")"
+# only ever move the test's own stream: the sound server is the real one
+TEST_ROW="[...$MX._rows.values()].find(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')"
+ev "$TEST_ROW?.slider && ($TEST_ROW.slider.value = 0.4); true" >/dev/null; sleep 0.5
+echo "   slider 40% -> stream volume: $(ev "(() => { const e = $TEST_ROW; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "$TEST_ROW?.pct.text")"
 expect "sound page: main slider follows general" "$(ev "$SL._pageVol.slider.value === $SL._volSlider.value")" 'true'
 shot qs-mixer 1300 0 620 620
 ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8

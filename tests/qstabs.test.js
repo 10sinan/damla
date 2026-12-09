@@ -1,8 +1,9 @@
 // gjs -m tests/qstabs.test.js — quick settings tabs: which tabs show, battery time, power profile order
-import {visibleTabs, showTabBar, tabTitle, batteryTimeLeft, batteryTimeText, awakeLabel, TAB_ORDER}
+import {visibleTabs, showTabBar, tabTitle, batteryTimeLeft, batteryTimeText, awakeLabel, awakeStep, AWAKE_STEPS, TAB_ORDER}
     from '../damla@10sinan.github.io/lib/qsTabs.js';
 import {nextProfile, PROFILE_ORDER} from '../damla@10sinan.github.io/lib/powerProfiles.js';
 import {setLanguage} from '../damla@10sinan.github.io/lib/i18n.js';
+import {STEPS as CAFFEINE_STEPS} from '../damla@10sinan.github.io/lib/caffeine.js';
 import {PageRegistry} from '../damla@10sinan.github.io/lib/qsPages.js';
 
 let fails = 0;
@@ -45,6 +46,11 @@ eq(batteryTimeText('Discharging', 7800), '2 sa 10 dk kaldı', 'tr discharging te
 eq(batteryTimeText('Charging', 2100), '35 dk içinde dolar', 'tr charging text');
 eq([0, 3600, -1].map(awakeLabel), ['Kapalı', '1 sa', 'Sürekli'], 'tr keep-awake labels');
 eq(TAB_ORDER.map(tabTitle), ['Genel', 'Ağ', 'Ses', 'Sistem', 'Pano'], 'tr tab titles');
+
+// which keep-awake step is "on" for a remaining time (lib/caffeine.js STEPS)
+eq(AWAKE_STEPS, CAFFEINE_STEPS, 'keep-awake steps match lib/caffeine.js');
+eq([0, -5, 1700, 1805, 1900, 3500, 10000, Infinity].map(awakeStep), [0, 0, 1800, 1800, 3600, 3600, 10800, -1],
+    'remaining seconds -> keep-awake step');
 
 // power profiles
 eq(PROFILE_ORDER, ['power-saver', 'balanced', 'performance'], 'profile order');

@@ -64,3 +64,16 @@ export function awakeLabel(seconds) {
         return _('Always');
     return duration(seconds);
 }
+
+/** Keep-awake steps, as in lib/caffeine.js STEPS: off, 30 min, 1 h, 3 h, endless. */
+export const AWAKE_STEPS = [0, 30 * 60, 60 * 60, 3 * 60 * 60, -1];
+
+/** The step to show as chosen for `remaining` seconds (Infinity = endless, <= 0 = off). */
+export function awakeStep(remaining) {
+    if (!(remaining > 0))
+        return 0;
+    if (remaining === Infinity)
+        return -1;
+    const timed = AWAKE_STEPS.filter(s => s > 0);
+    return timed.find(s => remaining <= s + 5) ?? timed.at(-1);
+}

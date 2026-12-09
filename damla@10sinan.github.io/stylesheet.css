@@ -613,10 +613,6 @@
     background-color: rgba(255, 255, 255, 0.20);
 }
 
-.di-power-row {
-    spacing: 6px;
-}
-
 .di-power-choice {
     padding: 7px 8px;
 }
@@ -1496,4 +1492,59 @@
 
 .di-qs-chip:hover .di-qs-chip-bubble {
     background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Quick Settings "System" tab */
+.di-qs-page-group {
+    spacing: 6px;
+}
+
+.di-qs-segment {
+    spacing: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-segment-item {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 9.5pt;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 11px;
+    transition-duration: 160ms;
+}
+
+.di-qs-segment-label {
+    text-align: center;
+}
+
+.di-qs-segment-item:hover {
+    color: #ffffff;
+}
+
+.di-qs-segment-item:checked {
+    color: #0b0b0b;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.di-qs-battery-row {
+    spacing: 10px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.di-qs-session-row {
+    spacing: 6px;
+}
+
+.di-battery-button {
+    border-radius: 12px;
+    padding: 2px 6px;
+    transition-duration: 150ms;
+}
+
+.di-battery-button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
 }

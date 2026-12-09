@@ -93,6 +93,7 @@ const TR = {
     'Saver': 'Tasarruf',
     'Network': 'Ağ', 'Sound': 'Ses', 'System': 'Sistem', 'Clipboard': 'Pano', 'Always': 'Sürekli',
     'Full in %s': '%s içinde dolar',
+    'POWER MODE': 'GÜÇ MODU', 'KEEP AWAKE': 'UYANIK TUT', 'BATTERY': 'PİL', 'SESSION': 'OTURUM',
     'Balanced': 'Dengeli',
     'Performance': 'Performans',
     'Dark': 'Karanlık',
