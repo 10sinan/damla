@@ -85,7 +85,7 @@ fake_agents
 
 # music: the card takes the cover's colours
 mkdir -p "$SANDBOX/art"
-python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &
+FAKE_PRETTY=1 python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &   # drawn covers, not the flat test colours
 FAKE_PID=$!
 sleep 4
 open "$C"; check music; shot music-card 300 0 1320 330
