@@ -981,14 +981,7 @@
     padding: 2px 8px;
 }
 
-/* volume drawer: sound output + app volume, inside the sliders card */
-.di-drawer {
-    spacing: 6px;
-    margin: 2px 0 4px 0;
-    padding-top: 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
+/* "Sound" tab: sound output + app volume sections */
 .di-drawer-section {
     spacing: 4px;
 }

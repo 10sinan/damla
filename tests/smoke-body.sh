@@ -860,19 +860,26 @@ MX="$SL._mixer"
 paplay --client-name=di-test "$SANDBOX/silence.wav" >/dev/null 2>&1 &
 PA=$!
 sleep 2
+TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1
-echo "   playing: rows=$(ev "$MX._rows.size") visible=$(ev "$MX._box?.visible") name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(1).get_child_at_index(0).text")"
+expect "sound: no chevron on general" "$(ev "$SL._chev === undefined || $SL._chev === null")" 'true'
+expect "sound: no drawer on general" "$(ev "$SL._drawer === undefined || $SL._drawer === null")" 'true'
+shot qs-volume-closed 1300 0 620 520
+ev "$TB.ctx.pages.open('sound'); true" >/dev/null; sleep 1
+expect "sound page: open" "$(ev "$TB.ctx.pages.current")" 'sound'
+expect "sound page: mixer row" "$(ev "$MX._rows.size")" '1'
+expect "sound page: mixer visible" "$(ev "$MX._box?.mapped")" 'true'
+expect "sound page: volume row" "$(ev "$SL._pageVol?.slider.mapped")" 'true'
+echo "   playing: name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(1).get_child_at_index(0).text")"
 ev "[...$MX._rows.values()][0]?.slider && ([...$MX._rows.values()][0].slider.value = 0.4); true" >/dev/null; sleep 0.5
 echo "   slider 40% -> stream volume: $(ev "(() => { const e = [...$MX._rows.values()][0]; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "[...$MX._rows.values()][0]?.pct.text")"
-echo "   chevron visible=$(ev "$SL._chev?.visible") drawer closed by default: $(ev "!$SL._open && !$SL._drawer?.visible")"
-shot qs-volume-closed 1300 0 620 520
-ev "$SL._toggleDrawer(); true" >/dev/null; sleep 1
-echo "   drawer opened: open=$(ev "$SL._open") visible=$(ev "$SL._drawer?.visible") opacity=$(ev "$SL._drawer?.opacity")"
+expect "sound page: main slider follows general" "$(ev "$SL._pageVol.slider.value === $SL._volSlider.value")" 'true'
 shot qs-mixer 1300 0 620 620
-ev "$SL._toggleDrawer(); true" >/dev/null; sleep 0.6
-echo "   drawer closed again: visible=$(ev "$SL._drawer?.visible")"
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
+expect "sound page closed: general slider back" "$(ev "$SL._volSlider?.mapped")" 'true'
+expect "sound page closed: page refs dropped" "$(ev "$SL._pageVol === null && $MX._box === null")" 'true'
 wait $PA 2>/dev/null; sleep 1.5
-echo "   finished: rows=$(ev "$MX._rows.size") hidden=$(ev "!$MX._box?.visible")"
+echo "   finished: rows=$(ev "$MX._rows.size")"
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
 echo
 
