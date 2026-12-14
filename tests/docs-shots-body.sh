@@ -73,6 +73,7 @@ fake_agents() {
 }
 fake_agents
 open "$C"
+ev "$C._pages.open('claude'); true" >/dev/null; sleep 1   # centre bento: the card is a page (design D2)
 ev "$CL._showAgents(); true" >/dev/null; sleep 2
 check claude; shot claude 460 0 1000 540
 close "$C"
@@ -88,7 +89,8 @@ mkdir -p "$SANDBOX/art"
 FAKE_PRETTY=1 python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &   # drawn covers, not the flat test colours
 FAKE_PID=$!
 sleep 4
-open "$C"; check music; shot music-card 300 0 1320 330
+open "$C"; ev "$C._pages.open('music'); true" >/dev/null; sleep 1.5; check music; shot music-card 300 0 1320 330
+ev "$C._pages.close(); true" >/dev/null; sleep 1   # the islands picture shows the tiles
 
 # all three islands open at once
 open "$L"; open "$R"; check islands; shot islands 0 0 1920 600

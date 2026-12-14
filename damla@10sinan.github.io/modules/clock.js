@@ -1,6 +1,7 @@
 // Clock: replaces the hidden top-panel clock.
 // Compact: time (+ a dot when there are unread notifications).
-// Header (expanded): big time · date at the very top of the island.
+// Header (expanded): big time · date at the very top of the island; on the
+// bento grid (design C11) a tall tile instead: time, weekday, date.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -9,7 +10,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {IslandModule} from './base.js';
-import {shortDate} from '../lib/i18n.js';
+import {monthName, shortDate, weekdayName} from '../lib/i18n.js';
 import * as C from '../lib/constants.js';
 
 export default class ClockModule extends IslandModule {
@@ -94,6 +95,23 @@ export default class ClockModule extends IslandModule {
         return box;
     }
 
+    /** Bento tile (centre island, design C11): the clock column. */
+    buildTiles() {
+        const tile = new St.BoxLayout({style_class: 'di-clock-tile', orientation: Clutter.Orientation.VERTICAL});
+        const time = this._makeTime('di-clock-tile-time');
+        this._weekday = new St.Label({style_class: 'di-clock-tile-day'});
+        this._longDate = new St.Label({style_class: 'di-clock-tile-date'});
+        for (const l of [time, this._weekday, this._longDate]) {
+            l.x_align = Clutter.ActorAlign.CENTER;
+            tile.add_child(l);
+        }
+        tile.add_child(this._makeDot());
+        this._dots.at(-1).set({x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.START});
+        this._watchDestroy(tile);
+        this._sync();
+        return {clock: tile};
+    }
+
     _sync() {
         if (this._dead)
             return;
@@ -103,10 +121,19 @@ export default class ClockModule extends IslandModule {
             if (l.text !== time)
                 l.text = time;
         }
+        const now = GLib.DateTime.new_now_local();
         if (this._date) {
-            const date = shortDate(GLib.DateTime.new_now_local());
+            const date = shortDate(now);
             if (this._date.text !== date)
                 this._date.text = date;
+        }
+        if (this._weekday) {
+            const day = weekdayName(now.get_day_of_week() % 7);
+            const date = `${now.get_day_of_month()} ${monthName(now.get_month() - 1)} ${now.get_year()}`;
+            if (this._weekday.text !== day)
+                this._weekday.text = day;
+            if (this._longDate.text !== date)
+                this._longDate.text = date;
         }
         const target = this._indicator?.visible ? 255 : 0;
         for (const d of this._dots) {
@@ -136,7 +163,7 @@ export default class ClockModule extends IslandModule {
         this._indicator = null;
         this._timeLabels = [];
         this._dots = [];
-        this._date = null;
+        this._date = this._weekday = this._longDate = null;
         super.destroy();
     }
 }

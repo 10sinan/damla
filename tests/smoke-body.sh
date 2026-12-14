@@ -23,6 +23,8 @@ ISL="$EXT._islands"
 C="$ISL.find(i => i._id === 'center')"
 Q="$ISL.find(i => i._id === 'qs')"
 ST="$ISL.find(i => i._id === 'stats')"
+# visible bento tiles of an island, row by row: id@col,row WxH
+GRIDOF() { echo "(() => { const I = $1; const g = I._gridRow; const lm = g?.layout_manager; return g ? [...(I._gridTiles ?? [])].filter(([, a]) => a.visible).map(([id, c]) => [id, lm.get_child_meta(g, c)]).sort((x, y) => x[1].top_attach - y[1].top_attach || x[1].left_attach - y[1].left_attach).map(([id, ci]) => id + '@' + ci.left_attach + ',' + ci.top_attach + ' ' + ci.width + 'x' + ci.height).join(' ') : 'none'; })()"; }
 ACT="Main.panel.statusArea.activities"
 DM="Main.panel.statusArea.dateMenu"
 QSB="Main.panel.statusArea.quickSettings"
@@ -91,7 +93,7 @@ sleep 0.12; shot morph-240 560 0 800 200
 sleep 0.4;  shot center-expanded 460 0 1000 200
 echo "   expand:   $(ev "JSON.stringify({...global._di, sizes: undefined})")"
 echo "   expand frames [ms, w, h]: $(ev "JSON.stringify(global._di.sizes)")"
-echo "   header first: $(ev "$C._expandedInner.get_child_at_index(0) === $C._headerRow && $C._headerRow.visible")  big clock: $(ev "$C._headerRow.get_child_at_index(0).get_child_at_index(0).text")"
+echo "   big clock (centre bento: the clock tile): $(ev "$C._modules.find(m => m.constructor.id === 'clock')._timeLabels.at(-1).text")"
 ev "Object.assign(global._di, {hb: 0, inner: 0, row: 0, frames: 0, bad: 0, radii: [], sizes: []}); $C.actor.hover = false; true" >/dev/null
 sleep 0.08; echo "   80 ms after leave:  mode=$(ev "$C.mode")"
 sleep 0.6;  echo "   collapse: $(ev "JSON.stringify({...global._di, sizes: undefined})")  mode=$(ev "$C.mode")"
@@ -193,15 +195,78 @@ echo "   geometry: $(state "$C")"
 shot center-panel 300 0 1320 460
 ev "$C._modules.find(m => m.constructor.id === 'calendar')._shift(1); true" >/dev/null; sleep 0.2
 echo "   next month: $(ev "$C._modules.find(m => m.constructor.id === 'calendar')._title.text")"
+# bento (design C11): clock column, week, latest notification, Claude strip; no music player yet
+expect "centre bento: tiles on the grid (no music: notifications grow down)" "$(ev "$(GRIDOF "$C")")" 'clock@0,0 1x3 calendar@1,0 1x1 notifications@1,1 1x2 claude@0,3 2x1'
+expect "centre bento: no header row, old rows empty" "$(ev "$C._headerRow.get_n_children() + $C._mainRow.get_n_children() + $C._tilesRow.get_n_children()")" '0'
+expect_re "centre bento: clock tile has time, weekday, date" "$(ev "(() => { const m = $C._modules.find(m => m.constructor.id === 'clock'); return [m._timeLabels.at(-1).text, m._weekday.text, m._longDate.text].join(' | '); })()")" '^[0-9 :∶APM]+ \| [^ ]+ \| [0-9]+ [^ ]+ 20[0-9][0-9]$'
+expect "centre bento: the time fits its column (12 h too)" "$(ev "(() => { const l = $C._modules.find(m => m.constructor.id === 'clock')._timeLabels.at(-1); l.text = '12∶59 PM'; const fits = l.get_preferred_width(-1)[1] <= $C._gridTiles.get('clock').width - 16; return fits; })()")" 'true'
+expect "centre bento: clock column keeps its width" "$(ev "Math.round($C._gridTiles.get('clock').width)")" '150'
+expect "centre bento: week strip, today marked once" "$(ev "(() => { const m = $C._modules.find(m => m.constructor.id === 'calendar'); return m._weekDays.length + ':' + m._weekDays.filter(d => d.col.has_style_class_name('di-week-today')).length; })()")" '7:1'
+expect "centre bento: latest notification on its tile" "$(ev "$C._modules.find(m => m.constructor.id === 'notifications')._tileText.text")" 'Paket teslim edildi'
+expect "centre bento: Claude strip text not cut" "$(ev "!$C._modules.find(m => m.constructor.id === 'claude')._stripText.clutter_text.get_layout().is_ellipsized()")" 'true'
+expect "centre bento: island width kept" "$(ev "Math.round($C._gridRow.width)")" '576'
+H_TILES="$(ev "Math.round($C._bg.height)")"
+ev "$C._gridTiles.get('calendar').emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "centre page: week tile opens the month" "$(ev "$C._pages.current + ':' + $C._pageTile.visible + ':' + $C._modules.find(m => m.constructor.id === 'calendar')._cells[0].mapped")" 'calendar:true:true'
+expect "centre page: covers the right column, clock stays" "$(ev "[$C._gridTiles.get('clock').opacity, $C._gridTiles.get('calendar').opacity, $C._gridTiles.get('notifications').opacity].join(',')")" '255,0,0'
+expect "centre page: clock column reaches the bottom, back button shown" "$(ev "$(GRIDOF "$C")" | grep -o 'clock@[^ ]* [^ ]*'):$(ev "$C._pageBack.visible")" 'clock@0,0 1x4:true'
+shot center-page-calendar 300 0 1320 460
+ev "$C._pageBack.emit('clicked', 1); true" >/dev/null; sleep 0.6
+expect "centre page: back closes it" "$(ev "$C._pages.current + ':' + $C._pageTile.visible + ':' + $C._gridTiles.get('calendar').opacity")" 'general:false:255'
+expect "centre page: clock column back to its rows" "$(ev "$(GRIDOF "$C")" | grep -o 'clock@[^ ]* [^ ]*')" 'clock@0,0 1x3'
+ev "$C._gridTiles.get('notifications').emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "centre page: notification tile opens the list" "$(ev "$C._pages.current + ':' + $C._modules.find(m => m.constructor.id === 'notifications')._list.mapped")" 'notifications:true'
+ev "$C._hold(true); $C.actor.hover = false; $C._hold(false); $C._collapseAll(false); true" >/dev/null; sleep 0.8
+ev "$C.actor.hover = true; true" >/dev/null; sleep 0.8
+expect "centre page: closed when the island closed" "$(ev "$C._pages.current + ':' + $C._pageTile.visible")" 'general:false'
+# design D2: resting on the Claude strip opens its card over the right column, the island keeps its height
+CL_M="$C._modules.find(m => m.constructor.id === 'claude')"
+# the strip itself becomes the card: it narrows to the right column and grows up while its
+# colour turns into the card's; the clock column grows down with the clock centred; all back on leave
+MW="$C._gridTiles.get('calendar').width"
+SW="$(ev "Math.round($CL_M._strip.width)")"
+SH="$(ev "Math.round($CL_M._strip.height)")"
+ev "$CL_M._strip.hover = true; $C._pages.open('claude'); true" >/dev/null; sleep 0.12
+expect "claude morph: the strip narrows to the right column and grows up, colour on its way" "$(ev "(() => { const m = $C._morph; if (!m?.card.visible) return 'no morph'; const c = m.card; return (c.width < $SW - 2 && c.width > $MW + 2) + ':' + (c.y > 0 && c.height > $SH + 2) + ':' + (m.strip.opacity > 0 && m.strip.opacity < 255) + ':' + (m.clock.visible && m.clock.height > 1) + ':' + ($C._pageTile.opacity < 128); })()")" 'true:true:true:true:true'
+sleep 1
+expect "claude morph: settled into the card, the clock centred" "$(ev "(() => { const m = $C._morph, k = $C._gridTiles.get('clock'); const kids = k.get_children().filter(a => a.visible); const top = kids[0].y + kids[0].translation_y, bot = kids.at(-1).y + kids.at(-1).height + kids.at(-1).translation_y; return !m.card.visible + ':' + $C._pageTile.opacity + ':' + (Math.abs((top + bot) / 2 - k.height / 2) <= 4) + ':' + !k.has_style_class_name('di-clock-morph'); })()")" 'true:255:true:true'
+ev "$CL_M._strip.hover = false; $C._pages.close(); true" >/dev/null; sleep 0.12
+expect "claude morph: back on leave, the card shrinks into the strip" "$(ev "(c => c.visible && c.width > $MW + 2 && c.width < $SW - 2)($C._morph.card)")" 'true'
+sleep 1
+expect "claude morph: back to the tiles" "$(ev "(() => { const k = $C._gridTiles.get('clock'); return !$C._morph.card.visible + ':' + $CL_M._strip.opacity + ':' + k.get_children().every(a => a.translation_y === 0) + ':' + !k.has_style_class_name('di-clock-morph'); })()")::$(ev "$(GRIDOF "$C")" | grep -o 'clock@[^ ]* [^ ]*')" 'true:255:true:true::clock@0,0 1x3'
+ev "$CL_M._strip.hover = true; true" >/dev/null; sleep 0.6
+expect "claude page: hover on the strip opens it" "$(ev "$C._pages.current + ':' + $CL_M._card.mapped")" 'claude:true'
+expect "claude page: clock column to the bottom, no back button, strip faded" "$(ev "$(GRIDOF "$C")" | grep -o 'clock@[^ ]* [^ ]*'):$(ev "$C._pageBack.visible + ':' + $CL_M._strip.opacity")" 'clock@0,0 1x4:false:0'
+expect "claude page: the card fills the right column (top to bottom)" "$(ev "Math.abs($CL_M._card.height - $C._gridTiles.get('clock').height) <= 2")" 'true'
+expect "claude page: island not shorter, clock and page end together" "$(ev "(() => { const c = $C._gridTiles.get('clock'), p = $C._pageTile; return Math.round($C._bg.height) >= $H_TILES - 2 && Math.abs((c.y + c.height) - (p.y + p.height)) <= 1; })()")" 'true'
+shot center-page-claude 300 0 1320 460
+ev "$CL_M._strip.hover = false; $CL_M._card.hover = true; true" >/dev/null; sleep 0.6
+expect "claude page: stays while the pointer is on the card" "$(ev "$C._pages.current")" 'claude'
+ev "$CL_M._card.hover = false; true" >/dev/null; sleep 0.6
+expect "claude page: closes when the pointer leaves" "$(ev "$C._pages.current")" 'general'
+# like the island opening: the page starts faded, lowered and blurred, then settles sharp
+sleep 0.6
+expect "page opening: starts faded, lowered, blurred" "$(ev "(() => { $C._pages.open('calendar'); const p = $C._pageTile; const fx = p.get_effect('di-page-blur'); return (p.opacity < 128) + ':' + (p.translation_y > 0) + ':' + (fx?.radius > 0); })()")" 'true:true:true'
+sleep 1.2
+expect "page opening: ends opaque, in place, sharp" "$(ev "(p => p.opacity + ':' + p.translation_y + ':' + !p.get_effect('di-page-blur'))($C._pageTile)")" '255:0:true'
+ev "$C._pages.close(); true" >/dev/null; sleep 0.6
 ev "$C.actor.hover = false; true" >/dev/null; sleep 0.8
 dreset notification-duration; sleep 1   # a settings change rebuilds the islands
 
 echo "== statistics island (top left)"
 ev "$ST._hold(true); $ST._setMode('expanded'); true" >/dev/null; sleep 3.5
 echo "   modules: $(ev "$ST._modules.map(m => m.constructor.id).join(', ')")"
+# bento grid (design L2): every stats tile on the grid, the old rows empty, the graph inside the CPU tile
+expect_re "bento: tiles on the grid" "$(ev "$(GRIDOF "$ST")")" 'cpu@0,0 2x2 ram@2,0 1x1 temp@3,0 1x1 net@2,1 1x1 .*procs@[0-9],[0-9] 2x1 .*disk@[0-9],[0-9] 1x1 workspaces@0,[0-9] 4x1'
+expect "bento: old rows empty" "$(ev "$ST._mainRow.get_n_children() + $ST._tilesRow.get_n_children() + $ST._bannerRow.get_n_children()")" '0'
+expect "bento: no separate graph tile" "$(ev "$ST._expandedActors.has($ST._modules.find(m => m.constructor.id === 'graph'))")" 'false'
+expect "bento: cpu tile has the graph" "$(ev "!!$ST._modules.find(m => m.constructor.id === 'cpu')._tile._graph")" 'true'
+expect "bento: tiles fill their cells (same height in a row)" "$(ev "(() => { const t = id => $ST._expandedActors.get($ST._modules.find(m => m.constructor.id === id)); return Math.abs(t('ram').height - t('temp').height) < 1 && t('cpu').height > t('ram').height * 1.8; })()")" 'true'
+expect "bento: island width fixed" "$(ev "Math.round($ST._gridRow.width)")" '620'
+expect "bento: process values not cut" "$(ev "$ST._modules.find(m => m.constructor.id === 'procs')._mem.rows.filter(r => r.row.opacity > 0).every(r => !r.value.clutter_text.get_layout().is_ellipsized())")" 'true'
 echo "   main row: $(ev "JSON.stringify($ST._mainRow.get_children().map(c => c.style_class))") tiles: $(ev "$ST._tilesRow.get_n_children()")"
 echo "   history samples: cpu=$(ev "$ST._history.series('cpu').length") ram=$(ev "$ST._history.series('ram').length") net=$(ev "$ST._history.series('net-down').length")"
-echo "   graph values: $(ev "JSON.stringify(Object.fromEntries(Object.entries($ST._modules.find(m => m.constructor.id === 'graph')._rows).map(([k, r]) => [k, r.value.text])))")"
+echo "   tile values: $(ev "['cpu', 'ram', 'net'].map(id => id + '=' + $ST._modules.find(m => m.constructor.id === id)?._tile?._value.text).join(' ')")"
 echo "   top CPU: $(ev "$ST._modules.find(m => m.constructor.id === 'procs')._cpu.rows.filter(r => r.row.opacity > 0).map(r => r.name.text + ' ' + r.value.text).join(' | ')")"
 echo "   top memory: $(ev "$ST._modules.find(m => m.constructor.id === 'procs')._mem.rows.filter(r => r.row.opacity > 0).map(r => r.name.text + ' ' + r.value.text).join(' | ')")"
 echo "   gpu tile: $(ev "$ST._modules.some(m => m.constructor.id === 'gpu')") disk tile: $(ev "$ST._modules.some(m => m.constructor.id === 'disk')")"
@@ -209,6 +274,13 @@ echo "   geometry: $(state "$ST")"
 echo "   expands to the right from the left edge: x=$(ev "Math.round($ST._bg.x + $ST.actor.x)") w=$(ev "Math.round($ST._bg.width)")"
 shot stats-expanded 0 0 760 420
 ev "$ST._hold(false); $ST._setMode('compact'); true" >/dev/null; sleep 0.8
+# a desktop without GPU and battery: the remaining tiles close up, no hole in the first rows
+dset stats-modules "['workspaces', 'cpu', 'ram', 'temp', 'net', 'disk', 'graph', 'procs']"; sleep 3
+ev "$ST._hold(true); $ST._setMode('expanded'); true" >/dev/null; sleep 2
+expect "bento without gpu/battery: tiles close up" "$(ev "$(GRIDOF "$ST")")" 'cpu@0,0 2x2 ram@2,0 1x1 temp@3,0 1x1 net@2,1 1x1 disk@3,1 1x1 procs@0,2 4x1 workspaces@0,3 4x1'
+shot stats-no-gpu 0 0 760 420
+ev "$ST._hold(false); $ST._setMode('compact'); true" >/dev/null; sleep 0.5
+dreset stats-modules; sleep 3
 
 echo "== QS compact icon row (menu-bar style glyphs drawn with Cairo)"
 ROW="$Q._compactRow.get_children()[0]"
@@ -261,6 +333,16 @@ SY="$Q._modules.find(m => m.constructor.id === 'system')"
 # (headless) pointer, so open it directly and hold it open for these checks.
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
 echo "   sections: $(ev "JSON.stringify($Q._mainRow.get_children().map(c => c.style_class))")"
+echo "   qs grid: $(ev "$(GRIDOF "$Q")")"
+# bento (design R5): the tiles of toggles, sliders and system on one grid, no tab bar
+expect_re "qs bento: tiles on the grid" "$(ev "$(GRIDOF "$Q")")" 'wifi@0,0 2x1 volume@2,0 [12]x2 .*bt@0,1 2x1 .*battery@[0-9],[0-9] 2x1 .*actions@[0-9],[0-9] [234]x1.*'
+expect "qs bento: old rows empty" "$(ev "$Q._mainRow.get_n_children() + $Q._tilesRow.get_n_children()")" '0'
+expect "qs bento: no tab bar" "$(ev "!!$Q._modules.find(m => m.constructor.id === 'qs-tabs')._bar")" 'false'
+expect "qs bento: battery tile title not cut" "$(ev "(() => { const t = $Q._gridTiles.get('battery'); if (!t?.visible) return true; const w = a => a instanceof imports.gi.St.Label ? [a] : a.get_children().flatMap(w); return w(t).slice(0, 2).every(l => !l.clutter_text.get_layout().is_ellipsized()); })()")" 'true'
+SL="$Q._modules.find(m => m.constructor.id === 'sliders')"
+expect "qs bento: volume tile shows the volume (fill = value)" "$(ev "(() => { const v = $SL._vol; return Math.abs(v.fill.height / v.track.height - v.value) < 0.05; })()")" 'true'
+expect "qs bento: volume label dark only over a high fill" "$(ev "$SL._vol.actor.has_style_class_name('di-fill-full') === ($SL._vol.value > 0.8)")" 'true'
+expect_re "qs bento: volume tile percentage" "$(ev "$SL._vol.label.text")" '^([0-9]+%|–|sessiz|muted)$'
 echo "   toggles: $(ev "JSON.stringify(Object.fromEntries(Object.entries($TG._toggles).map(([k, t]) => [k, t.actor.visible ? (t.actor.has_style_pseudo_class('checked') ? 'on' : 'off') : 'hidden'])))")"
 echo "   geometry: $(state "$Q")"
 shot qs-panel 1300 0 620 480
@@ -271,7 +353,7 @@ echo "   dark toggle click: color-scheme $BEFORE -> $(gsettings get org.gnome.de
 gsettings reset org.gnome.desktop.interface color-scheme
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 expect "genel: hero cards" "$(ev "JSON.stringify($TG._heroes.map(h => h.style_class.includes('di-qs-hero')))")" '[true,true]'
-expect "genel: strip chips (power profiles present headless, no airplane)" "$(ev "$TG._strip.get_children().filter(c => c.visible).length")" '5'
+expect "genel: chip tiles (power profiles present headless, no airplane)" "$(ev "['dark', 'night', 'dnd', 'power', 'awake', 'airplane'].filter(k => $TG._toggles[k].actor.visible).length")" '5'
 expect "qs: no wider with cards" "$(ev "$Q._bg.width")" '386'
 # strip chips have no visible name: hovering shows a tooltip (with the keep-awake time)
 ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
@@ -280,9 +362,11 @@ ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
 expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
 # a machine with no Wi-Fi device and no Bluetooth adapter: no Network tab (faked, nothing written)
 ev "global._realNm = $TG._nm; global._realBt = $TG._bt; const wrap = (o, over) => new Proxy(o, {get: (t, k) => k in over ? over[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._nm = wrap(global._realNm, {get_devices: () => []}); $TG._bt = wrap(global._realBt, {default_adapter: null}); $TG._sync(); true" >/dev/null; sleep 0.4
-expect "no network devices: no Network tab" "$(ev "$TB._tabIds.includes('network')")" 'false'
+expect "no network devices: no Network page" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'false'
+expect_re "no network devices: the grid closes up" "$(ev "$(GRIDOF "$Q")")" 'volume@0,0 .*'
 ev "$TG._nm = global._realNm; $TG._bt = global._realBt; delete global._realNm; delete global._realBt; $TG._sync(); true" >/dev/null; sleep 0.4
-expect "devices back: Network tab back" "$(ev "$TB._tabIds.includes('network')")" 'true'
+expect "devices back: Network page back" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'true'
+expect_re "devices back: Wi-Fi tile back on top" "$(ev "$(GRIDOF "$Q")")" 'wifi@0,0 2x1 .*'
 # a page shorter than General must not shrink the island under the pointer
 H_GENERAL="$(ev "$Q._bg.height")"
 ev "$TB.ctx.pages.register({id: 'clipboard', build: h => h.add_child(new imports.gi.St.Label({text: 'tiny'}))}); $TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1.2
@@ -330,37 +414,44 @@ shot qs-power 1300 0 620 480
 ev "$TB.ctx.pages.close(); $Q._hold(false); true" >/dev/null; sleep 0.9
 echo "   released, pointer elsewhere -> collapsed: $(ev "$Q.mode")"
 
-echo "== QS tabs (page registry + tab bar)"
+echo "== QS pages (no tabs: tiles open the pages, a back button closes them)"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
-OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
+SL="$Q._modules.find(m => m.constructor.id === 'sliders')"
+SY="$Q._modules.find(m => m.constructor.id === 'system')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
-expect "tabs: bar order" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network","sound","system"]'
-expect "tabs: bar shown" "$(ev "$TB._bar.visible")" 'true'
-SEC_BEFORE="$(ev "$OTHERS")"
-ev "$TB.ctx.pages.open('system'); true" >/dev/null; sleep 0.8
-expect "tabs: system page open" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'system:true'
-expect "tabs: other sections hidden on a page" "$(ev "$Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).some(m => $Q._expandedActors.get(m).visible)")" 'false'
-expect "tabs: system button checked" "$(ev "$TB._buttons.get('system').checked + ':' + $TB._buttons.get('general').checked")" 'true:false'
+expect "pages: starts on the tiles" "$(ev "$TB.ctx.pages.current + ':' + $Q._gridRow.visible")" 'general:true'
+expect "pages: no back button on the tiles" "$(ev "$TB._back.visible")" 'false'
+GRID_BEFORE="$(ev "$(GRIDOF "$Q")")"
+ev "$SL._vol.more.emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "pages: volume tile's › opens Sound" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'sound:true'
+expect "pages: the page takes the whole grid" "$(ev "$Q._gridRow.visible")" 'false'
+expect "pages: back button shown" "$(ev "$TB._back.visible")" 'true'
+ev "$TB._back.emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "pages: back button closes the page" "$(ev "$TB.ctx.pages.current + ':' + $Q._gridRow.visible + ':' + $TB._back.visible")" 'general:true:false'
+expect "pages: same tiles after the page" "$(ev "$(GRIDOF "$Q")")" "$GRID_BEFORE"
+ev "$SY._batTile?.visible ? $SY._batTile.emit('clicked', 1) : $SY._powerButton.emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "pages: battery tile (or ⏻) opens System" "$(ev "$TB.ctx.pages.current")" 'system'
 shot qs-tab-system 1300 0 620 520
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.8
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
-expect "tabs: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
-ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.5
+expect "pages: reopens on the tiles" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible + ':' + $Q._gridRow.visible")" 'general:false:true'
+# the volume tile's drag with a fake target (the real sound volume is never written)
+ev "(() => { const W = $SL._vol.constructor; global._fsGot = []; global._fs = new W({iconName: 'audio-volume-high-symbolic', onChange: v => global._fsGot.push(v)}); Main.uiGroup.add_child(global._fs.actor); global._fs.actor.set({x: 0, y: 0, width: 80, height: 160}); return true; })()" >/dev/null; sleep 0.3
+expect "fill slider: drag to 3/4 height -> 0.75, one change" "$(ev "(() => { const f = global._fs; const [, ty] = f.track.get_transformed_position(); f._dragTo(ty + f.track.height / 4); return Math.round(f.value * 100) + ':' + global._fsGot.length; })()")" '75:1'
+sleep 0.2
+expect "fill slider: the fill follows (3/4 of the tile)" "$(ev "Math.round(global._fs.fill.height / global._fs.track.height * 100)")" '75'
+ev "global._fs.value = 0.2; true" >/dev/null
+expect "fill slider: light label while the fill is low" "$(ev "global._fs.actor.has_style_class_name('di-fill-full')")" 'false'
+expect "fill slider: set from outside -> no change event" "$(ev "global._fsGot.length")" '1'
+ev "global._fs.actor.destroy(); delete global._fs; delete global._fsGot; true" >/dev/null
 dset qs-modules "['toggles']"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
-TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: only network left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network"]'
-dset qs-modules "['system']"; sleep 1.8
-Q="$ISL.find(i => i._id === 'qs')"
-TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
-expect "tabs: only system left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","system"]'
+expect_re "qs-modules toggles only: toggle tiles, no volume" "$(ev "$(GRIDOF "$Q")")" 'wifi@0,0 2x1 bt@2,0 2x1 .*'
+expect "qs-modules toggles only: only the Network page" "$(ev "JSON.stringify($Q._pages.ids())")" '["network"]'
 dset qs-modules "[]"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
-TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
-expect "tabs: no pages -> no bar" "$(ev "JSON.stringify($TB._tabIds) + ':' + $TB._bar.visible")" '["general"]:false'
+expect "qs-modules empty: no tiles" "$(ev "$(GRIDOF "$Q")")" ''
 dreset qs-modules; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
@@ -391,6 +482,8 @@ gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" morph-blur; sleep 1.
 
 echo "== music (fake MPRIS player: red cover, then blue)"
 MUSIC_CARD_H=160; MUSIC_ISLAND_W=610   # measured on main before the poster redesign
+# centre bento: the big card, Claude's card and the month are pages over the right column
+OPEN_PAGE() { ev "$C._pages.open('$1'); true" >/dev/null; sleep 0.8; }
 MU="$C._modules.find(m => m.constructor.id === 'music')"
 PRE_W="$(ev "Math.round($C.actor.width)")"
 echo "   before any player: compact visible=$(ev "$MU._compact.visible") card visible=$(ev "$MU._card.visible") pill w=$PRE_W"
@@ -403,6 +496,10 @@ echo "   art accent (red cover, white border): $(ev "$MU._art?.accent") tint=$(e
 echo "   pill grew: $PRE_W -> $(ev "Math.round($C._bg.width)")"
 shot music-compact 560 0 800 60
 ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.3   # hold: no pointer in headless, auto-collapse would close it
+expect "centre bento: music row tile shown with a player" "$(ev "$C._gridTiles.get('music').visible + ':' + $MU._tileTitle.text")" "true:$(ev "$MU._info?.title")"
+expect "centre bento: music tile on top of the right column" "$(ev "$(GRIDOF "$C")")" 'clock@0,0 1x3 music@1,0 1x1 calendar@1,1 1x1 notifications@1,2 1x1 claude@0,3 2x1'
+ev "$C._gridTiles.get('music').emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "centre page: music tile opens the big card" "$(ev "$C._pages.current + ':' + $MU._card.mapped")" 'music:true'
 echo "   card: title=$(ev "$MU._title.text") artist=$(ev "$MU._artist.text") album=$(ev "$MU._album.text") time=$(ev "$MU._elapsed.text")/$(ev "$MU._remaining.text") visible=$(ev "$MU._card.visible && $MU._progressBox.visible")"
 echo "   palette: accent=$(ev "$MU._art?.accent") accent2=$(ev "$MU._art?.accent2")"
 echo "   card equalizer bars: $(ev "$MU._cardEq._bars.length")"
@@ -426,6 +523,7 @@ CL="$C._modules.find(m => m.constructor.id === 'claude')"
 sleep 4
 echo "   claude tile (reads the real ~/.claude logs, local only): value=$(ev "$CL._value?.text") unit=$(ev "$CL._unit?.text") ring=$(ev "$CL._ringText?.text") sub=$(ev "$CL._sub?.text") entries=$(ev "$CL._entries.size") files=$(ev "$CL._files.size")"
 dset claude-token-limit 20000; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 4
+OPEN_PAGE claude
 echo "   with a 20M limit: value=$(ev "$CL._value?.text") unit=$(ev "$CL._unit?.text") ring=$(ev "$CL._ringText?.text") frac=$(ev "$CL._ringFrac.toFixed(2)")"
 shot claude-card 600 0 720 640
 echo "   open agents panel (fake sessions; opened directly here, the real pointer is tried below):"
@@ -459,12 +557,25 @@ ev "globalThis.__ptr ??= imports.gi.Clutter.get_default_backend().get_default_se
 # the pointer starts in the top-left hot corner: park it, leave the overview it opened
 ev "__mv(960, 1000); Main.overview.hide(); true" >/dev/null; sleep 1.5
 ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
+# centre bento: the card is a page that the Claude strip opens (design D2), so rest on the
+# strip first, then move onto the card
+ON_STRIP="const [x, y] = $CL._strip.get_transformed_position(); __mv(x + 30, y + $CL._strip.height / 2); true"
 ON_CARD="const [x, y] = $CL._card.get_transformed_position(); __mv(x + $CL._card.width / 2, y + 30); true"
 OFF_CARD="const [x, y] = $C._bg.get_transformed_position(); __mv(x + 40, y + 150); true"
 ev "$OFF_CARD" >/dev/null; sleep 0.6
+ev "$ON_STRIP" >/dev/null; sleep 0.8; P1=$(ev "$C._pages.current")
 ev "$ON_CARD" >/dev/null; sleep 0.8; H1=$(ev "$CL._agentsBox.visible")
-ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible")
+ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible"); P0=$(ev "$C._pages.current")
+ev "$ON_STRIP" >/dev/null; sleep 0.8
 ev "$ON_CARD" >/dev/null; sleep 0.8; H2=$(ev "$CL._agentsBox.visible")
+expect "real pointer: strip opens the card / closes off it" "$P1/$P0" "claude/general"
+# resting on the strip's right half, which the open card then covers: it must stay open,
+# not open and close over and over (the pointer is on the page, not on the card itself)
+ev "__mv(960, 1000); true" >/dev/null; sleep 1
+ev "global.__opens = 0; global.__pgSub = $C._pages.subscribe(({current}) => { if (current === 'claude') global.__opens++; }); true" >/dev/null
+ev "const [x, y] = $CL._strip.get_transformed_position(); __mv(x + $CL._strip.width * 0.8, y + $CL._strip.height / 2); true" >/dev/null; sleep 2.5
+expect "real pointer: card under the pointer stays open (no flicker)" "$(ev "$C._pages.current + ':' + global.__opens")" 'claude:1'
+ev "global.__pgSub(); delete global.__pgSub; delete global.__opens; __mv(960, 1000); true" >/dev/null; sleep 1
 expect "real pointer: 1st hover / off / 2nd hover" "$H1/$H0/$H2" "true/false/true"
 echo "     outlook lines: $(ev "JSON.stringify([$CL._outSession.text, $CL._outPace.text, $CL._outEnd.text])")"
 ev "__mv(960, 1000); true" >/dev/null; sleep 0.6   # pointer off the island again
@@ -475,9 +586,11 @@ dreset claude-agents-panel; sleep 2; ev "$C._hold(true); $C._setMode('expanded')
 dreset claude-token-limit; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
 dset claude-real-usage true; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 6
 CL="$C._modules.find(m => m.constructor.id === 'claude')"
+OPEN_PAGE claude
 echo "   real quota: rows=$(ev "JSON.stringify(($CL._cells ?? []).map(c => [c.name.text, c.pct.text, c.reset.text]))") ring=$(ev "$CL._ringText?.text") note=$(ev "$CL._today?.text") err=$(ev "String($CL._quotaErr)")"
 shot claude-quota 600 0 720 660
 dreset claude-real-usage; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
+OPEN_PAGE music
 echo "   play button colour: $(ev "$MU._playButton.get_style()")  progress fill: $(ev "$MU._fill.get_style()")"
 ev "$MU._next.emit('clicked', 1); true" >/dev/null; sleep 1.5
 echo "   Next clicked -> title=$(ev "$MU._info?.title") accent=$(ev "$MU._art?.accent") (blue cover => blue accent) progress reset: $(ev "$MU._elapsed.text")"
@@ -696,9 +809,9 @@ echo "   whitespace collapsed in the list text: '$(ev "$CL.items[0].preview")'"
 CLM="$Q._modules.find(m => m.constructor.id === 'clipboard')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1.2
-expect "clipboard tab present" "$(ev "$TB._tabIds.includes('clipboard')")" 'true'
+expect "clipboard tile present" "$(ev "$Q._gridTiles.get('clipboard')?.visible")" 'true'
 expect "clipboard not on general" "$(ev "$CLM._list === null || $CLM._list === undefined")" 'true'
-ev "$TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1
+ev "$Q._gridTiles.get('clipboard').emit('clicked', 1); true" >/dev/null; sleep 1
 expect "clipboard page open" "$(ev "$TB.ctx.pages.current + ':' + $CLM._list?.mapped")" 'clipboard:true'
 echo "   right island shows $(ev "$CLM._list.get_n_children()") rows for $(ev "$CL.items.length") entries; Temizle visible=$(ev "$CLM._clear.visible")"
 shot qs-clipboard 1260 0 660 560
@@ -715,7 +828,7 @@ echo "   a settings change rebuilds the islands but keeps the history: $BEFORE_N
 dreset hover-expand-delay; sleep 1.2
 dset clipboard-history false; sleep 1.2
 echo "   clipboard-history=false -> store gone: $(ev "$EXT._clip === null") section hidden: $(ev "!$Q._modules.some(m => m.constructor.id === 'clipboard')")"
-expect "clipboard tab gone" "$(ev "$Q._modules.find(m => m.constructor.id === 'qs-tabs')._tabIds.includes('clipboard')")" 'false'
+expect "clipboard tile and page gone" "$(ev "!$Q._gridTiles?.has('clipboard') && !$Q._pages.ids().includes('clipboard')")" 'true'
 dset clipboard-history true; sleep 1.2
 echo "   back on, fresh and empty (history is never kept when switched off): $(ev "!!$EXT._clip") entries=$(ev "$EXT._clip.items.length")"
 
@@ -737,7 +850,7 @@ echo "   stats-enabled=false -> islands=$(ev "$ISL.length") Activities button ba
 dreset stats-enabled; sleep 1
 
 echo "== language (independent of the device locale)"
-CLK="$C._modules.find(m => m.constructor.id === 'clock')._date.text"
+CLK="(m => m._weekday.text + ', ' + m._longDate.text)($C._modules.find(m => m.constructor.id === 'clock'))"
 echo "   default tr -> date: $(ev "$CLK")"
 dset language en; sleep 1.5
 echo "   en -> date: $(ev "$CLK")  qs modules: $(ev "JSON.stringify($Q._modules.map(m=>m.constructor.id))")"
@@ -750,6 +863,7 @@ echo "== search (Super+R)"
 SR="$C.moduleById('search')"
 echo "   keybinding registered: $(ev "$EXT._searchKey === true")"
 ev "$EXT._toggleSearch(); true" >/dev/null; sleep 1
+expect "search: the bento grid hides while it is open" "$(ev "$SR.isOpen && !$C._gridRow.visible")" 'true'
 echo "   open: $(ev "$SR.isOpen") pinned=$(ev "$C.pinned") mode=$(ev "$C.mode") entry focused=$(ev "global.stage.get_key_focus() === $SR._entry.clutter_text") others hidden=$(ev "[...$C._expandedActors].filter(([m, a]) => m !== $SR && a.visible).length")"
 ev "$SR._entry.text = 'term'; true" >/dev/null; sleep 2
 echo "   'term' -> rows=$(ev "$SR._results.length") first=$(ev "$SR._results[0]?.meta.name") sections=$(ev "$SR._list.get_children().filter(c => c.style_class === 'di-search-section').map(c => c.text).join(', ')")"
@@ -914,10 +1028,10 @@ echo "   playing: name=$(ev "[...$MX._rows.values()][0]?.row.get_child_at_index(
 TEST_ROW="[...$MX._rows.values()].find(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')"
 ev "$TEST_ROW?.slider && ($TEST_ROW.slider.value = 0.4); true" >/dev/null; sleep 0.5
 echo "   slider 40% -> stream volume: $(ev "(() => { const e = $TEST_ROW; return e ? Math.round(e.stream.volume / imports.gi.Gvc.MixerControl.prototype.get_vol_max_norm.call($MX._control) * 100) : 'n/a'; })()")% pct=$(ev "$TEST_ROW?.pct.text")"
-expect "sound page: main slider follows general" "$(ev "$SL._pageVol.slider.value === $SL._volSlider.value")" 'true'
+expect "sound page: page slider follows the volume tile" "$(ev "Math.abs($SL._pageVol.slider.value - $SL._vol.value) < 0.01")" 'true'
 shot qs-mixer 1300 0 620 620
 ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
-expect "sound page closed: general slider back" "$(ev "$SL._volSlider?.mapped")" 'true'
+expect "sound page closed: volume tile back" "$(ev "$SL._vol?.actor.mapped")" 'true'
 expect "sound page closed: page refs dropped" "$(ev "$SL._pageVol === null && $MX._box === null")" 'true'
 wait $PA 2>/dev/null; sleep 1.5
 echo "   finished: rows=$(ev "$MX._rows.size")"

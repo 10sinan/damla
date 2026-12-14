@@ -47,7 +47,10 @@ export default class NetModule extends IslandModule {
     }
 
     buildExpanded() {
-        this._tile = new Meter({accent: this.accent, title: 'NET'});
+        const h = this.ctx?.history;
+        this._tile = new Meter({accent: this.accent, title: 'NET', bar: false,
+            graph: h ? {height: 18, color: '#5ab8ff', source: () => h.series('net-down'),
+                max: () => Math.max(100 * 1024, ...h.series('net-down').map(s => s.v))} : null});
         return this._tile.actor;
     }
 

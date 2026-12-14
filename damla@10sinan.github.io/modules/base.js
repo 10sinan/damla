@@ -5,6 +5,7 @@
 //   buildHeader()    optional: big line at the top of the expanded island
 //   buildCompact()   optional: widget inside the pill in the panel
 //   buildExpanded()  optional: tile in the expanded island
+//   buildTiles()     optional: several bento grid tiles instead (islands with a layout)
 //   tick()           called every 1-2 s while the island is visible; async, never blocks
 //   destroy()        drop references / disconnect own signals;
 //                    actors are destroyed together with the island
@@ -63,6 +64,18 @@ export class IslandModule {
     buildExpanded() {
         return null;
     }
+
+    /**
+     * Optional, islands with a bento layout only (lib/bento.js): several grid
+     * tiles instead of one expanded actor, as {tileId: actor}.
+     * @returns {Object<string, Clutter.Actor>|null}
+     */
+    buildTiles() {
+        return null;
+    }
+
+    /** Optional: the pointer entered or left the island's page area (centre bento). */
+    onPageHover(_over) {}
 
     /** Read fresh data and update the widgets. */
     async tick() {}

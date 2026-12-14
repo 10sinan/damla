@@ -56,12 +56,84 @@ export default class ClaudeUsageModule extends IslandModule {
         this._scanning = false;
     }
 
+    /**
+     * Bento tile (centre island, design C11): an orange strip across the bottom.
+     * Resting the pointer on it opens the card as a page over the right column
+     * (design D2); it closes once the pointer is on neither.
+     */
+    buildTiles() {
+        const strip = new St.BoxLayout({style_class: 'di-claude-strip', reactive: true, track_hover: true,
+            x_expand: true});
+        strip.add_child(new St.Label({style_class: 'di-claude-strip-title', text: 'Claude',
+            y_align: Clutter.ActorAlign.CENTER}));
+        // natural width 0: the fill follows the track's width and would otherwise
+        // grow the track until it squeezed the text
+        const track = new St.Widget({style_class: 'di-claude-strip-track', x_expand: true, height: 4,
+            y_align: Clutter.ActorAlign.CENTER, min_width: 0, natural_width: 0});
+        this._stripFill = new St.Widget({style_class: 'di-claude-strip-fill', height: 4, scale_x: 0});
+        track.add_child(this._stripFill);
+        track.connect('notify::width', () => this._stripFill?.set_width(track.width));
+        strip.add_child(track);
+        this._stripText = new St.Label({style_class: 'di-claude-strip-text', y_align: Clutter.ActorAlign.CENTER});
+        strip.add_child(this._stripText);
+        strip.connect('notify::hover', () => this._syncPageHover());
+        this._strip = strip;
+        strip.connect('destroy', () => {
+            if (this._pageTimer)
+                GLib.source_remove(this._pageTimer);
+            this._pageTimer = 0;
+            this._strip = this._stripFill = this._stripText = null;
+        });
+        return {claude: strip};
+    }
+
+    /** The card as a page: open after a short rest on the strip, close when the pointer is on neither. */
+    _syncPageHover() {
+        const pages = this.ctx?.pages;
+        if (!pages || !this._strip)
+            return;
+        if (this._pageTimer) {
+            GLib.source_remove(this._pageTimer);
+            this._pageTimer = 0;
+        }
+        const over = this._strip.hover || !!this._card?.hover || !!this.ctx?.pageHovered?.();
+        if (over === (pages.current === 'claude'))
+            return;
+        this._pageTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AGENTS_HOVER_MS, () => {
+            this._pageTimer = 0;
+            const still = !!(this._strip?.hover || this._card?.hover || this.ctx?.pageHovered?.());
+            if (still && pages.current !== 'claude')
+                pages.open('claude');
+            else if (!still && pages.current === 'claude')
+                pages.close();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    onPageHover() {
+        this._syncPageHover();
+    }
+
+    _renderStrip() {
+        if (!this._stripText)
+            return;
+        const parts = [this._value?.text, this._agentBadge?.visible ? this._agentBadge.text : '', this._stripClock]
+            .filter(Boolean);
+        const text = parts.join(' · ');
+        if (this._stripText.text !== text)
+            this._stripText.text = text;
+        this._stripFill.set_scale(Number(this._shown ?? 0) || 0, 1);
+    }
+
     buildExpanded() {
         // card = [ring + numbers] row, and below it the open-agents panel that
         // grows in while the pointer is over the card
         const card = new St.BoxLayout({style_class: 'di-claude', orientation: Clutter.Orientation.VERTICAL,
             x_expand: true, reactive: true, track_hover: true});
-        const row = new St.BoxLayout({style_class: 'di-claude-row', x_expand: true});
+        card.connect('notify::hover', () => this._syncPageHover());   // as a page (centre bento)
+        // centred when the card is stretched over the page column
+        const row = new St.BoxLayout({style_class: 'di-claude-row', x_expand: true, y_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
         card.add_child(row);
 
         // ring: how much of the session is left (or of the limit, when one is set)
@@ -563,8 +635,14 @@ export default class ClaudeUsageModule extends IslandModule {
     }
 
     _render() {
+        this._renderCard();
+        this._renderStrip();
+    }
+
+    _renderCard() {
         if (!this._value)
             return;
+        this._stripClock = '';
         this._renderAgents();
         const real = this.ctx?.config?.claudeRealUsage && this._quota?.rows.length;
         const panelOpen = !!this._agentsBox?.visible;
@@ -605,6 +683,7 @@ export default class ClaudeUsageModule extends IslandModule {
         const left = w.end - nowMs;
         const {h, m} = splitDuration(left);
         const clock = hhmm(w.end);
+        this._stripClock = clock;
         const timeLeft = h ? _f('%s h %s min', h, m) : _f('%s min', m);
         set(this._sub, _f('Resets %s · %s left', clock, timeLeft));
         const elapsed = Math.min(1, (nowMs - w.start) / WINDOW_MS);
@@ -694,6 +773,10 @@ export default class ClaudeUsageModule extends IslandModule {
         if (this._agentsTimer) {
             GLib.source_remove(this._agentsTimer);
             this._agentsTimer = 0;
+        }
+        if (this._pageTimer) {
+            GLib.source_remove(this._pageTimer);
+            this._pageTimer = 0;
         }
         this._agents?.clear();
         this._entries?.clear();

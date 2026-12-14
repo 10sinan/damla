@@ -19,6 +19,7 @@
 // (offscreen-redirected, so a fade is one texture, not N children).
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
@@ -27,6 +28,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as C from './constants.js';
+
+const rectOf = a => ({x: a.x, y: a.y, w: a.width, h: a.height});
+const setRect = (a, r) => a.set({x: r.x, y: r.y, width: r.w, height: r.h});
 import {Disposer} from './disposer.js';
 import {PanelSlot} from './panelSlot.js';
 import {LiquidGlass} from './glass.js';
@@ -36,6 +40,8 @@ import {SpringGroup} from './spring.js';
 import {perimeterPoints, perimeterLength, waveOffset} from './wave.js';
 import Cairo from 'gi://cairo';
 import {PageRegistry} from './qsPages.js';
+import {placeTiles} from './bento.js';
+import {_} from './i18n.js';
 
 /** Single place for the island's diagnostics (errors only; nothing is logged in normal operation). */
 const logIsland = {
@@ -68,11 +74,14 @@ export class Island {
      * @param {object} p.config             snapshot from lib/settings.js
      * @param {boolean} p.animateIn         play the appear animation
      * @param {object} [p.services]         long-lived helpers owned by the extension (clipboard history)
+     * @param {object} [p.layout]           bento grid (lib/bento.js): these modules' tiles go on the grid,
+     *                                      `layout.skip` ones get no tile, the rest use the rows
      */
     constructor(p) {
         this._id = p.id;
         this._align = p.align;
         this._mainVertical = p.mainOrientation === 'vertical';
+        this._layout = p.layout ?? null;
         this._holds = 0;                  // >0: something (a slider drag) keeps the island open
         this._pinned = false;             // opened with the keyboard shortcut
         this._grab = null;
@@ -249,9 +258,28 @@ export class Island {
             visible: false,
         });
         this._tilesRow = new St.BoxLayout({style_class: 'di-expanded-row', visible: false});
+        // bento grid (only islands with a layout): tiles of different sizes
+        this._gridRow = new St.Widget({
+            style_class: `di-bento di-bento-${this._id}`,
+            layout_manager: new Clutter.GridLayout({column_homogeneous: this._layout?.homogeneous !== false,
+                column_spacing: 8, row_spacing: 8}),
+            visible: false,
+        });
         this._expandedInner.add_child(this._headerRow);
         this._expandedInner.add_child(this._bannerRow);
         this._expandedInner.add_child(this._mainRow);
+        if (this._layout?.pageArea) {
+            // a layer under the grid for the page morph (the Claude strip turning into its card):
+            // drawn below the tiles, so the clock's text stays on top of its growing background
+            this._morphLayer = new St.Widget({x_expand: true, y_expand: true});
+            this._gridHost = new St.Widget({layout_manager: new Clutter.BinLayout()});
+            this._gridHost.add_child(this._morphLayer);
+            this._gridHost.add_child(this._gridRow);
+            this._gridRow.bind_property('visible', this._gridHost, 'visible', GObject.BindingFlags.SYNC_CREATE);
+            this._expandedInner.add_child(this._gridHost);
+        } else {
+            this._expandedInner.add_child(this._gridRow);
+        }
         this._expandedInner.add_child(this._tilesRow);
         this._expandedBox.add_child(this._expandedInner);
 
@@ -1213,6 +1241,8 @@ export class Island {
         }
 
         if (prev === 'expanded' && mode !== 'expanded') {
+            if (this._layout?.pageArea)
+                this._pages?.close();   // reopens on the tiles
             for (const m of this._modules) {
                 try {
                     m.onHidden?.();
@@ -1254,7 +1284,7 @@ export class Island {
      */
     _staggerRows() {
         let i = 0;
-        for (const row of [this._headerRow, this._bannerRow, this._mainRow, this._tilesRow]) {
+        for (const row of [this._headerRow, this._bannerRow, this._mainRow, this._gridRow, this._tilesRow]) {
             if (!row?.visible)
                 continue;
             row.remove_all_transitions();
@@ -1272,7 +1302,7 @@ export class Island {
 
     /** Undo the stagger state so rows are fully shown whenever the box is. */
     _resetRows() {
-        for (const row of [this._headerRow, this._bannerRow, this._mainRow, this._tilesRow]) {
+        for (const row of [this._headerRow, this._bannerRow, this._mainRow, this._gridRow, this._tilesRow]) {
             if (!row)
                 continue;
             row.remove_all_transitions();
@@ -1526,6 +1556,7 @@ export class Island {
             // a module takes the whole expanded view (Wi-Fi / Bluetooth pages):
             // every other module's expanded content is hidden until focus(null)
             focus: m => this._focusModule(m),
+            pageHovered: () => !!this._pageTile?.hover,
             // Quick Settings pages (tabs): modules register them, the tab bar draws them
             pages: this._pages = new PageRegistry(),
         };
@@ -1576,12 +1607,14 @@ export class Island {
         this._placeholder = null;
 
         const compactSet = new Set();
+        const gridTiles = new Map();   // id -> actor, for the bento grid
         const byId = new Map(usable.filter(e => !e.fixed).map(e => [e.m.constructor.id, e.m]));
         // Header + compact + tiles of the fixed modules come first.
         for (const {m, fixed} of usable) {
             if (!fixed)
                 continue;
-            const header = m.buildHeader();
+            // a module with a tile on the grid (the clock in the centre island) has no header
+            const header = this._layout?.tiles.some(t => t.id === m.constructor.id) ? null : m.buildHeader();
             if (header) {
                 this._headerRow.add_child(header);
                 this._headerRow.show();
@@ -1591,14 +1624,8 @@ export class Island {
                 this._compactRow.add_child(compact);
                 compactSet.add(m);
             }
-            const tile = m.buildExpanded();
-            if (tile) {
-                const slot = m.constructor.slot;
-                const row = slot === 'banner' ? this._bannerRow : slot === 'main' ? this._mainRow : this._tilesRow;
-                this._expandedActors.set(m, tile);
-                row.add_child(tile);
-                row.show();
-            }
+            if (!this._layoutSkips(m))
+                this._buildExpandedOf(m, gridTiles);
         }
         // Then the configurable ones, each list in its own configured order.
         for (const id of p.compactIds) {
@@ -1611,22 +1638,376 @@ export class Island {
         }
         for (const id of p.expandedIds) {
             const m = byId.get(id);
-            const actor = m?.buildExpanded();
-            if (!actor)
-                continue;
-            // 'main' modules (calendar, notification list, QS controls) go in
-            // the main row; small metric tiles in the tiles row below it.
-            const slot = m.constructor.slot;
-            const row = slot === 'banner' ? this._bannerRow : slot === 'main' ? this._mainRow : this._tilesRow;
-            this._expandedActors.set(m, actor);
-            row.add_child(actor);
-            row.show();   // an empty row has no size; modules hide their own actor
+            if (m && !this._layoutSkips(m))
+                this._buildExpandedOf(m, gridTiles);
         }
+        this._attachGrid(gridTiles);
         this._compactModules = this._modules.filter(m => compactSet.has(m));
 
         this._syncCompactWidth();
         this._settle();
         this._kickPoll();
+    }
+
+    /** A module the layout gives no tile (its data shows in another tile). */
+    _layoutSkips(m) {
+        return !!this._layout?.skip?.includes(m.constructor.id);
+    }
+
+    /**
+     * A module's expanded part: on an island with a layout, a module may give several
+     * grid tiles (buildTiles, e.g. Wi-Fi, Bluetooth and the chips of the toggles);
+     * otherwise its one expanded actor.
+     */
+    _buildExpandedOf(m, gridTiles) {
+        const tiles = this._layout ? m.buildTiles() : null;
+        if (tiles) {
+            for (const [id, actor] of Object.entries(tiles)) {
+                if (actor)
+                    gridTiles.set(id, actor);
+            }
+            // with a page area, the module's old expanded view is its page (centre island)
+            const page = this._layout.pageArea ? m.buildExpanded() : null;
+            if (page)
+                (this._pageActors ??= new Map()).set(m.constructor.id, page);
+            return;
+        }
+        const actor = m.buildExpanded();
+        if (actor)
+            this._placeExpanded(m, actor, gridTiles);
+    }
+
+    /**
+     * Put a module's expanded actor in its place: on the bento grid if the layout
+     * has a tile for it, otherwise in its slot's row ('main' modules such as the
+     * calendar go in the main row, small metric tiles in the tiles row below it).
+     */
+    _placeExpanded(m, actor, gridTiles) {
+        this._expandedActors.set(m, actor);
+        const id = m.constructor.id;
+        if (this._layout?.tiles.some(t => t.id === id)) {
+            gridTiles.set(id, actor);
+            return;
+        }
+        const slot = m.constructor.slot;
+        const row = slot === 'banner' ? this._bannerRow : slot === 'main' ? this._mainRow : this._tilesRow;
+        row.add_child(actor);
+        row.show();   // an empty row has no size; modules hide their own actor
+    }
+
+    _attachGrid(gridTiles) {
+        if (!gridTiles.size)
+            return;
+        this._gridTiles = gridTiles;
+        const grid = this._gridRow.layout_manager;
+        for (const [id, actor] of gridTiles) {
+            actor.add_style_class_name('di-bento-tile');
+            // a tile with expand: false keeps its own width (the centre island's clock column)
+            const expand = this._layout.tiles.find(t => t.id === id)?.expand !== false;
+            actor.set({x_expand: expand, y_expand: true,
+                x_align: Clutter.ActorAlign.FILL, y_align: Clutter.ActorAlign.FILL});
+            grid.attach(actor, 0, 0, 1, 1);   // adds it to the grid; _placeGrid sets the cell
+            // a module hides a tile it has nothing for (no Bluetooth adapter, no
+            // battery): the others close up
+            actor.connect('notify::visible', () => {
+                this._placeGrid();
+                this._requestExpandedRelayout?.();
+            });
+        }
+        if (this._layout.pageArea && this._pageActors?.size)
+            this._buildPageArea();
+        this._placeGrid();
+        this._gridRow.show();
+    }
+
+    /**
+     * Pages over one column of the grid (centre island, design D2): the module's
+     * detail view (month calendar, notification list, big player, Claude) covers
+     * the tiles there, which fade out but keep their place: the island keeps its size
+     * unless the page is taller. ctx.pages.open(id) / close() switch it.
+     */
+    _buildPageArea() {
+        this._pageTile = new St.BoxLayout({style_class: 'di-bento-page', orientation: Clutter.Orientation.VERTICAL,
+            reactive: true, track_hover: true, visible: false, x_expand: true, y_expand: true});
+        const back = new St.Button({style_class: 'di-qs-back', can_focus: false, x_align: Clutter.ActorAlign.START,
+            accessible_name: _('Back')});
+        const backBox = new St.BoxLayout();
+        backBox.add_child(new St.Icon({icon_name: 'go-previous-symbolic', icon_size: 12,
+            y_align: Clutter.ActorAlign.CENTER}));
+        backBox.add_child(new St.Label({text: _('Back'), y_align: Clutter.ActorAlign.CENTER}));
+        back.set_child(backBox);
+        back.connect('clicked', () => this._pages?.close());
+        this._pageBack = back;
+        this._pageTile.add_child(back);
+        for (const [id, actor] of this._pageActors) {
+            // its own height; a hover page (Claude) fills the column instead
+            const fill = this._layout.pageArea.hoverPages?.includes(id);
+            actor.set({x_expand: true, y_expand: !!fill,
+                y_align: fill ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.START});
+            const holder = new St.Bin({child: actor, x_expand: true, y_expand: true, visible: false,
+                x_align: Clutter.ActorAlign.FILL, y_align: Clutter.ActorAlign.FILL});
+            this._pageTile.add_child(holder);
+            this._pageActors.set(id, holder);
+            this._pages.register({id, build: () => {}});
+        }
+        this._gridRow.layout_manager.attach(this._pageTile, this._layout.pageArea.col, 0, 1, 1);
+        // a page opened by hover (Claude) stays while the pointer is anywhere on it
+        this._pageTile.connect('notify::hover', () => {
+            for (const m of this._modules)
+                m.onPageHover?.(this._pageTile.hover);
+        });
+        this._pageUnsub = this._pages.subscribe(({current}) => this._showPage(current));
+    }
+
+    _showPage(id) {
+        const tile = this._pageTile;
+        if (!tile)
+            return;
+        const open = id !== 'general' && this._pageActors.has(id);
+        const was = this._pageOpenId ?? null;
+        // hover pages (Claude) grow out of their own tile instead of fading in
+        const hoverPages = this._layout.pageArea.hoverPages ?? [];
+        const morphId = open ? (hoverPages.includes(id) && !was ? id : null)
+            : hoverPages.includes(was) ? was : null;
+        const src = morphId ? this._gridTiles.get(morphId) : null;
+        const side = src ? this._besidePage() : null;
+        const morph = src && side && this._gridRow.mapped;
+        // where the morph starts: the tiles as laid out now, before the cells change
+        const from = morph ? {src: rectOf(src), side: rectOf(side), page: rectOf(tile)} : null;
+        // the island must not get shorter under the pointer: the page is at least
+        // as tall as the tiles were
+        if (open && !was)
+            tile.min_height = this._gridRow.height;
+        this._pageOpenId = open ? id : null;
+        // the tiles under the page fade out but keep their cells; the other column
+        // (the clock) reaches down to the bottom meanwhile (_placeGrid)
+        const col = this._layout.pageArea.col;
+        const lm = this._gridRow.layout_manager;
+        for (const actor of this._gridTiles.values()) {
+            const meta = lm.get_child_meta(this._gridRow, actor);
+            const under = meta.left_attach <= col && col < meta.left_attach + meta.width;
+            actor.ease({opacity: open && under ? 0 : 255, duration: open ? C.FADE_OUT_MS : C.FADE_IN_MS,
+                mode: C.EASE_FADE});
+        }
+        this._placeGrid();
+        if (morph)
+            this._morphPage(open, src, side, from);
+        else
+            this._endMorph();
+        if (open) {
+            for (const [pid, holder] of this._pageActors)
+                holder.visible = pid === id;
+            // a page opened by hover (Claude) has no back button: leaving it closes it
+            this._pageBack.visible = !this._layout.pageArea.hoverPages?.includes(id);
+            tile.remove_all_transitions();
+            tile.show();
+            if (morph) {   // the card's content shows once its shape has (nearly) arrived
+                tile.opacity = 0;
+                tile.ease({opacity: 255, delay: C.PAGE_MORPH_MS * 0.7, duration: C.PAGE_MORPH_MS * 0.3,
+                    mode: C.EASE_FADE});
+            } else if (!was) {
+                this._animatePageIn(tile);
+            }
+        } else if (tile.visible) {
+            this._dropPageBlur(tile);
+            tile.ease({
+                opacity: 0,
+                duration: C.FADE_OUT_MS,
+                mode: C.EASE_FADE,
+                onComplete: () => {
+                    if (this._pageTile !== tile || this._pageOpenId)
+                        return;
+                    tile.hide();
+                    tile.min_height_set = false;
+                    for (const holder of this._pageActors?.values() ?? [])
+                        holder.hide();
+                },
+            });
+        }
+        this._requestExpandedRelayout?.();
+    }
+
+    /** The tile in the column left of the page, starting at the top (the clock). */
+    _besidePage() {
+        const col = this._layout.pageArea.col;
+        const lm = this._gridRow.layout_manager;
+        for (const a of this._gridTiles.values()) {
+            const meta = lm.get_child_meta(this._gridRow, a);
+            if (a.visible && meta.left_attach + meta.width === col && meta.top_attach === 0)
+                return a;
+        }
+        return null;
+    }
+
+    _ensureMorph() {
+        if (!this._morph) {
+            const card = new St.Widget({layout_manager: new Clutter.BinLayout(), visible: false});
+            const body = new St.Widget({style_class: 'di-claude di-morph-body', x_expand: true, y_expand: true,
+                opacity: 0});
+            const strip = new St.Widget({style_class: 'di-bento-tile di-claude-strip', x_expand: true,
+                y_expand: true});
+            card.add_child(body);
+            card.add_child(strip);   // on top: its colour fades into the card's
+            const clock = new St.Widget({style_class: 'di-bento-tile', visible: false});
+            this._morphLayer.add_child(clock);
+            this._morphLayer.add_child(card);
+            this._morph = {card, body, strip, clock};
+        }
+        return this._morph;
+    }
+
+    /**
+     * The hover page grows out of its tile (the Claude strip narrows to the page column and
+     * grows up, its colour turning into the card's) while the tile beside it (the clock)
+     * grows down with its content moving to the middle; closing plays it backwards.
+     * The shapes are drawn on _morphLayer, under the tiles; the real tiles already sit in
+     * their new cells (the clock's own background is hidden meanwhile).
+     */
+    _morphPage(open, src, side, from) {
+        const m = this._ensureMorph();
+        const running = m.card.visible;
+        const lm = this._gridRow.layout_manager;
+        const gap = lm.column_spacing;
+        if (open) {
+            if (!running) {
+                this._morphFrom = {src: from.src, side: from.side};
+                setRect(m.card, from.src);
+                setRect(m.clock, from.side);
+                m.strip.opacity = 255;
+                m.body.opacity = 0;
+            }
+        } else if (!running) {
+            setRect(m.card, from.page);
+            setRect(m.clock, from.side);
+            m.strip.opacity = 0;
+            m.body.opacity = 255;
+        }
+        const base = this._morphFrom ?? {src: from.src, side: from.side};
+        let card, clock, ty;
+        if (open) {
+            const x = base.side.x + base.side.w + gap;
+            const w = base.src.x + base.src.w - x;
+            const [, natH] = this._pageTile.get_preferred_height(w);
+            const h = Math.max(base.src.y + base.src.h - base.side.y, natH);
+            card = {x, y: base.side.y, w, h};
+            clock = {...base.side, h};
+            // the clock's content to the middle of its taller tile
+            const kids = side.get_children().filter(a => a.visible);
+            const top = kids[0]?.y ?? 0, bottom = kids.length ? kids.at(-1).y + kids.at(-1).height : 0;
+            ty = Math.round(h / 2 - (top + bottom) / 2);
+        } else {
+            card = base.src;
+            clock = base.side;
+            ty = 0;
+        }
+        m.card.show();
+        m.clock.show();
+        side.add_style_class_name('di-clock-morph');
+        const ease = {duration: C.PAGE_MORPH_MS, mode: C.EASE_MORPH};
+        m.strip.ease({opacity: open ? 0 : 255, ...ease});
+        m.body.ease({opacity: open ? 255 : 0, ...ease});
+        m.clock.ease({x: clock.x, y: clock.y, width: clock.w, height: clock.h, ...ease});
+        for (const kid of side.get_children())
+            kid.ease({translation_y: ty, ...ease});
+        if (!open) {
+            // the strip and the tiles of the page column come back as the shape leaves them
+            const col = this._layout.pageArea.col;
+            for (const a of this._gridTiles.values()) {
+                const meta = lm.get_child_meta(this._gridRow, a);
+                if (a === side || !(meta.left_attach <= col && col < meta.left_attach + meta.width))
+                    continue;
+                a.remove_all_transitions();
+                a.ease({opacity: 255, delay: C.PAGE_MORPH_MS * 0.6, duration: C.PAGE_MORPH_MS * 0.4,
+                    mode: C.EASE_FADE});
+            }
+        }
+        m.card.ease({
+            x: card.x, y: card.y, width: card.w, height: card.h, ...ease,
+            onStopped: finished => {
+                if (!finished || this._morph !== m)
+                    return;
+                m.card.hide();
+                m.clock.hide();
+                side.remove_style_class_name('di-clock-morph');
+                if (!open)
+                    this._morphFrom = null;
+            },
+        });
+    }
+
+    /** Drop a morph at once (no hover page involved, or the grid is not on screen). */
+    _endMorph() {
+        const m = this._morph;
+        if (!m?.card.visible)
+            return;
+        for (const a of [m.card, m.clock, m.strip, m.body])
+            a.remove_all_transitions();
+        m.card.hide();
+        m.clock.hide();
+        for (const a of this._gridTiles?.values() ?? []) {
+            if (a.has_style_class_name('di-clock-morph')) {
+                a.remove_style_class_name('di-clock-morph');
+                for (const kid of a.get_children()) {
+                    kid.remove_all_transitions();
+                    kid.translation_y = 0;
+                }
+            }
+        }
+        this._morphFrom = null;
+    }
+
+    /** Like the island opening: from faded, lowered and blurred to in place and sharp. */
+    _animatePageIn(tile) {
+        tile.set({opacity: 0, translation_y: C.STAGGER_RISE});
+        tile.ease({opacity: 255, translation_y: 0, duration: C.STAGGER_MS, mode: C.EASE_SLIDE});
+        this._dropPageBlur(tile);
+        if (!this._cfg?.morphBlur)
+            return;
+        tile.add_effect_with_name('di-page-blur',
+            new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, brightness: 1, radius: C.MORPH_BLUR}));
+        tile.ease_property('@effects.di-page-blur.radius', 0, {
+            duration: C.STAGGER_MS,
+            mode: C.EASE_SLIDE,
+            onStopped: () => {
+                if (this._pageTile === tile)
+                    this._dropPageBlur(tile);
+            },
+        });
+    }
+
+    _dropPageBlur(tile) {
+        if (tile.get_effect('di-page-blur')) {
+            tile.remove_transition('@effects.di-page-blur.radius');
+            tile.remove_effect_by_name('di-page-blur');
+        }
+    }
+
+    /** Put the visible tiles in their cells (lib/bento.js). Hidden ones take no space. */
+    _placeGrid() {
+        const tiles = this._gridTiles;
+        if (!tiles || !this._gridRow)
+            return;
+        const visible = [...tiles].filter(([, a]) => a.visible).map(([id]) => id);
+        const lm = this._gridRow.layout_manager;
+        let rows = 1;
+        for (const c of placeTiles(this._layout, visible)) {
+            lm.get_child_meta(this._gridRow, tiles.get(c.id))?.set({left_attach: c.col, top_attach: c.row,
+                width: c.w, height: c.h});
+            rows = Math.max(rows, c.row + c.h);
+        }
+        if (this._pageTile) {   // the page covers its column from top to bottom
+            lm.get_child_meta(this._gridRow, this._pageTile)?.set({height: rows});
+            // ... and while it is open the tile beside it (the clock) reaches the bottom too
+            if (this._pageOpenId) {
+                const col = this._layout.pageArea.col;
+                for (const [, actor] of tiles) {
+                    const meta = lm.get_child_meta(this._gridRow, actor);
+                    if (actor.visible && meta.left_attach + meta.width === col &&
+                        meta.top_attach === 0)
+                        meta.height = rows;
+                }
+            }
+        }
     }
 
     _focusModule(module) {
@@ -1641,7 +2022,7 @@ export class Island {
                 actor.hide();
             }
             // header (big clock) and tiles hide too, for a clean page
-            for (const row of [this._headerRow, this._tilesRow]) {
+            for (const row of [this._headerRow, this._tilesRow, this._gridRow]) {
                 if (!this._focusHidden.has(row)) {
                     this._focusHidden.set(row, row.visible);
                     row.hide();
@@ -1721,6 +2102,13 @@ export class Island {
         this._pages?.destroy();
         this._pages = null;
         this._expandedActors.clear();
+        this._gridTiles = null;
+        this._pageUnsub?.();
+        this._pageUnsub = null;
+        this._pageTile = this._pageBack = null;
+        this._morph = this._morphLayer = this._gridHost = this._morphFrom = null;
+        this._pageOpenId = null;
+        this._pageActors = null;
         this._focusHidden = null;
         this._compactModules = [];
         this._history.clear();
@@ -1745,7 +2133,7 @@ export class Island {
         this.actor = null;
         this._root = this._bg = this._content = this._rim = this._shadow = null;
         this._compactBox = this._compactRow = this._placeholder = null;
-        this._expandedBox = this._expandedInner = this._headerRow = this._tilesRow = this._mainRow = this._bannerRow = null;
+        this._expandedBox = this._expandedInner = this._headerRow = this._tilesRow = this._mainRow = this._bannerRow = this._gridRow = null;
         this._activityButton = null;
         this._activityBox = this._activityInner = null;
         this._cancellable = null;

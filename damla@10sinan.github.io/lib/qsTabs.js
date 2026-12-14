@@ -1,24 +1,10 @@
-// Pure logic of the Quick Settings tabs (no St): which tabs show, tab titles,
-// battery time and keep-awake labels. Tested with `gjs -m tests/qstabs.test.js`.
+// Pure logic of the Quick Settings pages (no St): page titles, battery time and
+// keep-awake labels. Tested with `gjs -m tests/qstabs.test.js`.
 import {_, _f} from './i18n.js';
 
-/** Every tab id, in bar order. 'general' is the first screen and always present. */
-export const TAB_ORDER = ['general', 'network', 'sound', 'system', 'clipboard'];
-
-/** @param {string[]} pageIds registered pages @returns {string[]} 'general' + known pages, in TAB_ORDER */
-export function visibleTabs(pageIds) {
-    const have = new Set(pageIds);
-    return TAB_ORDER.filter(id => id === 'general' || have.has(id));
-}
-
-/** The bar only shows when there is somewhere to go. */
-export function showTabBar(tabs) {
-    return tabs.length > 1;
-}
-
-export function tabTitle(id) {
+/** Title of a page opened from a tile (shown beside the back button). */
+export function pageTitle(id) {
     return {
-        general: _('General'),
         network: _('Network'),
         sound: _('Sound'),
         system: _('System'),

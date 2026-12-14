@@ -1,6 +1,6 @@
-// Volume + brightness sliders (GNOME's own Slider widget, island-styled).
-// The "Sound" tab (a page in ctx.pages) repeats the volume slider and adds the
-// sound output chooser and the per-app volumes (audio.js / mixer.js sections).
+// Volume + brightness: two tall fill tiles on the bento grid (lib/widgets.js FillSlider).
+// The "Sound" page (in ctx.pages, opened by the volume tile's ›) has a volume slider
+// (GNOME's own Slider), the sound output chooser and the per-app volumes (audio.js / mixer.js).
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
@@ -10,6 +10,7 @@ import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {IslandModule} from '../base.js';
 import {_} from '../../lib/i18n.js';
+import {FillSlider} from '../../lib/widgets.js';
 import AudioSection from './audio.js';
 import MixerSection from './mixer.js';
 
@@ -87,25 +88,32 @@ export default class SlidersModule extends IslandModule {
         return {row: this._row(mute, slider, pct), slider, icon, pct};
     }
 
-    buildExpanded() {
-        const box = new St.BoxLayout({style_class: 'di-sliders', orientation: Clutter.Orientation.VERTICAL});
-
-        const vol = this._volumeRow();
-        this._volSlider = vol.slider;
-        this._volIcon = vol.icon;
-        this._volPct = vol.pct;
-        box.add_child(vol.row);
-
-        // brightness (only with a controllable backlight)
-        const light = new St.Button({style_class: 'di-icon-button', can_focus: false,
-            child: new St.Icon({icon_name: 'display-brightness-symbolic', icon_size: 16})});
-        this._lightSlider = this._slider(v => {
-            if (this._scale)
-                this._scale.value = v;
+    /** Two tall fill tiles (design R5): volume (› opens the Sound page) and brightness. */
+    buildTiles() {
+        const hold = v => this.ctx?.holdOpen?.(v);
+        this._vol = new FillSlider({
+            iconName: 'audio-volume-high-symbolic',
+            onDrag: hold,
+            onChange: v => {
+                const s = this._stream;
+                if (!s)
+                    return;
+                s.volume = v * this._control.get_vol_max_norm();
+                if (s.is_muted && v > 0)
+                    s.change_is_muted(false);
+                s.push_volume();
+            },
+            more: {name: _('Sound'), onClick: () => this.ctx?.pages?.open('sound')},
         });
-        this._lightPct = new St.Label({style_class: 'di-slider-pct', y_align: Clutter.ActorAlign.CENTER});
-        this._lightRow = this._row(light, this._lightSlider, this._lightPct);
-        box.add_child(this._lightRow);
+        // brightness (only with a controllable backlight)
+        this._light = new FillSlider({
+            iconName: 'display-brightness-symbolic',
+            onDrag: hold,
+            onChange: v => {
+                if (this._scale)
+                    this._scale.value = v;
+            },
+        });
 
         this.ctx?.pages?.register({
             id: 'sound',
@@ -115,13 +123,13 @@ export default class SlidersModule extends IslandModule {
             },
         });
 
-        box.connect('destroy', () => {
+        this._vol.actor.connect('destroy', () => {
             this.ctx?.pages?.unregister('sound');
-            this._volSlider = this._lightSlider = null;
+            this._vol = this._light = null;
         });
         this._bindStream();
         this._bindScale();
-        return box;
+        return {volume: this._vol.actor, brightness: this._light.actor};
     }
 
     // ------------------------------------------------------------ sound page
@@ -153,12 +161,12 @@ export default class SlidersModule extends IslandModule {
     }
 
     _syncVolume() {
-        if (!this._volSlider)
+        if (!this._vol)
             return;
         const s = this._stream;
         const frac = s ? Math.min(1, s.volume / this._control.get_vol_max_norm()) : 0;
         const muted = !s || s.is_muted;
-        const rows = [{slider: this._volSlider, icon: this._volIcon, pct: this._volPct}, this._pageVol].filter(Boolean);
+        const rows = [{slider: this._vol, icon: this._vol.icon, pct: this._vol.label}, this._pageVol].filter(Boolean);
         this._syncing = true;
         for (const r of rows) {
             r.slider.value = muted ? 0 : frac;
@@ -177,15 +185,15 @@ export default class SlidersModule extends IslandModule {
     }
 
     _syncLight() {
-        if (!this._lightSlider)
+        if (!this._light)
             return;
-        this._lightRow.visible = !!this._scale;
+        this._light.actor.visible = !!this._scale;
         if (!this._scale)
             return;
         this._syncing = true;
-        this._lightSlider.value = this._scale.value;
+        this._light.value = this._scale.value;
         this._syncing = false;
-        this._lightPct.text = `${Math.round(this._scale.value * 100)}%`;
+        this._light.label.text = `${Math.round(this._scale.value * 100)}%`;
     }
 
     destroy() {
@@ -203,7 +211,7 @@ export default class SlidersModule extends IslandModule {
         this._mixer?.destroy();
         this._audio = this._mixer = null;
         this._stream = this._control = this._scale = this._manager = null;
-        this._volSlider = this._lightSlider = this._pageVol = null;
+        this._vol = this._light = this._pageVol = null;
         super.destroy();
     }
 }

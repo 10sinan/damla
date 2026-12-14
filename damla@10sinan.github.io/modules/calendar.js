@@ -1,4 +1,5 @@
 // Month calendar for the centre island (replaces GNOME's calendar popover).
+// On the bento grid (design C11) a tile shows this week; a click opens the month as a page.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -31,6 +32,50 @@ export default class CalendarModule extends IslandModule {
         this._year = now.get_year();
         this._month = now.get_month();
         this._lastDay = now.get_day_of_year();
+    }
+
+    /** Bento tile: this week, today marked; a click opens the month page. */
+    buildTiles() {
+        const strip = new St.BoxLayout({style_class: 'di-week', x_expand: true});
+        this._weekDays = [];
+        for (let i = 0; i < 7; i++) {
+            const col = new St.BoxLayout({style_class: 'di-week-day', orientation: Clutter.Orientation.VERTICAL,
+                x_expand: true});
+            const name = new St.Label({style_class: 'di-week-name', x_align: Clutter.ActorAlign.CENTER});
+            const num = new St.Label({style_class: 'di-week-num', x_align: Clutter.ActorAlign.CENTER});
+            col.add_child(name);
+            col.add_child(num);
+            strip.add_child(col);
+            this._weekDays.push({col, name, num});
+        }
+        const tile = new St.Button({style_class: 'di-week-tile', child: strip, can_focus: false,
+            accessible_name: monthTitle(this._year, this._month)});
+        tile.connect('clicked', () => this.ctx?.pages?.open('calendar'));
+        tile.connect('destroy', () => {
+            this._weekDays = null;
+        });
+        this._renderWeek();
+        return {calendar: tile};
+    }
+
+    _renderWeek() {
+        if (!this._weekDays)
+            return;
+        const now = today();
+        const back = (now.get_day_of_week() % 7 - this._weekStart + 7) % 7;
+        const start = now.add_days(-back);
+        this._weekDays.forEach(({col, name, num}, i) => {
+            const d = start.add_days(i);
+            name.text = weekdayMin(d.get_day_of_week() % 7);
+            num.text = String(d.get_day_of_month());
+            if (sameDay(d, now)) {
+                col.add_style_class_name('di-week-today');
+                col.set_style(`background-color: ${this.accent};`);
+            } else {
+                col.remove_style_class_name('di-week-today');
+                col.set_style(null);
+            }
+        });
     }
 
     buildExpanded() {
@@ -135,6 +180,7 @@ export default class CalendarModule extends IslandModule {
         // Always open on the current month.
         this._resetMonth();
         this._render();
+        this._renderWeek();
     }
 
     async tick() {
@@ -142,11 +188,12 @@ export default class CalendarModule extends IslandModule {
         if (day !== this._lastDay) {   // midnight
             this._lastDay = day;
             this._render();
+            this._renderWeek();
         }
     }
 
     destroy() {
-        this._cells = null;
+        this._cells = this._weekDays = null;
         this._title = null;
         super.destroy();
     }

@@ -62,32 +62,42 @@ export default class SystemModule extends IslandModule {
         fn();
     }
 
-    buildExpanded() {
-        const box = new St.BoxLayout({style_class: 'di-system', orientation: Clutter.Orientation.VERTICAL});
+    /**
+     * Bento tiles (design R5): the battery as an accent tile (opens the System page)
+     * and screenshot / settings / lock / power off (⏻ opens the System page).
+     */
+    buildTiles() {
         const openSystem = () => this.ctx?.pages?.open('system');
 
-        const row = new St.BoxLayout({style_class: 'di-system-row'});
-        this._batBox = new St.BoxLayout({style_class: 'di-battery', y_align: Clutter.ActorAlign.CENTER});
-        this._batIcon = new St.Icon({icon_size: 16, icon_name: 'battery-level-50-symbolic'});
-        this._batLabel = new St.Label({style_class: 'di-battery-label', y_align: Clutter.ActorAlign.CENTER});
-        this._batBox.add_child(this._batIcon);
-        this._batBox.add_child(this._batLabel);
-        const batButton = new St.Button({style_class: 'di-battery-button', child: this._batBox, can_focus: false,
-            visible: !!this._bat, accessible_name: _('System'), x_align: Clutter.ActorAlign.START});
-        batButton.connect('clicked', openSystem);
-        row.add_child(batButton);
-        row.add_child(new St.Widget({x_expand: true}));
+        const bat = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        const head = new St.BoxLayout({style_class: 'di-battery'});
+        this._batIcon = new St.Icon({icon_size: 14, icon_name: 'battery-level-50-symbolic'});
+        head.add_child(this._batIcon);
+        head.add_child(new St.Label({style_class: 'di-title', text: _('Battery'), x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER}));
+        this._batLabel = new St.Label({style_class: 'di-value', text: '–'});
+        this._batSub = new St.Label({style_class: 'di-sub', text: '', natural_width: 0, min_width: 0});
+        for (const a of [head, this._batLabel, this._batSub])
+            bat.add_child(a);
+        this._batTile = new St.Button({style_class: 'di-qs-battery-tile di-tile-accent', child: bat, can_focus: false,
+            visible: !!this._bat, accessible_name: _('System')});
+        this._batTile.connect('clicked', openSystem);
+        pressFeedback(this._batTile);
 
+        const row = new St.BoxLayout({style_class: 'di-system-row di-qs-actions'});
         const a = this._actions;
-        row.add_child(this._iconButton('screenshooter-symbolic', _('Screenshot'),
+        const add = b => {
+            b.set({x_expand: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+            row.add_child(b);
+        };
+        add(this._iconButton('screenshooter-symbolic', _('Screenshot'),
             () => this._run(() => a.activateScreenshotUI())));
-        row.add_child(this._iconButton('org.gnome.Settings-symbolic', _('Settings'),
+        add(this._iconButton('org.gnome.Settings-symbolic', _('Settings'),
             () => this._run(() => Shell.AppSystem.get_default().lookup_app('org.gnome.Settings.desktop')?.activate())));
-        row.add_child(this._iconButton('system-lock-screen-symbolic', _('Lock'),
+        add(this._iconButton('system-lock-screen-symbolic', _('Lock'),
             () => this._run(() => a.activateLockScreen())));
         this._powerButton = this._iconButton('system-shutdown-symbolic', _('Power'), openSystem);
-        row.add_child(this._powerButton);
-        box.add_child(row);
+        add(this._powerButton);
 
         this.ctx?.pages?.register({
             id: 'system',
@@ -95,12 +105,12 @@ export default class SystemModule extends IslandModule {
             onClose: () => this._dropSystemPage(),
         });
 
-        box.connect('destroy', () => {
+        row.connect('destroy', () => {
             this.ctx?.pages?.unregister('system');
-            this._batBox = this._batIcon = this._batLabel = this._powerButton = null;
+            this._batTile = this._batIcon = this._batLabel = this._batSub = this._powerButton = null;
         });
         this.tick().catch(() => {});
-        return box;
+        return {battery: this._batTile, actions: row};
     }
 
     // ------------------------------------------------------------ system page
@@ -160,7 +170,7 @@ export default class SystemModule extends IslandModule {
         this._batPageIcon = new St.Icon({icon_size: 18, icon_name: 'battery-level-50-symbolic'});
         const col = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
             y_align: Clutter.ActorAlign.CENTER});
-        this._batPageLabel = new St.Label({style_class: 'di-page-row-name', text: this._batLabel?.text ?? ''});
+        this._batPageLabel = new St.Label({style_class: 'di-page-row-name', text: this._batText ?? ''});
         this._batTimeLabel = new St.Label({style_class: 'di-page-row-status', text: ''});
         for (const l of [this._batPageLabel, this._batTimeLabel])
             l.set({natural_width: 0, min_width: 0});
@@ -223,22 +233,29 @@ export default class SystemModule extends IslandModule {
         const note = charging ? _('charging') : status === 'Full' ? _('full')
             : status === 'Not charging' ? _('plugged in') : '';
         const text = note ? `${pct}% · ${note}` : `${pct}%`;
-        if (this._batLabel.text !== text)
-            this._batLabel.text = text;
+        this._batText = text;   // the System page's first frame
+        if (this._batLabel.text !== `${pct}%`)
+            this._batLabel.text = `${pct}%`;
         this._batIcon.icon_name = batteryIcon(pct, charging || status === 'Not charging' || status === 'Full');
 
-        if (!this._pageOpen || !this._batPageLabel)
-            return;
-        this._batPageLabel.text = text;
-        this._batPageIcon.icon_name = this._batIcon.icon_name;
         // a missing file reads as null: firstNumber skips it (charge_* batteries have no energy_*)
         const num = async names => firstNumber(
             await Promise.all(names.map(n => tryReadText(`${this._bat}/${n}`, this.cancellable))));
         const energy = await num(['energy_now', 'charge_now']);
         const full = await num(['energy_full', 'charge_full']);
         const power = Math.abs(await num(['power_now', 'current_now']));
+        const time = batteryTimeText(status, batteryTimeLeft({status, energyNow: energy, energyFull: full, powerNow: power}));
+        // the tile: "35 min to full" when known, else "charging" / "plugged in"
+        const sub = time || note;
+        if (this._batSub && this._batSub.text !== sub)
+            this._batSub.text = sub;
+
+        if (!this._pageOpen || !this._batPageLabel)
+            return;
+        this._batPageLabel.text = text;
+        this._batPageIcon.icon_name = this._batIcon.icon_name;
         if (this._batTimeLabel)
-            this._batTimeLabel.text = batteryTimeText(status, batteryTimeLeft({status, energyNow: energy, energyFull: full, powerNow: power}));
+            this._batTimeLabel.text = time;
     }
 
     destroy() {
@@ -248,7 +265,7 @@ export default class SystemModule extends IslandModule {
         this._unsubCaffeine?.();
         this._power = this._caffeine = this._unsubPower = this._unsubCaffeine = null;
         this._dropSystemPage();
-        this._batBox = this._batIcon = this._batLabel = this._powerButton = null;
+        this._batTile = this._batIcon = this._batLabel = this._batSub = this._powerButton = null;
         super.destroy();
     }
 }

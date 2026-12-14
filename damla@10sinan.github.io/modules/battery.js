@@ -35,6 +35,7 @@ export default class BatteryModule extends IslandModule {
 
     buildExpanded() {
         this._tile = new Meter({accent: this.accent, title: 'BAT'});
+        this._tile.actor.add_style_class_name('di-tile-accent');
         return this._tile.actor;
     }
 

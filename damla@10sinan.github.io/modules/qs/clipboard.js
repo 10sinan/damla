@@ -6,7 +6,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {IslandModule} from '../base.js';
-import {_} from '../../lib/i18n.js';
+import {_, _f} from '../../lib/i18n.js';
 
 function ago(ms) {
     const s = Math.floor((Date.now() - ms) / 1000);
@@ -27,7 +27,33 @@ export default class ClipboardModule extends IslandModule {
         this._unsub = this._store?.onChange(() => this._rebuild());
     }
 
-    buildExpanded() {
+    /** Bento tile (design R5): opens the clipboard page. */
+    buildTiles() {
+        this._registerPage();
+        const box = new St.BoxLayout({style_class: 'di-toggle-inner', x_expand: true});
+        box.add_child(new St.Icon({icon_name: 'edit-paste-symbolic', icon_size: 16, y_align: Clutter.ActorAlign.CENTER}));
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        text.add_child(new St.Label({style_class: 'di-toggle-title', text: _('Clipboard')}));
+        this._tileSub = new St.Label({style_class: 'di-toggle-sub', text: '', natural_width: 0, min_width: 0});
+        text.add_child(this._tileSub);
+        box.add_child(text);
+        const tile = new St.Button({style_class: 'di-qs-clip-tile', child: box, can_focus: false,
+            accessible_name: _('Clipboard')});
+        tile.connect('clicked', () => this.ctx?.pages?.open('clipboard'));
+        tile.connect('destroy', () => {
+            this._tileSub = null;
+        });
+        this._syncTile();
+        return {clipboard: tile};
+    }
+
+    _syncTile() {
+        if (this._tileSub)
+            this._tileSub.text = _f('%s copies', this._store?.items.length ?? 0);
+    }
+
+    _registerPage() {
         this.ctx?.pages?.register({
             id: 'clipboard',
             build: host => host.add_child(this._buildList()),
@@ -35,7 +61,6 @@ export default class ClipboardModule extends IslandModule {
                 this._list = this._scroll = this._clear = null;   // the host destroys the actors
             },
         });
-        return null;
     }
 
     _buildList() {
@@ -61,6 +86,7 @@ export default class ClipboardModule extends IslandModule {
     }
 
     _rebuild() {
+        this._syncTile();
         if (!this._list)
             return;
         this._list.destroy_all_children();

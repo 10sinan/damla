@@ -71,6 +71,45 @@ export default class NotificationListModule extends IslandModule {
             .sort((a, b) => (b.datetime?.to_unix() ?? 0) - (a.datetime?.to_unix() ?? 0));
     }
 
+    /** Bento tile (design C11): the latest notification and how many more; a click opens the list. */
+    buildTiles() {
+        const box = new St.BoxLayout({style_class: 'di-toggle-inner', x_expand: true});
+        this._tileIcon = new St.Icon({style_class: 'di-notif-tile-icon', icon_size: 18, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        this._tileApp = new St.Label({style_class: 'di-toggle-title', natural_width: 0, min_width: 0});
+        this._tileText = new St.Label({style_class: 'di-toggle-sub', natural_width: 0, min_width: 0});
+        text.add_child(this._tileApp);
+        text.add_child(this._tileText);
+        this._tileMore = new St.Label({style_class: 'di-notif-tile-more', y_align: Clutter.ActorAlign.CENTER});
+        box.add_child(this._tileIcon);
+        box.add_child(text);
+        box.add_child(this._tileMore);
+        const tile = new St.Button({style_class: 'di-notif-tile', child: box, can_focus: false,
+            accessible_name: _('NOTIFICATIONS')});
+        tile.connect('clicked', () => this.ctx?.pages?.open('notifications'));
+        tile.connect('destroy', () => {
+            this._tileIcon = this._tileApp = this._tileText = this._tileMore = null;
+        });
+        this._renderTile();
+        return {notifications: tile};
+    }
+
+    _renderTile() {
+        if (!this._tileApp)
+            return;
+        const all = this._notifications();
+        const n = all[0];
+        this._tileIcon.gicon = n ? n.gicon ?? n.source?.icon ?? null : null;
+        if (!this._tileIcon.gicon)
+            this._tileIcon.icon_name = 'preferences-system-notifications-symbolic';
+        this._tileApp.text = n ? plain(n.source?.title) || _('Notification') : _('No notifications');
+        this._tileText.text = n ? plain(n.title) : '';
+        this._tileText.visible = !!n;
+        this._tileMore.text = all.length > 1 ? `+${all.length - 1}` : '';
+        this._tileMore.visible = all.length > 1;
+    }
+
     buildExpanded() {
         const box = new St.BoxLayout({
             style_class: 'di-notifs',
@@ -113,6 +152,7 @@ export default class NotificationListModule extends IslandModule {
     }
 
     _rebuild() {
+        this._renderTile();
         if (!this._list)
             return;
         this._list.destroy_all_children();

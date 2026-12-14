@@ -104,12 +104,8 @@ export default class TogglesModule extends IslandModule {
 
     // ------------------------------------------------------------ UI
 
-    buildExpanded() {
-        this._root = new St.BoxLayout({style_class: 'di-toggles', orientation: Clutter.Orientation.VERTICAL});
-        const heroRow = new St.BoxLayout({style_class: 'di-qs-hero-row', x_expand: true});
-        this._strip = new St.BoxLayout({style_class: 'di-qs-strip', x_expand: true});
-        this._root.add_child(heroRow);
-        this._root.add_child(this._strip);
+    /** Bento tiles (design R5): Wi-Fi and Bluetooth wide cards, the others square icon tiles. */
+    buildTiles() {
         this._heroMore = {};
 
         const openNetwork = () => this.ctx?.pages?.open('network');
@@ -129,24 +125,20 @@ export default class TogglesModule extends IslandModule {
             }),
         };
         this._heroes = [this._toggles.wifi.actor, this._toggles.bt.actor];
-        for (const h of this._heroes)
-            heroRow.add_child(h);
-        for (const k of ['dark', 'night', 'dnd', 'power', 'awake', 'airplane'])
-            this._strip.add_child(this._toggles[k].actor);
-        this._heroRow = heroRow;
 
         this._netRegistered = false;
-        this._root.connect('destroy', () => {
+        // the island destroys all tiles together
+        this._toggles.wifi.actor.connect('destroy', () => {
             this.ctx?.pages?.unregister('network');
             this._netRegistered = false;
             this._hideTip();
             this._tip?.destroy();
             this._tip = null;
-            this._root = this._strip = this._heroRow = this._toggles = this._heroes = null;
+            this._toggles = this._heroes = null;
             this._heroMore = {};
         });
         this._sync();
-        return this._root;
+        return Object.fromEntries(Object.entries(this._toggles).map(([k, t]) => [k, t.actor]));
     }
 
     /** Paints a toggle's on/off state on its icon bubble. */
@@ -218,7 +210,8 @@ export default class TogglesModule extends IslandModule {
 
     /** Small round icon in the strip; the title is its tooltip / accessible name. */
     _chip(iconName, title, onToggle) {
-        const bubble = new St.Bin({style_class: 'di-qs-chip-bubble', pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
+        const bubble = new St.Bin({style_class: 'di-qs-chip-bubble', pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         const icon = new St.Icon({icon_name: iconName, icon_size: 16});
         bubble.set_child(icon);
         const button = new St.Button({style_class: 'di-qs-chip', child: bubble, x_expand: true, can_focus: false,
@@ -324,8 +317,6 @@ export default class TogglesModule extends IslandModule {
             iconName: PP_ICONS[profile],
         });
 
-        if (this._heroRow)
-            this._heroRow.visible = this._heroes.some(h => h.visible);
         // the Network tab exists only while there is something to show on it
         const wantNet = !!(this._wifiDevice() || this._bt?.default_adapter);
         if (wantNet !== this._netRegistered) {
@@ -374,8 +365,8 @@ export default class TogglesModule extends IslandModule {
     }
 
     // ------------------------------------------------------------ network page
-    // Wi-Fi and Bluetooth, one section each, on the "Network" tab. The tab bar
-    // (modules/qs/tabs.js) hosts it and hides the other sections meanwhile.
+    // Wi-Fi and Bluetooth, one section each, on the "Network" page (opened by the
+    // cards' ›). modules/qs/tabs.js hosts it in place of the tiles.
 
     _buildNetworkPage(host) {
         this._netOpen = true;

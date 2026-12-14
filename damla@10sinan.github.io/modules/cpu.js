@@ -1,5 +1,6 @@
 import {IslandModule} from './base.js';
 import {Meter} from '../lib/widgets.js';
+import {_} from '../lib/i18n.js';
 import {readText, parseCpuStat, cpuUsage, severity} from '../lib/proc.js';
 
 export default class CpuModule extends IslandModule {
@@ -16,7 +17,10 @@ export default class CpuModule extends IslandModule {
     }
 
     buildExpanded() {
-        this._tile = new Meter({accent: this.accent, title: 'CPU'});
+        const h = this.ctx?.history;
+        this._tile = new Meter({accent: this.accent, title: 'CPU', bar: false,
+            graph: h ? {height: 64, source: () => h.series('cpu'), max: () => 1} : null});
+        this._tile.actor.add_style_class_name('di-tile-graph');
         return this._tile.actor;
     }
 
@@ -30,7 +34,7 @@ export default class CpuModule extends IslandModule {
         const text = `${Math.round(usage * 100)}%`;
         const sev = severity(usage, 0.6, 0.85);
         this._compact?.update(text, usage, sev);
-        this._tile?.update(text, usage, sev, '');
+        this._tile?.update(text, usage, sev, _('last minute'));
     }
 
     destroy() {

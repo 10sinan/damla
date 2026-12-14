@@ -12,9 +12,9 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 
 | | Panelde (kapalı) | Üstüne gelince |
 |---|---|---|
-| **Sol** (Activities'in yerine) | `CPU 8%  RAM 62%` (seçilebilir) | CPU, RAM, sıcaklık, ağ, pil, **GPU**, **disk** karoları · son 60 sn'nin **canlı CPU / RAM / ağ grafiği** · **en çok CPU ve bellek kullanan 3 uygulama** |
-| **Orta** (saatin yerine) | saat, bildirim noktası, **müzik (kapak + equalizer)** | en üstte **büyük saat + tarih** · **müzik kartı** · **takvim** (ay görünümü, ‹ › ile ay değiştir, başlığa tıkla = bugün) · **bildirim listesi** (tıkla = aç, × = kapat, Temizle) |
-| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | **sekmeler**: Genel · Ağ · Ses · Sistem (· Pano). **Genel:** ses + parlaklık kaydırıcıları, Wi-Fi ve Bluetooth kartları, simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu), pil + ekran görüntüsü, ayarlar, kilit, güç |
+| **Sol** (Activities'in yerine) | `CPU 8%  RAM 62%` (seçilebilir) | kutular: büyük **CPU** (son 60 sn'nin grafiği), RAM, sıcaklık, ağ (indirme grafiği), **GPU**, **en çok CPU ve bellek kullanan 3 uygulama**, pil, **disk**, çalışma alanları |
+| **Orta** (saatin yerine) | saat, bildirim noktası, **müzik (kapak + equalizer)** | solda **saat sütunu** (saat, gün, tarih) · sağda **müzik satırı**, **bu hafta** ve **son bildirim** · altta turuncu **Claude şeridi**. Tıklayınca sağ sütunda ayrıntı açılır: büyük müzik kartı, ay takvimi, bildirim listesi; Claude şeridinin üzerinde durunca Claude kartı |
+| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | kutular: Wi-Fi ve Bluetooth kartları, ses ve parlaklık **uzun dolgulu kutular**, Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu, pil, ekran görüntüsü / ayarlar / kilit / güç, Pano. Ayrıntı sayfaları (Ağ, Ses, Sistem, Pano) kutulardan açılır |
 
 - **Super+A:** GNOME'un Quick Settings kısayolu (varsayılan `Super+A`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+A`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
 - **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `damla-config`'ten sol island'ı kapat: `stats-enabled=false`.
@@ -29,7 +29,7 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** destekleyen her oynatıcıyla çalışır:
 
 - **Panelde:** Çalarken küçük kapak ve hareketli equalizer görünür. Müzik durunca ya da oynatıcı kapanınca kaybolur ve pill eski genişliğine döner.
-- **Üstüne gelince:** Saatin altında kart açılır. Kapakta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
+- **Üstüne gelince:** Sağ sütunun üstünde müzik satırı: kapak, başlık, sanatçı ve ⏮ ⏯ ⏭. Satıra tıklayınca sağ sütunda büyük kart açılır. Kartta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
 - **Şarkıya göre renk:** Albüm kapağından **iki ayrı renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur). Kart arka planı, ilerleme çubuğu, equalizer ve oynat düğmesi bu renklerle boyanır. Şarkı değişince renkler yumuşakça geçer, kapak çapraz solarak değişir.
 - **Hareket:** Kart açıkken ve müzik çalarken arka plandaki renkler yavaşça akar, kapağın arkasındaki parıltı ve kapak hafifçe nabız atar, equalizer çubukları (5 adet, iki renkli) oynar. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), kenarı albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner. Duraklayınca her şey durur; kart kapalıyken hiçbir animasyon çalışmaz.
 - **Şarkı değişince:** Island kısa süre (4 sn) kapak, başlık ve sanatçıyla açılır. `music-popup` ile kapatılabilir.
@@ -41,12 +41,12 @@ Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** dest
 
 **Varsayılan olarak kapalıdır** (kopyaladığın her şeyi okuduğu için). Açmak: Ayarlar → Özellikler → *Pano geçmişi* ya da `damla-config set clipboard-history true`.
 
-Açıkken sağ island'da **Pano** sekmesi çıkar ve **son 10 kopya** orada listelenir (metin ve resim; resimler küçük resimle). Bir kayda tıklayınca **panoya geri konur**, sen istediğin yere kendin yapıştırırsın (otomatik yapıştırma yok: terminalde ve bazı uygulamalarda yanlış çalışır). Liste 5-6 satırdan uzunsa tekerlekle kayar, **Temizle** hepsini siler.
+Açıkken sağ island'da **Pano** kutusu çıkar (tıklayınca Pano sayfası açılır) ve **son 10 kopya** orada listelenir (metin ve resim; resimler küçük resimle). Bir kayda tıklayınca **panoya geri konur**, sen istediğin yere kendin yapıştırırsın (otomatik yapıştırma yok: terminalde ve bazı uygulamalarda yanlış çalışır). Liste 5-6 satırdan uzunsa tekerlekle kayar, **Temizle** hepsini siler.
 
 - **Yalnızca bellekte tutulur**, diske hiçbir şey yazılmaz; oturumu ya da eklentiyi kapatınca silinir. Ayar değiştirince (island'lar yeniden kurulurken) silinmez.
 - Parola yöneticilerinin ve gizli bilgi servislerinin "bu gizli" işaretiyle (`x-kde-passwordManagerHint`, `org.freedesktop.Secret…`, `x-nspasswordmanager` vb.) kopyaladığı içerik hiç okunmaz. Bu işaret uygulamanın iyi niyetine bağlıdır: işaretlemeyen bir uygulamadan kopyalanan parola listeye girer.
 - Aynı şeyi tekrar kopyalarsan yeni satır eklenmez, üste taşınır. Çok uzun metinler 20 000 karakterde, 8 MB'tan büyük resimler hiç kaydedilmez.
-- `clipboard-history=false` (varsayılan) ile izleme tamamen durur ve Pano sekmesi kaybolur. Kurulu `gnome-clipboard` gibi bir pano eklentisiyle birlikte çalışır, ikisi birbirini etkilemez.
+- `clipboard-history=false` (varsayılan) ile izleme tamamen durur ve Pano kutusu kaybolur. Kurulu `gnome-clipboard` gibi bir pano eklentisiyle birlikte çalışır, ikisi birbirini etkilemez.
 
 ### Olay göstergeleri
 
@@ -161,7 +161,7 @@ damla-config reset                                       # hepsini varsayılana 
 | `poll-compact` / `poll-expanded` | 2000 / 1000 ms | veri yenileme aralığı |
 | `center-modules` | music, calendar, notifications | orta island içeriği (müzik kartı saatin altında, takvim/bildirimler yanyana) |
 | `center-compact-modules` | music | saatin yanında panelde görünenler |
-| `stats-modules` | cpu, ram, temp, net, battery, gpu, disk, graph, procs | sol island içeriği |
+| `stats-modules` | workspaces, cpu, ram, temp, net, battery, gpu, disk, graph, procs | sol island'da hangi kutuların olacağı (yerleri sabit; `graph` ayrı kutu değil, grafikler CPU ve ağ kutusunda) |
 | `stats-compact-modules` | cpu, ram, disk | sol pill'de panelde görünenler |
 | `events` | power, battery-low, wifi, bluetooth, privacy, thermal, memory, disk, lockkey, layout, meeting, powersaver | island'ı kısa süre açan olaylar |
 | `language` | tr | arayüz dili: `tr` (Türkçe) ya da `en` (English). Cihazın diline **bağlı değildir**; yalnızca buradan değişir |
@@ -173,7 +173,7 @@ damla-config reset                                       # hepsini varsayılana 
 | `shortcut-qs` | açık | Super+A (GNOME'un Quick Settings kısayolu) sağ island'ı açar |
 | `screenshot-preview` | açık | ekran görüntüsü küçük resmi (bildirim önizlemeye bağlı) |
 | `layout-version` | 2 | iç kullanım: eski kayıtlı listelerin otomatik taşınması |
-| `qs-modules` | sliders, toggles, clipboard, system | sağ island'da hangi bölümlerin ve sekmelerin görüneceği (sıra sabit) |
+| `qs-modules` | sliders, toggles, clipboard, system | sağ island'da hangi kutuların ve sayfaların olacağı (yerleri sabit) |
 | `show-seconds` | kapalı | island saatinde saniye |
 | `osd-enabled` | açık | ses/parlaklık göstergesi island'da |
 | `music-popup` | açık | şarkı değişince kısa önizleme |
@@ -251,14 +251,15 @@ Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirle
 
 ### Çalışma alanları, ses çıkışı, uyanık tut
 
+- **Sol island düzeni:** Kutular: büyük CPU kutusu (son bir dakikanın grafiği), RAM, sıcaklık, ağ (indirme grafiği), GPU, en çok CPU / bellek kullananlar, pil (yeşil), disk ve en altta çalışma alanları. Kapalı ya da olmayan bir kutunun (örneğin pil olmayan masaüstü) yerini bir sonraki kutu doldurur.
 - **Çalışma alanları (sol island):** Her çalışma alanı bir kart; içindeki pencereler listelenir. Pencereye tıkla → o pencereye geçer, başlığa tıkla → o çalışma alanına geçer (Activities düğmesinin yerini tutar).
-- **Ses çıkışı (sağ island, Ses sekmesi):** Birden fazla çıkış varsa (hoparlör, kulaklık, Bluetooth, HDMI) listelenir; tıklayınca varsayılan çıkış olur.
-- **Uyanık tut (sağ island):** Ekranın kararmasını ve uykuya geçmeyi engeller. Genel'deki şerit düğmesi her tıkta 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı arasında döner; Sistem sekmesinde süre doğrudan seçilir. Açıkken panelde küçük bir güneş simgesi görünür.
+- **Ses çıkışı (sağ island, Ses sayfası):** Birden fazla çıkış varsa (hoparlör, kulaklık, Bluetooth, HDMI) listelenir; tıklayınca varsayılan çıkış olur.
+- **Uyanık tut (sağ island):** Ekranın kararmasını ve uykuya geçmeyi engeller. Kare kutusu her tıkta 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı arasında döner; Sistem sayfasında süre doğrudan seçilir. Açıkken panelde küçük bir güneş simgesi görünür.
 - **Disk bildirimi:** "Büyük dosya işlemi" artık yalnızca yaklaşık 10 sn boyunca sürekli ~150 MB/s üstü disk kullanımında çıkar, 2 dakikada en fazla bir kez; biten işlem için de en az 2 GB taşınmış olmalıdır.
 
 ### Claude Code kullanımı (orta island)
 
-Orta island'da **CLAUDE** kartı: 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Varsayılan modda veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**: bu modda hiçbir şey internete gönderilmez ve giriş anahtarın okunmaz (anahtar yalnızca aşağıdaki isteğe bağlı gerçek kota açıkken okunur). Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `damla-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
+Orta island'ın altında turuncu **Claude şeridi**: token, açık ajan sayısı ve sıfırlanma saati. Üzerinde biraz durunca şerit yumuşakça sağ sütunun tamamını kaplayan **Claude kartına** dönüşür, saat sütunu aşağı uzar ve saat ortalanır (Geri düğmesi yok); fare çıkınca aynı yoldan geri döner. Kartta 5 saatlik oturumda kullanılan token ve oturumun ne zaman sıfırlanacağı. Varsayılan modda veri, bu bilgisayardaki `~/.claude/projects/**/*.jsonl` kayıtlarından **tahmin edilir**: bu modda hiçbir şey internete gönderilmez ve giriş anahtarın okunmaz (anahtar yalnızca aşağıdaki isteğe bağlı gerçek kota açıkken okunur). Anthropic planındaki kalan kotayı yerelde yayımlamadığı için "kalan" bir limite göredir: ayarlardan **Claude token limiti** (bin token) girersen kalan yüzde görünür (örn. `damla-config set claude-token-limit 20000` = 20M). Hesap yalnızca girdi + çıktı + önbellek yazma tokenlarını sayar, önbellek okumayı saymaz; resmî `/usage` ekranıyla birebir aynı değildir (Anthropic limiti farklı ağırlıklarla sayar ve yüzdeyi yerelde yayımlamaz).
 
 **Gerçek kota (isteğe bağlı, varsayılan KAPALI):** `claude-real-usage` açıksa kart, Claude Code'un `/usage` ekranındaki rakamların aynısını gösterir: **5 saat** ve **haftalık** (varsa model bazlı haftalık) satırları; her satırda turuncu çubuk, yüzde ve sıfırlanma (`4,7 sa (Per 01:30)`). Bunun için Claude Code'un `~/.claude/.credentials.json` dosyasındaki giriş anahtarı **yalnızca okunur** ve yalnızca `api.anthropic.com`'a gönderilir (yenilenmez, değiştirilmez, kaydedilmez, loglanmaz); aralık en az 1 dakikadır, island açıkken 3 dakikada bir güncellenir. Ayarlar penceresinde açarken ne okunduğunu söyleyen bir **onay penceresi** çıkar. Kapanma kuralları:
 
@@ -294,14 +295,14 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 ### Sağ island
 
-Üstte sekmeler var: **Genel · Ağ · Ses · Sistem** ve pano geçmişi açıksa **Pano**. Island her açıldığında Genel'den başlar; bir sekme açıkken Genel'in bölümleri gizlenir, sekme içeriği sağdan kayarak gelir.
+Kutulu düzen, sekme yok. Island her açıldığında kutularla başlar; bir ayrıntı sayfası açılınca kutuların yerini alır, sol üstteki **‹ Geri** kutulara döner.
 
-- **Genel:** ses ve parlaklık kaydırıcıları; Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa yapar, **›** Ağ sekmesini açar); tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut; Uçak modu yalnızca GNOME gösterdiğinde); en altta pil ile ekran görüntüsü, ayarlar, kilit ve **⏻**. Pil ve ⏻ Sistem sekmesini açar.
+- **Kutular:** Wi-Fi ve Bluetooth geniş kartlar (karta tıklamak aç/kapa yapar, **›** Ağ sayfasını açar); ses ve parlaklık iki uzun kutu: kutunun içinde yukarı/aşağı sürükle ya da tekerleği çevir, dolgu değeri gösterir, sesin **›** düğmesi Ses sayfasını açar (parlaklık yalnızca ayarlanabilir ekranda); Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut ve (GNOME gösterdiğinde) Uçak modu kare kutular, üzerine gelince adı görünür; yeşil pil kutusu (yüzde ve dolmasına/bitmesine kalan süre) ve **⏻** Sistem sayfasını açar; pano geçmişi açıksa Pano kutusu. Olmayan bir kutunun (pil, parlaklık, Bluetooth) yerini diğerleri doldurur.
 - **Ağ:** Wi-Fi ve Bluetooth tek sayfada, her biri kendi aç/kapa anahtarıyla: "Bağlı ağ / Diğer ağlar" ve "Bağlı / Cihazlarım" bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, her bölümün altında "Diğer ayarlar…".
 - **Ses:** ses kaydırıcısı, ses çıkışı seçimi ve uygulama başına ses.
 - **Sistem:** güç modu (Tasarruf / Dengeli / Performans; power-profiles-daemon yoksa gizli), uyanık tut süresi (Kapalı / 30 dk / 1 sa / 3 sa / Sürekli), pil (yüzde, durum, dolmasına ya da bitmesine kalan süre) ve Uyku / Yeniden başlat / Kapat / Oturumu kapat.
 
-`qs-modules` ayarı hangi bölümlerin ve sekmelerin görüneceğini belirler, sıralarını değil: `toggles` Genel'deki kartları ve Ağ sekmesini, `sliders` kaydırıcıları ve Ses sekmesini, `system` alt satırı ve Sistem sekmesini getirir.
+`qs-modules` ayarı hangi kutuların ve sayfaların olacağını belirler, sıralarını değil: `toggles` Wi-Fi / Bluetooth ve kare kutuları ile Ağ sayfasını, `sliders` ses ve parlaklık kutularını ile Ses sayfasını, `system` pil ve düğme kutularını ile Sistem sayfasını, `clipboard` Pano kutusunu ve sayfasını getirir.
 
 ### Claude Code bildirimleri
 
@@ -339,7 +340,7 @@ Kurulum: `damla-config claude-hooks install` ve `damla-config set claude-permiss
 
 ### Uygulama başına ses
 
-Sağ island'ın **Ses** sekmesinde, ses çalan her uygulama (tarayıcı, Spotify, Discord...) için ayrı kaydırıcı; simgeye tıklayınca o uygulama sessize alınır. Ses çalan uygulama yoksa bu bölüm görünmez.
+Sağ island'ın **Ses** sayfasında, ses çalan her uygulama (tarayıcı, Spotify, Discord...) için ayrı kaydırıcı; simgeye tıklayınca o uygulama sessize alınır. Ses çalan uygulama yoksa bu bölüm görünmez.
 
 ### Pil simgesi
 
@@ -514,7 +515,7 @@ tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendin
 - OSD ve bildirimin arka arkaya iki kez doğru görünmesi
 - kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+A ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
 - müzik: oynatıcının bulunması, kapaktan renk, Next / PlayPause / konum atlama, şarkı değişince önizleme, oynatıcı kapanınca pill'in eski haline dönmesi (sahte MPRIS oynatıcıyla)
-- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sekmeler (Genel, Ağ, Ses, Sistem, Pano), kartlar, simge şeridi, kaydırıcılar
+- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde kutular, dolgulu kaydırıcı, kutulardan açılan sayfalar ve geri düğmesi; orta panelde saat sütunu, hafta, son bildirim, Claude şeridi ve sağ sütun sayfaları
 - kaydırıcı sürüklenirken island'ın açık kalması
 - özellikler kapatılınca ve `disable` sonrasında GNOME'un kendi OSD'sine ve bildirim balonuna dönülmesi
 

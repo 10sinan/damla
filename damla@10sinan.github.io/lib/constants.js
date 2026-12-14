@@ -99,6 +99,8 @@ export const STAGGER_RISE = 10;        // px each row rises from
 
 export const EASE_FADE = Clutter.AnimationMode.EASE_OUT_QUAD;
 export const EASE_SLIDE = Clutter.AnimationMode.EASE_OUT_CUBIC;
+export const EASE_MORPH = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
+export const PAGE_MORPH_MS = 420;   // a hover page (Claude) growing out of its tile, and back
 export const EASE_POP = Clutter.AnimationMode.EASE_OUT_BACK;
 export const EASE_LEAVE = Clutter.AnimationMode.EASE_IN_QUAD;
 export const EASE_LOOP = Clutter.AnimationMode.EASE_IN_OUT_SINE;

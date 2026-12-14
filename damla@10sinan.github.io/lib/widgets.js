@@ -3,6 +3,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import {Graph} from './graph.js';
 import {BAR_W_COMPACT, BAR_W_TILE, EASE_FADE, EASE_POP, EASE_SLIDE, GLIDE_MS, PRESS_MS, SNAP_MS} from './constants.js';
 
 const DEFAULT_ACCENT = '#5ee6b5';
@@ -94,7 +95,11 @@ export class LevelBar {
  * Options: {title, compact, bar (default true), accent}
  */
 export class Meter {
-    constructor({title, compact = false, bar = true, accent = DEFAULT_ACCENT}) {
+    /**
+     * @param {object} [o.graph]  tiles only: a live graph under the value
+     *                            ({source, max, color?, height}, see lib/graph.js)
+     */
+    constructor({title, compact = false, bar = true, accent = DEFAULT_ACCENT, graph = null}) {
         this._dead = false;
 
         this.actor = new St.BoxLayout({
@@ -133,6 +138,12 @@ export class Meter {
             this.actor.add_child(this._value);
             if (this._bar)
                 this.actor.add_child(this._bar.actor);
+            if (graph) {
+                this._graph = new Graph({width: 40, height: graph.height, color: graph.color ?? accent,
+                    source: graph.source, max: graph.max});
+                this._graph.actor.set({x_expand: true, y_expand: true});
+                this.actor.add_child(this._graph.actor);
+            }
             this._sub = new St.Label({style_class: 'di-sub', text: ''});
             this.actor.add_child(this._sub);
         }
@@ -157,6 +168,7 @@ export class Meter {
         if (this._value.text !== valueText)
             this._value.text = valueText;
         this._bar?.set(fraction, sev);
+        this._graph?.redraw();
         if (this._sub && subText !== null && this._sub.text !== subText)
             this._sub.text = subText;
     }
@@ -164,5 +176,130 @@ export class Meter {
     setTitle(text) {
         if (!this._dead && this._title.text !== text)
             this._title.text = text;
+    }
+}
+
+/**
+ * Tall tile that is its own slider (bento quick settings: volume, brightness):
+ * the fill rises from the bottom to the value, the percentage sits on top and
+ * the icon at the bottom. Drag or scroll on it to change the value.
+ */
+export class FillSlider {
+    /**
+     * @param {object} o
+     * @param {string} o.iconName
+     * @param {(v: number) => void} o.onChange   only for the user's changes, not for `value =`
+     * @param {(dragging: boolean) => void} [o.onDrag]
+     * @param {{name: string, onClick: () => void}} [o.more]  small › button at the top right
+     */
+    constructor({iconName, onChange, onDrag = null, more = null}) {
+        this._onChange = onChange;
+        this._onDrag = onDrag;
+        this._value = 0;
+        this.actor = new St.Widget({style_class: 'di-fill-tile', reactive: true, clip_to_allocation: true,
+            layout_manager: new Clutter.BinLayout()});
+        this.track = this.actor;
+        this.fill = new St.Widget({style_class: 'di-fill', x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.END, height: 0});
+        this.icon = new St.Icon({style_class: 'di-fill-icon', icon_name: iconName, icon_size: 16,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.END});
+        const top = new St.BoxLayout({style_class: 'di-fill-top', x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.START});
+        this.label = new St.Label({style_class: 'di-fill-label', text: '', x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        top.add_child(this.label);
+        this.more = null;
+        if (more) {
+            this.more = new St.Button({style_class: 'di-fill-more', can_focus: false, accessible_name: more.name,
+                child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 12})});
+            this.more.connect('clicked', () => more.onClick());
+            top.add_child(this.more);
+        }
+        for (const a of [this.fill, this.icon, top]) {
+            a.set({x_expand: true, y_expand: true});   // BinLayout aligns expanding children only
+            this.actor.add_child(a);
+        }
+
+        this.actor.connect('notify::height', () => this._paint());
+        this.actor.connect('button-press-event', (_a, e) => {
+            if (e.get_button() !== Clutter.BUTTON_PRIMARY)
+                return Clutter.EVENT_PROPAGATE;
+            this._grab = global.stage.grab(this.actor);
+            this._onDrag?.(true);
+            this._dragTo(e.get_coords()[1]);
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('motion-event', (_a, e) => {
+            if (!this._grab)
+                return Clutter.EVENT_PROPAGATE;
+            this._dragTo(e.get_coords()[1]);
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('button-release-event', () => {
+            if (!this._grab)
+                return Clutter.EVENT_PROPAGATE;
+            this._endDrag();
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('scroll-event', (_a, e) => {
+            const dir = e.get_scroll_direction();
+            const step = dir === Clutter.ScrollDirection.UP ? 0.05
+                : dir === Clutter.ScrollDirection.DOWN ? -0.05
+                : dir === Clutter.ScrollDirection.SMOOTH ? -e.get_scroll_delta()[1] * 0.05 : 0;
+            if (step)
+                this._userSet(this._value + step);
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('destroy', () => this._endDrag());
+    }
+
+    get value() {
+        return this._value;
+    }
+
+    /** Set from outside (the real volume changed): no onChange. */
+    set value(v) {
+        this._value = Math.min(1, Math.max(0, Number(v) || 0));
+        this._paint();
+    }
+
+    _dragTo(stageY) {
+        const [, ty] = this.track.get_transformed_position();
+        const h = this.track.height;
+        if (h > 0)
+            this._userSet(1 - (stageY - ty) / h);
+    }
+
+    _userSet(v) {
+        const before = this._value;
+        this.value = v;
+        if (this._value !== before)
+            this._onChange?.(this._value);
+    }
+
+    _endDrag() {
+        if (!this._grab)
+            return;
+        this._grab.dismiss();
+        this._grab = null;
+        this._onDrag?.(false);
+    }
+
+    _paint() {
+        if (!this.actor.get_stage())
+            return;   // sizes are unknown off stage; notify::height paints it once placed
+        const h = Math.round(this._value * this.track.height);
+        if (this.fill.height !== h)
+            this.fill.height = h;
+        // the icon sits on the fill once the fill reaches it
+        if (h > 30)
+            this.icon.add_style_class_name('di-fill-icon-on');
+        else
+            this.icon.remove_style_class_name('di-fill-icon-on');
+        // ... and the percentage at the top once the fill gets there
+        if (this._value > 0.8)
+            this.actor.add_style_class_name('di-fill-full');
+        else
+            this.actor.remove_style_class_name('di-fill-full');
     }
 }

@@ -10,6 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {Island} from './lib/island.js';
+import {CENTER_LAYOUT, QS_LAYOUT, STATS_LAYOUT} from './lib/bento.js';
 import {OsdRouter} from './lib/osd.js';
 import {NotificationPreview} from './lib/notifications.js';
 import {EventHub} from './lib/events.js';
@@ -304,7 +305,8 @@ export default class DamlaExtension extends Extension {
                     registry: CENTER_MODULES,
                     compactIds: cfg.centerCompactModules,
                     expandedIds: cfg.centerModules,
-                    mainOrientation: 'horizontal',   // calendar | notifications side by side
+                    mainOrientation: 'horizontal',
+                    layout: CENTER_LAYOUT,           // bento tiles (design C11); pages over the right column (D2)
                     growOnly: true,
                     config: cfg,
                     animateIn,
@@ -321,7 +323,8 @@ export default class DamlaExtension extends Extension {
                     registry: STATS_MODULES,
                     compactIds: cfg.statsCompactModules,
                     expandedIds: cfg.statsModules,
-                    mainOrientation: 'horizontal',   // graphs | top processes
+                    mainOrientation: 'horizontal',
+                    layout: STATS_LAYOUT,            // bento tiles (design L2)
                     growOnly: true,
                     config: cfg,
                     animateIn,
@@ -337,7 +340,8 @@ export default class DamlaExtension extends Extension {
                     registry: QS_MODULES,
                     compactIds: [],
                     expandedIds: cfg.qsModules,
-                    mainOrientation: 'vertical',     // sliders / toggles / system stacked
+                    mainOrientation: 'vertical',
+                    layout: QS_LAYOUT,               // bento tiles (design R5); pages replace them
                     growOnly: false,
                     config: cfg,
                     animateIn,

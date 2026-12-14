@@ -1390,34 +1390,33 @@
     color: #1a0f0b;
 }
 
-/* Quick Settings tabs (modules/qs/tabs.js) */
+/* Quick Settings page host (modules/qs/tabs.js): back button + page */
 .di-qs-tabs-root {
     spacing: 10px;
 }
 
-.di-qs-tabs {
-    spacing: 2px;
-    padding: 3px;
-    border-radius: 14px;
-    background-color: rgba(255, 255, 255, 0.06);
-}
-
-.di-qs-tab {
-    color: rgba(255, 255, 255, 0.62);
+.di-qs-back {
+    padding: 4px 10px 4px 6px;
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
     font-size: 9.5pt;
     font-weight: 600;
-    padding: 5px 0;
-    border-radius: 11px;
-    transition-duration: 160ms;
+    transition-duration: 150ms;
 }
 
-.di-qs-tab:hover {
-    color: #ffffff;
+.di-qs-back:hover {
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
-.di-qs-tab:checked {
-    color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.14);
+.di-qs-back StBoxLayout {
+    spacing: 4px;
+}
+
+.di-qs-page-title {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 9.5pt;
+    font-weight: 700;
 }
 
 .di-qs-page {
@@ -1425,13 +1424,8 @@
     min-width: 348px;
 }
 
-/* Quick Settings "General": Wi-Fi / Bluetooth cards and the icon strip */
-.di-qs-hero-row {
-    spacing: 8px;
-}
-
+/* Quick Settings tiles: Wi-Fi / Bluetooth cards and the icon chips */
 .di-qs-hero {
-    width: 170px;
     border-radius: 18px;
     background-color: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.05);
@@ -1466,14 +1460,6 @@
 .di-qs-hero-more:hover {
     background-color: rgba(255, 255, 255, 0.12);
     color: #ffffff;
-}
-
-.di-qs-strip {
-    spacing: 6px;
-    padding: 6px;
-    border-radius: 18px;
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .di-qs-chip {
@@ -1555,4 +1541,255 @@
     padding: 4px 9px;
     border-radius: 9px;
     background-color: rgba(20, 20, 20, 0.92);
+}
+
+/* ---------- bento grid (islands with a layout, lib/bento.js) ---------- */
+
+.di-bento-stats {
+    width: 620px;
+}
+
+.di-bento-tile {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-radius: 16px;
+    padding: 9px 12px;
+    min-width: 0;
+}
+
+.di-bento-tile .di-value {
+    font-size: 15pt;
+}
+
+.di-bento-tile.di-tile-graph .di-value {
+    font-size: 22pt;
+}
+
+.di-bento-tile.di-tile-accent {
+    background-gradient-direction: vertical;
+    background-color: #3ddc97;
+    background-gradient-start: #3ddc97;
+    background-gradient-end: #1f9e6a;
+}
+
+.di-bento-tile.di-tile-accent .di-title,
+.di-bento-tile.di-tile-accent .di-sub {
+    color: rgba(12, 36, 24, 0.72);
+}
+
+.di-bento-tile.di-tile-accent .di-value {
+    color: #0c2418;
+}
+
+.di-bento-tile.di-tile-accent .di-bar-track {
+    background-color: rgba(12, 36, 24, 0.18);
+}
+
+.di-bento-tile.di-procs {
+    min-width: 0;
+    spacing: 16px;
+}
+
+.di-bento-tile.di-ws {
+    background-color: transparent;
+    padding: 0;
+}
+
+.di-bento-tile .di-proc-name {
+    min-width: 0;
+    max-width: 96px;
+}
+
+.di-bento-tile .di-proc-value {
+    min-width: 46px;
+    text-align: right;
+}
+
+/* right island (design R5) */
+.di-bento-qs {
+    width: 352px;
+}
+
+.di-bento-tile.di-qs-hero,
+.di-bento-tile.di-qs-chip {
+    padding: 0;
+    min-height: 50px;
+}
+
+.di-bento-tile.di-qs-actions {
+    padding: 6px 8px;
+}
+
+.di-bento-tile.di-tile-accent .di-battery {
+    color: rgba(12, 36, 24, 0.72);
+}
+
+/* tall fill slider (lib/widgets.js FillSlider): volume, brightness */
+.di-bento-tile.di-fill-tile {
+    padding: 0;
+}
+
+.di-fill {
+    background-color: rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
+}
+
+.di-fill-top {
+    padding: 7px 6px 0 10px;
+}
+
+.di-fill-label {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 9pt;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+}
+
+.di-fill-more {
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.di-fill-more:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.di-fill-full .di-fill-label,
+.di-fill-full .di-fill-more {
+    color: #333333;
+}
+
+.di-fill-icon {
+    color: rgba(255, 255, 255, 0.85);
+    margin-bottom: 10px;
+}
+
+.di-fill-icon-on {
+    color: #333333;
+}
+
+/* centre island (design C11 + D2) */
+.di-bento-center {
+    width: 576px;
+}
+
+.di-bento-tile.di-clock-tile {
+    width: 134px;   /* + padding = 150 */
+    padding: 14px 8px;
+    spacing: 2px;
+}
+
+.di-clock-tile-time {
+    font-size: 19pt;
+    font-weight: 800;
+    font-feature-settings: "tnum";
+    color: #ffffff;
+    padding-top: 14px;
+}
+
+.di-clock-tile-day {
+    padding-top: 8px;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.di-clock-tile-date {
+    font-size: 9.5pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.di-music-tile-row {
+    spacing: 10px;
+}
+
+.di-music-tile-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    color: #ffffff;
+}
+
+.di-music-tile-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.di-week {
+    spacing: 2px;
+}
+
+.di-week-day {
+    padding: 3px 0;
+    border-radius: 10px;
+}
+
+.di-week-name {
+    font-size: 8pt;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.di-week-num {
+    font-size: 10pt;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+    color: #f2f2f2;
+}
+
+.di-week-today .di-week-name,
+.di-week-today .di-week-num {
+    color: #000000;
+}
+
+.di-notif-tile-more {
+    padding: 2px 7px;
+    border-radius: 9px;
+    background-color: rgba(255, 255, 255, 0.12);
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.di-bento-tile.di-claude-strip {
+    spacing: 12px;
+    padding: 10px 14px;
+    background-color: rgb(217, 119, 87);
+    color: #2a0f0a;
+}
+
+.di-claude-strip-title {
+    font-weight: 800;
+    font-size: 10pt;
+}
+
+.di-claude-strip-track {
+    border-radius: 2px;
+    background-color: rgba(42, 15, 10, 0.2);
+}
+
+.di-claude-strip-fill {
+    border-radius: 2px;
+    background-color: #2a0f0a;
+}
+
+.di-claude-strip-text {
+    font-size: 9.5pt;
+    font-weight: 600;
+    font-feature-settings: "tnum";
+}
+
+/* the page morph (lib/island.js _morphPage): the clock's own background is drawn by the
+   growing shape under it meanwhile */
+.di-bento-tile.di-clock-tile.di-clock-morph {
+    background-color: transparent;
+}
+
+.di-claude.di-morph-body {
+    margin-top: 0;
+}
+
+/* a page over the right column: the module's detail view */
+.di-bento-page {
+    spacing: 6px;
 }

@@ -457,6 +457,8 @@ export default class MusicModule extends IslandModule {
             this._card.visible = on;
         if (this._compact)
             this._compact.visible = on;
+        if (this._tile)
+            this._tile.visible = on;
         if (on !== was) {
             // pill width changes when the compact view appears / disappears
             this.ctx?.requestRelayout?.(true);
@@ -474,6 +476,7 @@ export default class MusicModule extends IslandModule {
         const i = this._info;
         if (!i)
             return;
+        this._renderTile();
         // On a track change (card visible) the lines slide out and the new
         // ones slide in, one after another, in the skip direction.
         const animate = slide && this.ctx?.isExpanded?.() && this._title?.mapped;
@@ -522,6 +525,13 @@ export default class MusicModule extends IslandModule {
             return;
         const playing = i.status === 'Playing';
         this._eqs().forEach(e => e.setPlaying(playing));
+        if (this._tilePlay) {
+            this._tilePlay.child.icon_name = playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+            this._tilePrev.reactive = i.canPrev;
+            this._tilePrev.opacity = i.canPrev ? 255 : 90;
+            this._tileNext.reactive = i.canNext;
+            this._tileNext.opacity = i.canNext ? 255 : 90;
+        }
         if (this._playIcon) {
             this._playIcon.icon_name = playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
             this._prev.reactive = this._prev.can_focus = i.canPrev;
@@ -666,6 +676,7 @@ export default class MusicModule extends IslandModule {
             this._poster?.add_style_class_name('empty');
         this._artDir = 0;
         this._compactCover?.set(art?.thumb ?? null);
+        this._tileCover?.set(art?.popup ?? null);
         this._popupCover?.set(art?.popup ?? null);
         this._buildBackdrop(true);
         this._accentNow = accent;
@@ -737,7 +748,10 @@ export default class MusicModule extends IslandModule {
             this._backSize = '';
             return;
         }
-        const w = Math.round(card.width), h = Math.round(card.height);
+        // the allocation, not card.width: while a relayout is queued (a page just
+        // appeared, a tile changed) .width answers the natural width instead
+        const box = card.get_allocation_box();
+        const w = Math.round(box.get_width()), h = Math.round(box.get_height());
         if (!w || !h)
             return;
         const size = `${w}x${h}`;
@@ -879,6 +893,60 @@ export default class MusicModule extends IslandModule {
         return box;
     }
 
+    /**
+     * Bento tile (centre island, design C11): cover, title / artist and the
+     * controls in one row; a click on it opens the big card as a page.
+     */
+    buildTiles() {
+        const row = new St.BoxLayout({style_class: 'di-music-tile-row', x_expand: true});
+        this._tileCover = new Cover(40, 11);
+        this._tileCover.actor.y_align = Clutter.ActorAlign.CENTER;
+        row.add_child(this._tileCover.actor);
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        this._tileTitle = ellipsized('di-toggle-title');
+        this._tileArtist = ellipsized('di-toggle-sub');
+        text.add_child(this._tileTitle);
+        text.add_child(this._tileArtist);
+        row.add_child(text);
+        const button = (iconName, onClick, size = 14) => {
+            const b = new St.Button({style_class: 'di-music-tile-btn', can_focus: false,
+                child: new St.Icon({icon_name: iconName, icon_size: size}), y_align: Clutter.ActorAlign.CENTER});
+            b.connect('clicked', onClick);
+            pressFeedback(b);
+            row.add_child(b);
+            return b;
+        };
+        this._tilePrev = button('media-skip-backward-symbolic', () => {
+            this._skipDir = -1;
+            this._call('Previous');
+        });
+        this._tilePlay = button('media-playback-start-symbolic', () => this._call('PlayPause'), 18);
+        this._tileNext = button('media-skip-forward-symbolic', () => this._call('Next'));
+        const tile = new St.Button({style_class: 'di-music-tile', child: row, can_focus: false,
+            visible: !!this._info, accessible_name: 'Music'});
+        tile.connect('clicked', () => this.ctx?.pages?.open('music'));
+        this._tile = tile;
+        tile.connect('destroy', () => {
+            this._tile = this._tileCover = this._tileTitle = this._tileArtist = null;
+            this._tilePrev = this._tilePlay = this._tileNext = null;
+        });
+        this._renderTile();
+        this._renderStatus();
+        this._tileCover.set(this._art?.popup ?? null);
+        return {music: tile};
+    }
+
+    _renderTile() {
+        const i = this._info;
+        if (!this._tile || !i)
+            return;
+        if (this._tileTitle.text !== i.title)
+            this._tileTitle.text = i.title;
+        if (this._tileArtist.text !== (i.artist || '—'))
+            this._tileArtist.text = i.artist || '—';
+    }
+
     buildExpanded() {
         // card = [backdrop: old, new (cross-fade)][row: poster | text and controls]
         const card = new St.Widget({style_class: 'di-music', layout_manager: new Clutter.BinLayout(),
@@ -899,8 +967,9 @@ export default class MusicModule extends IslandModule {
                 this._backOld.content = this._backNew.content;
                 this._backNew.opacity = 0;
             }
-            if (!this._backSize)
-                this._buildBackdrop();
+            // measured once the size settles: a page that just appeared (centre bento)
+            // may still be laid out at another width
+            this._backdropResized();
         });
 
         const row = new St.BoxLayout({style_class: 'di-music-row', x_expand: true});
