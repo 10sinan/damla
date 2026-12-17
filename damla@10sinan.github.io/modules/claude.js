@@ -125,8 +125,9 @@ export default class ClaudeUsageModule extends IslandModule {
             // details that grow in ABOVE the numbers while hovering the card (the calendar and
             // the notification list shrink to make room, so the island keeps its height):
             // the session chart, a one-line summary, then the open agents as chips
+            // clipped: while it grows in, its content must not spill over the numbers
             this._agentsBox = new St.BoxLayout({style_class: 'di-agents', orientation: Clutter.Orientation.VERTICAL,
-                x_expand: true, visible: false, opacity: 0});
+                x_expand: true, visible: false, opacity: 0, clip_to_allocation: true});
             this._outlookBox = new St.BoxLayout({style_class: 'di-claude-outlook',
                 orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: true});
             // no width of their own: the card's width comes from the numbers below (a long
@@ -170,6 +171,9 @@ export default class ClaudeUsageModule extends IslandModule {
                 this._condensed = false;
                 this.ctx?.condenseMain?.(false);
             }
+            this._warmTl?.stop();
+            this._warmTl = null;
+            this._warmth = 0;
             this._agentsBox = this._agentBadge = this._agentsList = null;
             this._outlookBox = this._outPace = this._outEnd = null;
             this._chart = this._axisStart = this._axisNow = this._axisEnd = null;
@@ -216,67 +220,134 @@ export default class ClaudeUsageModule extends IslandModule {
     }
 
     /**
-     * Open: the calendar and the notification list above shrink to one line each and the
-     * panel takes the room they free, above the numbers, so the card grows upwards and the
-     * island keeps its height. Without them (other layout) the panel grows downwards.
+     * Open: the calendar and the notification list above shrink to one line each while the
+     * panel grows into the room they free, above the numbers (lib/island.js condenseMain
+     * eases both heights together), so the card grows upwards and the island keeps its
+     * height. Without them (other layout) the panel grows downwards.
      */
     _showAgents() {
         const box = this._agentsBox;
-        if (!box || box.visible && box.opacity === 255)
+        if (!box || this._agentsOpen)
             return;
-        const freed = this.ctx?.condenseMain?.(true) ?? 0;
+        this._agentsOpen = true;
+        const freed = this.ctx?.condenseMain?.(true, box) ?? 0;
         this._condensed = freed > 0;
         this._fitPanel(freed);
+        if (!this._condensed) {
+            box.remove_transition('height');
+            box.height = -1;
+            box.show();
+        }
         this._card.add_style_class_name('di-claude-open');
+        this._warm(1);
         this._renderAgents(true);
-        box.remove_all_transitions();
-        box.show();
         this._render();   // the chart and summary are only kept up to date while the panel is open
-        box.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
+        box.remove_transition('opacity');
+        // the content comes in once the calendar has faded out
+        box.ease({opacity: 255, duration: C.FADE_IN_MS, delay: this._condensed ? C.FADE_OUT_MS : 0,
+            mode: C.EASE_FADE});
         this.ctx?.requestExpandedRelayout?.();
     }
 
-    /** Close at once: the calendar comes back in the same frame, so the island never grows on the way out. */
+    /** Close: the panel fades and shrinks while the calendar grows back (the island hides it when done). */
     _hideAgents() {
         const box = this._agentsBox;
-        if (!box || !box.visible)
+        if (!box || !this._agentsOpen)
             return;
-        box.remove_all_transitions();
-        box.opacity = 0;
-        box.hide();
+        this._agentsOpen = false;
         this._card?.remove_style_class_name('di-claude-open');
+        this._warm(0);
+        box.remove_transition('opacity');
         if (this._condensed) {
             this._condensed = false;
+            box.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE});
             this.ctx?.condenseMain?.(false);
+            return;
         }
-        this.ctx?.requestExpandedRelayout?.();
+        box.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE, onComplete: () => {
+            if (this._agentsBox !== box || this._agentsOpen)
+                return;
+            box.hide();
+            this.ctx?.requestExpandedRelayout?.();
+        }});
+    }
+
+    /** The card's orange deepens while it is open (St cannot ease a gradient: the style is set per frame). */
+    _warm(to) {
+        this._warmTl?.stop();
+        this._warmTl = null;
+        const from = this._warmth ?? 0;
+        if (from === to)
+            return;
+        if (!this._card?.mapped) {
+            this._warmth = to;
+            this._paintWarm();
+            return;
+        }
+        const tl = new Clutter.Timeline({actor: this._card, duration: C.SLIDE_IN_MS});
+        tl.set_progress_mode(C.EASE_FADE);
+        tl.connect('new-frame', () => {
+            this._warmth = from + (to - from) * tl.get_progress();
+            this._paintWarm();
+        });
+        tl.connect('completed', () => {
+            this._warmth = to;
+            this._paintWarm();
+        });
+        this._warmTl = tl;
+        tl.start();
+    }
+
+    _paintWarm() {
+        if (!this._card)
+            return;
+        const w = this._warmth ?? 0;
+        if (w <= 0) {
+            this._card.set_style(null);
+            return;
+        }
+        // closed values from .di-claude in stylesheet.css -> open values
+        const a = (closed, open) => (closed + (open - closed) * w).toFixed(3);
+        this._card.set_style(`background-gradient-start: rgba(217, 119, 87, ${a(0.26, 0.46)}); ` +
+            `background-gradient-end: rgba(217, 119, 87, ${a(0.06, 0.20)}); ` +
+            `border-color: rgba(217, 119, 87, ${a(0.38, 0.62)});`);
     }
 
     /**
-     * Panel height for `freed` px (0: no room was freed, natural height, chart at its default).
-     * The panel is given exactly the freed height (minus its margin) so the island keeps its
-     * height; the chips get their rows first and the chart fills the rest.
+     * Chip rows and chart height for `freed` px (0: no room was freed, chart at its default).
+     * The island gives the panel exactly the freed height; the chips get their rows first
+     * and the chart fills the rest.
      */
     _fitPanel(freed) {
-        const box = this._agentsBox;
         if (!(freed > 0)) {
             this._chipRowsMax = 2;
-            box.height = -1;
             this._chart.height = CHART_DEFAULT;
             return;
         }
         this._chart.height = -1;
-        const margin = box.get_theme_node().get_margin(St.Side.BOTTOM);
         this._chipRowsMax = Math.min(2, rowBudget(freed - PANEL_FIXED - CHART_MIN, CHIP_ROW_PX, 2));
-        box.height = Math.max(0, freed - margin);
     }
 
+    /** The island closed: it already put the calendar back; drop the panel at once. */
     onHidden() {
         if (this._agentsTimer) {
             GLib.source_remove(this._agentsTimer);
             this._agentsTimer = 0;
         }
-        this._hideAgents();
+        this._agentsOpen = false;
+        this._condensed = false;
+        this._card?.remove_style_class_name('di-claude-open');
+        this._warmTl?.stop();
+        this._warmTl = null;
+        this._warmth = 0;
+        this._paintWarm();
+        const box = this._agentsBox;
+        if (box) {
+            box.remove_all_transitions();
+            box.opacity = 0;
+            box.height = -1;
+            box.hide();
+        }
     }
 
     _agoText(a) {

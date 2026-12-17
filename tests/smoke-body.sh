@@ -439,7 +439,13 @@ echo "     badge: '$(ev "$CL._agentBadge.text")' visible=$(ev "$CL._agentBadge.v
 CAL="$C._modules.find(m => m.constructor.id === 'calendar')"
 NL="$C._modules.find(m => m.constructor.id === 'notifications')"
 H_CLOSED=$(ev "Math.round($C._bg.height)"); CARD_BOTTOM=$(ev "Math.round($CL._card.get_transformed_position()[1] + $CL._card.height)")
-ev "$CL._showAgents(); true" >/dev/null; sleep 0.6
+# frame samples while it opens: [island h, main row h, panel h] every 16 ms for ~0.5 s
+SAMPLE="globalThis.__s = []; let n = 0; imports.gi.GLib.timeout_add(imports.gi.GLib.PRIORITY_HIGH, 16, () => { __s.push([Math.round($C._bg.height), Math.round($C._mainRow.height), Math.round($CL._agentsBox.visible ? $CL._agentsBox.height : 0)]); return ++n < 32 ? true : false; })"
+SMOOTH="JSON.stringify({island: [...new Set(__s.map(x => x[0]))], steps: new Set(__s.map(x => x[1])).size, sum: [...new Set(__s.map(x => x[1] + x[2]))].length})"
+ev "$SAMPLE; $CL._showAgents(); true" >/dev/null; sleep 0.8
+echo "     opening frames: $(ev "$SMOOTH")"
+expect "smooth open: island height same on every frame (±2)" "$(ev "Math.max(...__s.map(x => x[0])) - Math.min(...__s.map(x => x[0])) <= 2")" true
+expect "smooth open: calendar row eases (5+ heights)" "$(ev "new Set(__s.map(x => x[1])).size >= 5")" true
 echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") chip rows=$(ev "$CL._agentsList.get_n_children()") freed=$(ev "$C._condensed?.freed") chart h=$(ev "$CL._chart.height")"
 echo "     chips: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
 expect "grows up: island height unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
@@ -461,7 +467,10 @@ echo "     9 sessions: chips=$(ev "$CL._agentsList.get_children().flatMap(r => r
 expect "9 sessions: island height still unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
 ev "$CL._agents.clear(); $CL._renderAgents(true); true" >/dev/null
 echo "     no sessions: '$(ev "$CL._agentsList.get_child_at_index(0).text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
-ev "$CL._hideAgents(); true" >/dev/null; sleep 0.5
+ev "$SAMPLE; $CL._hideAgents(); true" >/dev/null; sleep 0.8
+echo "     closing frames: $(ev "$SMOOTH")"
+expect "smooth close: island height same on every frame (±2)" "$(ev "Math.max(...__s.map(x => x[0])) - Math.min(...__s.map(x => x[0])) <= 2")" true
+expect "smooth close: calendar row eases (5+ heights)" "$(ev "new Set(__s.map(x => x[1])).size >= 5")" true
 expect "closed: calendar and notification list back" "$(ev "!$CAL._todayLabel.visible && $CAL._full.every(a => a.visible) && $NL._list.visible && !$NL._count.visible && !$CL._card.has_style_class_name('di-claude-open')")" true
 expect "closed: island height as before (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
 # the real pointer, twice: the panel opened only on the first hover before (the timer id

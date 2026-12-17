@@ -1044,19 +1044,11 @@
     margin-right: 8px;
 }
 
-/* open card: warmer, so it reads as the thing in focus while the calendar shrinks */
-.di-claude.di-claude-open {
-    background-gradient-start: rgba(217, 119, 87, 0.46);
-    background-gradient-end: rgba(217, 119, 87, 0.20);
-    border: 1px solid rgba(217, 119, 87, 0.62);
-}
-
 /* panel above the numbers: session chart, summary, agent chips */
+/* no margin: the island eases this box's height from 0, a margin would jump in */
 .di-agents {
     spacing: 8px;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(217, 119, 87, 0.30);
+    padding-bottom: 14px;
 }
 .di-agents-list {
     spacing: 6px;
