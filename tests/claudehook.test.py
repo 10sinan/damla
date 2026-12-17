@@ -32,7 +32,9 @@ a = hook.build_args({"hook_event_name": "Notification", "cwd": "/p/app",
 ok(a and a[-5:] == ["waiting", "app", "Claude needs your permission to use Bash", "", ""], f"Notification: {a}")
 ok(hook.build_args({"hook_event_name": "PreToolUse"}, []) is None, "other events ignored")
 ok("--timeout" in hook.build_args({"hook_event_name": "Stop", "cwd": "/a"}, []), "short D-Bus timeout")
-ok(hook.ancestors()[0] == os.getpid() and len(hook.ancestors()) >= 2, "ancestors start with this process")
+# in a container the parent may be PID 1 (not listed): then only this process
+ok(hook.ancestors()[0] == os.getpid() and len(hook.ancestors()) >= (2 if os.getppid() > 1 else 1),
+   "ancestors start with this process")
 
 # --- secrets are masked before anything leaves the hook (D-Bus -> window, logs) ---
 M = "*****"
