@@ -1,6 +1,6 @@
 // gjs -m tests/claudeusage.test.js
 import {parseLine, addEntry, windowStats, formatTokens, splitDuration, billable, WINDOW_MS, calibratedLimit,
-    paceOf, outlook, PACE_MS}
+    paceOf, outlook, PACE_MS, sessionSeries, BUCKET_MS}
     from '../damla@10sinan.github.io/lib/claudeUsage.js';
 
 let fails = 0;
@@ -70,6 +70,20 @@ o = outlook({used: 5_000_000, limit: 4_000_000, pace: 0, now: S, end: S + 100 * 
 ok(o.runsOutAt === S, 'outlook: already over the limit');
 o = outlook({used: 100, limit: 1000, pace: 0, now: S + 200 * M, end: S + 100 * M});
 ok(o.atReset === 100 && o.runsOutAt === null, 'outlook: no pace, past the end');
+
+// sessionSeries: cumulative steps for the chart
+{
+    const B = BUCKET_MS;
+    let s = sessionSeries([], S, S);
+    ok(s.length === 1 && s[0].total === 0, 'series: no time yet, one point');
+    s = sessionSeries([], S, S + 25 * M);
+    ok(s.length === 4 && s.every(p => p.total === 0) && s[3].t === S + 25 * M, 'series: empty session, last point at now');
+    s = sessionSeries([e(S + 1 * M, 100), e(S + 12 * M, 50), e(S + B, 7), e(S + 30 * M, 999), e(S - M, 999)], S, S + 25 * M);
+    ok(s[1].total === 100 && s[2].total === 157 && s[3].total === 157,
+        `series: buckets, boundary goes to the next one, outside left out (${s.map(p => p.total)})`);
+    s = sessionSeries([e(S + 20 * M, 5)], S, S + 20 * M);
+    ok(s.length === 3 && s[2].total === 5, 'series: a message exactly at now counts');
+}
 
 print(fails ? `${fails} FAILED` : 'claudeusage ok');
 imports.system.exit(fails ? 1 : 0);

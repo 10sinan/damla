@@ -118,6 +118,33 @@ export function outlook({used, limit, pace, now, end}) {
     return {atReset, share: atReset / limit, runsOutAt};
 }
 
+export const BUCKET_MS = 10 * 60000;   // one step of the session chart
+
+/**
+ * Cumulative billable tokens of a session in steps, for the chart: the first point is the
+ * session start (0), then one point per bucket end (the last one at `now`). Messages before
+ * `start` or after `now` are left out.
+ * @returns {Array<{t: number, total: number}>}
+ */
+export function sessionSeries(entries, start, now, bucketMs = BUCKET_MS) {
+    if (!(now > start))
+        return [{t: start, total: 0}];
+    const n = Math.ceil((now - start) / bucketMs);
+    const sums = new Array(n).fill(0);
+    for (const e of entries) {
+        if (e.t < start || e.t > now)
+            continue;
+        sums[Math.min(n - 1, Math.floor((e.t - start) / bucketMs))] += billable(e);
+    }
+    const out = [{t: start, total: 0}];
+    let total = 0;
+    sums.forEach((v, i) => {
+        total += v;
+        out.push({t: Math.min(now, start + (i + 1) * bucketMs), total});
+    });
+    return out;
+}
+
 /** 1234 -> "1.2K", 12_400_000 -> "12.4M" */
 export function formatTokens(n) {
     if (n >= 1e9)

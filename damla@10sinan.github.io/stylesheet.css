@@ -292,6 +292,19 @@
 
 /* ---------- notification list ---------- */
 
+.di-cal-today-only {
+    font-size: 12pt;
+    font-weight: 700;
+    padding: 6px 4px;
+}
+
+.di-notifs-count {
+    font-size: 11pt;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 6px 4px;
+}
+
 .di-notifs {
     spacing: 6px;
     width: 300px;
@@ -1020,7 +1033,7 @@
     spacing: 14px;
 }
 
-/* open agents: list that grows in under the card while hovering it */
+/* open agents: count on the card; hover for the panel */
 .di-claude-agents-badge {
     font-size: 8.5pt;
     font-weight: 700;
@@ -1031,47 +1044,77 @@
     margin-right: 8px;
 }
 
+/* open card: warmer, so it reads as the thing in focus while the calendar shrinks */
+.di-claude.di-claude-open {
+    background-gradient-start: rgba(217, 119, 87, 0.46);
+    background-gradient-end: rgba(217, 119, 87, 0.20);
+    border: 1px solid rgba(217, 119, 87, 0.62);
+}
+
+/* panel above the numbers: session chart, summary, agent chips */
 .di-agents {
-    spacing: 4px;
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(217, 119, 87, 0.22);
+    spacing: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(217, 119, 87, 0.30);
 }
 .di-agents-list {
-    spacing: 4px;
+    spacing: 6px;
 }
 .di-claude-outlook {
-    spacing: 2px;
-    padding-bottom: 8px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    spacing: 3px;
 }
-.di-claude-outlook-line {
-    font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.62);
+.di-claude-chart {
+    margin: 0 2px;
 }
-.di-claude-outlook-end {
-    font-size: 12px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.88);
+.di-claude-chart-axis {
+    font-size: 8.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.50);
 }
-.di-claude-outlook-end.di-claude-outlook-warn {
+.di-claude-summary {
+    spacing: 10px;
+    padding-top: 2px;
+}
+.di-claude-summary-text {
+    font-size: 9.5pt;
+    color: rgba(255, 255, 255, 0.78);
+}
+.di-claude-summary-end {
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: #f0b49e;
+}
+.di-claude-summary-end.di-claude-outlook-warn {
     color: rgb(255, 99, 84);
 }
 
-/* one line per agent: dot, project, activity, time */
-.di-agent {
-    spacing: 9px;
+/* one chip per agent: dot, project, what it does */
+.di-agent-chips {
+    spacing: 6px;
+}
+.di-agent-chip {
+    spacing: 6px;
+    max-width: 176px;
     min-height: 22px;
+    padding: 0 9px;
+    border-radius: 11px;
+    background-color: rgba(255, 255, 255, 0.07);
+    font-size: 9pt;
+}
+.di-agent-chip-working {
+    background-color: rgba(217, 119, 87, 0.22);
+}
+.di-agent-more {
+    color: rgba(255, 255, 255, 0.60);
 }
 
 .di-agent-dot {
     border-radius: 4px;
-    margin-left: 2px;
 }
 
 .di-agent-dot-working {
-    background-color: #d97757;
+    background-color: #ff9a76;
 }
 
 .di-agent-dot-idle {
@@ -1079,21 +1122,13 @@
 }
 
 .di-agent-name {
-    font-size: 9.5pt;
     font-weight: 700;
     color: #ffffff;
-    max-width: 150px;
+    max-width: 80px;
 }
 
 .di-agent-act {
-    font-size: 9pt;
-    color: rgba(255, 255, 255, 0.55);
-}
-
-.di-agent-ago {
-    font-size: 8.5pt;
-    font-feature-settings: "tnum";
-    color: rgba(240, 190, 170, 0.80);
+    color: rgba(255, 255, 255, 0.60);
 }
 
 .di-agent-empty {

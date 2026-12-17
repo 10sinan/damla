@@ -77,16 +77,22 @@ export default class NotificationListModule extends IslandModule {
             orientation: Clutter.Orientation.VERTICAL,
         });
         const header = new St.BoxLayout({style_class: 'di-notifs-header'});
-        header.add_child(new St.Label({
+        this._header = header;
+        this._heading = new St.Label({
             style_class: 'di-section-title',
             text: _('NOTIFICATIONS'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        header.add_child(this._heading);
+        // condensed view (while the Claude card below is open): only how many there are
+        this._count = new St.Label({style_class: 'di-notifs-count', visible: false,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER, y_expand: true});
+        box.add_child(this._count);
         this._clear = new St.Button({style_class: 'di-chip', label: _('Clear'), can_focus: false});
         this._clear.connect('clicked', () => this._clearAll());
         header.add_child(this._clear);
-        box.add_child(header);
+        box.insert_child_at_index(header, 0);
 
         this._list = new St.BoxLayout({
             style_class: 'di-notifs-list',
@@ -96,7 +102,9 @@ export default class NotificationListModule extends IslandModule {
         box.connect('destroy', () => {
             this._list = null;
             this._clear = null;
+            this._header = this._heading = this._count = null;
         });
+        this._condensed = false;
         this._rebuild();
         return box;
     }
@@ -112,12 +120,28 @@ export default class NotificationListModule extends IslandModule {
         });
     }
 
+    setCondensed(on) {
+        if (!this._list)
+            return;
+        this._condensed = on;
+        this._rebuild();
+    }
+
     _rebuild() {
         if (!this._list)
             return;
         this._list.destroy_all_children();
         const all = this._notifications();
-        this._clear.visible = all.length > 0;
+        const c = this._condensed;
+        this._header.visible = !c;
+        this._list.visible = !c;
+        this._count.visible = c;
+        this._clear.visible = !c && all.length > 0;
+        if (c) {
+            const n = all.length;
+            this._count.text = n === 0 ? _('No notifications') : n === 1 ? _('1 notification') : _f('%s notifications', n);
+            return;
+        }
         if (!all.length) {
             this._list.add_child(new St.Label({style_class: 'di-notifs-empty', text: _('No notifications')}));
             return;
@@ -194,6 +218,7 @@ export default class NotificationListModule extends IslandModule {
         this._tray = null;
         this._list = null;
         this._clear = null;
+        this._header = this._heading = this._count = null;
         super.destroy();
     }
 }
