@@ -436,21 +436,34 @@ $CL._agents.set('a', {session: 'a', cwd: '/h/demo-app', t: n - 3000, subT: n - 2
 $CL._agents.set('b', {session: 'b', cwd: '/h/notes', t: n - 7 * 60000, subT: 0, tool: {id: 't2', name: 'Edit', target: 'lib/x.js'}, text: 'Done: tests pass', prompt: 'fix the bug', pending: null}); \
 $CL._renderAgents(); true" >/dev/null
 echo "     badge: '$(ev "$CL._agentBadge.text")' visible=$(ev "$CL._agentBadge.visible")"
+CAL="$C._modules.find(m => m.constructor.id === 'calendar')"
+NL="$C._modules.find(m => m.constructor.id === 'notifications')"
+H_CLOSED=$(ev "Math.round($C._bg.height)"); CARD_BOTTOM=$(ev "Math.round($CL._card.get_transformed_position()[1] + $CL._card.height)")
 ev "$CL._showAgents(); true" >/dev/null; sleep 0.6
-echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") rows=$(ev "$CL._agentsList.get_n_children()")"
-echo "     rows: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
+echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") chip rows=$(ev "$CL._agentsList.get_n_children()") freed=$(ev "$C._condensed?.freed") chart h=$(ev "$CL._chart.height")"
+echo "     chips: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
+expect "grows up: island height unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
+expect "grows up: card bottom stays put (±2)" "$(ev "Math.abs(Math.round($CL._card.get_transformed_position()[1] + $CL._card.height) - $CARD_BOTTOM) <= 2")" true
+expect "panel above the numbers" "$(ev "$CL._card.get_child_at_index(0) === $CL._agentsBox")" true
+expect "open card is warmer" "$(ev "$CL._card.has_style_class_name('di-claude-open')")" true
+expect "calendar: only today's date" "$(ev "$CAL._todayLabel.visible && $CAL._full.every(a => !a.visible)")" true
+echo "     calendar: '$(ev "$CAL._todayLabel.text")'  notifications: '$(ev "$NL._count.text")'"
+expect "notifications: only the count" "$(ev "$NL._count.visible && !$NL._list.visible && !$NL._header.visible")" true
 echo "     card width stays in the island: $(ev "$CL._card.width <= $C._expandedInner.width")"
 sleep 1
 echo "     rows high=$(ev "JSON.stringify($CL._agentsList.get_children().map(r => Math.round(r.height)))")"
-expect "one line per agent (rows < 30 px)" "$(ev "$CL._agentsList.get_children().every(r => r.height < 30)")" true
+expect "chips: at most 2 rows, each < 30 px" "$(ev "$CL._agentsList.get_n_children() <= 2 && $CL._agentsList.get_children().every(r => r.height < 30)")" true
 expect "island no wider (long command)" "$(ev "Math.round($C._bg.width)")" "$W0"
 shot claude-agents 600 0 720 760
 # many sessions on this 1080 px screen: capped by the free height, the rest is counted
 ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(true); true" >/dev/null; sleep 0.3
-echo "     9 sessions: rows allowed=$(ev "$CL._agentRows()") listed=$(ev "$CL._agentsList.get_children().filter(c => c.has_style_class_name('di-agent')).length") last line='$(ev "$CL._agentsList.get_child_at_index($CL._agentsList.get_n_children() - 1).text")' island fits the screen=$(ev "$C.actor.y + $C.actor.height <= global.display.get_monitor_geometry(0).height")"
+echo "     9 sessions: chips=$(ev "$CL._agentsList.get_children().flatMap(r => r.get_children()).length") rows=$(ev "$CL._agentsList.get_n_children()")"
+expect "9 sessions: island height still unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
 ev "$CL._agents.clear(); $CL._renderAgents(true); true" >/dev/null
 echo "     no sessions: '$(ev "$CL._agentsList.get_child_at_index(0).text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
 ev "$CL._hideAgents(); true" >/dev/null; sleep 0.5
+expect "closed: calendar and notification list back" "$(ev "!$CAL._todayLabel.visible && $CAL._full.every(a => a.visible) && $NL._list.visible && !$NL._count.visible && !$CL._card.has_style_class_name('di-claude-open')")" true
+expect "closed: island height as before (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
 # the real pointer, twice: the panel opened only on the first hover before (the timer id
 # was reset to 0 and `??=` never armed it again)
 # the welcome dialog holds a grab that keeps hover from every other actor
@@ -460,13 +473,14 @@ ev "globalThis.__ptr ??= imports.gi.Clutter.get_default_backend().get_default_se
 ev "__mv(960, 1000); Main.overview.hide(); true" >/dev/null; sleep 1.5
 ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
 ON_CARD="const [x, y] = $CL._card.get_transformed_position(); __mv(x + $CL._card.width / 2, y + 30); true"
-OFF_CARD="const [x, y] = $C._bg.get_transformed_position(); __mv(x + 40, y + 150); true"
+OFF_CARD="const [x, y] = $C._bg.get_transformed_position(); __mv(x + 40, y + 20); true"   # the clock line: the open card covers the calendar area
 ev "$OFF_CARD" >/dev/null; sleep 0.6
 ev "$ON_CARD" >/dev/null; sleep 0.8; H1=$(ev "$CL._agentsBox.visible")
 ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible")
 ev "$ON_CARD" >/dev/null; sleep 0.8; H2=$(ev "$CL._agentsBox.visible")
 expect "real pointer: 1st hover / off / 2nd hover" "$H1/$H0/$H2" "true/false/true"
-echo "     outlook lines: $(ev "JSON.stringify([$CL._outSession.text, $CL._outPace.text, $CL._outEnd.text])")"
+echo "     summary: $(ev "JSON.stringify([$CL._axisStart.text, $CL._axisNow.text, $CL._axisEnd.text, $CL._outPace.text, $CL._outEnd.text])") chart data=$(ev "!!$CL._chartData")"
+shot claude-open-real 600 0 720 640
 ev "__mv(960, 1000); true" >/dev/null; sleep 0.6   # pointer off the island again
 echo "     closed again: visible=$(ev "$CL._agentsBox.visible")"
 dset claude-agents-panel false; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1

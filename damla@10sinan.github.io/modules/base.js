@@ -19,6 +19,8 @@
 //   collapse(),       close the island (after an action)
 //   history,          shared samples (lib/history.js) for graphs
 //   setAccentBorder(hex|null)  tint the pill outline
+//   condenseMain(bool) -> px   shrink the 'main' modules (setCondensed) so a tile below can
+//                    grow up into the room; returns the height freed (0 = nothing shrank)
 // }
 
 export class IslandModule {
@@ -39,6 +41,9 @@ export class IslandModule {
 
     /** Optional: called when the expanded view closes (stop animations here). */
     onHidden() {}
+
+    /** Optional, 'main' modules: show only a one-line summary (true) or the full view (false). */
+    setCondensed(_on) {}
 
     constructor(ctx) {
         this.ctx = ctx;

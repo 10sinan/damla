@@ -70,6 +70,7 @@ const TR = {
     'Clear': 'Temizle',
     'No notifications': 'Bildirim yok',
     '+%s more notifications': '+%s bildirim daha',
+    '1 notification': '1 bildirim', '%s notifications': '%s bildirim',
     // clipboard
     'CLIPBOARD HISTORY': 'PANO GEÇMİŞİ',
     'Things you copy show up here': 'Kopyaladığın şeyler burada görünür',
@@ -214,13 +215,9 @@ const TR = {
     'Today %s': 'Bugün %s', 'tokens': 'token', 'tokens used': 'token kullanıldı',
     'A new session starts with your next message': 'Yeni oturum bir sonraki mesajınla başlar',
     'Resets %s · %s left': 'Sıfırlanma %s · %s kaldı',
-    'Session %s–%s · %s messages': 'Oturum %s–%s · %s mesaj',
-    'Pace: %s tokens/min (last 15 min)': 'Hız: dakikada %s token (son 15 dk)',
-    'No messages in the last 15 min': 'Son 15 dakikada mesaj yok',
-    'At this pace the limit runs out at %s': 'Bu hızla limit %s civarı biter',
-    'The limit is used up': 'Limit doldu',
-    'At this pace %s of the limit is used by the reset': 'Bu hızla sıfırlanmaya kadar limitin %s kadarı kullanılır',
-    'At this pace about %s tokens by the reset · limit unknown': 'Bu hızla sıfırlanmaya kadar ~%s token · limit bilinmiyor',
+    '%s/min · %s messages': '%s/dk · %s mesaj', 'now %s': 'şimdi %s',
+    'limit runs out at %s': 'limit %s civarı biter', 'The limit is used up': 'Limit doldu',
+    '~%s at reset': 'sıfırlanmada ~%s',
     '%s h %s min': '%s sa %s dk', '%s min': '%s dk', 'No active session': 'Aktif oturum yok',
     'resets in %s h %s min': '%s sa %s dk sonra sıfırlanır', 'resets in %s min': '%s dk sonra sıfırlanır',
     // wifi / bluetooth pages
@@ -286,6 +283,13 @@ export function weekStart() {
 /** Clock header: "Çar 18 Kas" / "Wed 18 Nov". */
 export function shortDate(dt) {
     return `${weekdayName(dt.get_day_of_week() % 7, true)} ${dt.get_day_of_month()} ${monthName(dt.get_month() - 1, true)}`;
+}
+
+/** Full date for the condensed calendar: "17 Aralık 2026, Perşembe" / "Thursday, 17 December 2026". */
+export function longDate(dt) {
+    const day = dt.get_day_of_month(), month = monthName(dt.get_month() - 1), year = dt.get_year();
+    const wd = weekdayName(dt.get_day_of_week() % 7);
+    return _lang === 'tr' ? `${day} ${month} ${year}, ${wd}` : `${wd}, ${day} ${month} ${year}`;
 }
 
 export function monthTitle(year, month1) {

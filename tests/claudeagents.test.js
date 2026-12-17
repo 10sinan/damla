@@ -2,7 +2,7 @@
 // Which Claude Code sessions are active and what they are doing (from log lines).
 import {
     IDLE_MAX_MS, MAX_LISTED, ROW_PX, WORKING_MS, listAgents, parseActivity, projectName, pruneAgents, rowBudget,
-    commandProgram, shortActivity, shortPath, summarizeTool, updateAgent,
+    commandProgram, shortActivity, chipRows, shortPath, summarizeTool, updateAgent,
 } from '../damla@10sinan.github.io/lib/claudeAgents.js';
 
 let failures = 0;
@@ -121,6 +121,23 @@ check('big screen: capped at the maximum', rowBudget(5000) === MAX_LISTED);
 check('exact fit', rowBudget(ROW_PX * 3) === 3 && rowBudget(ROW_PX * 3 - 1) === 2);
 check('never below one row', rowBudget(0) === 1 && rowBudget(-300) === 1 && rowBudget(NaN) === 1 && rowBudget(undefined) === 1);
 check('custom row height / max', rowBudget(100, 20, 4) === 4 && rowBudget(100, 20, 9) === 5);
+
+print('chipRows');
+{
+    const L = n => Array.from({length: n}, (_, i) => i);
+    let r = chipRows([]);
+    check('no agents: no rows', r.rows.length === 0 && r.hidden === 0);
+    r = chipRows(L(4));
+    check('4 agents: 3 + 1', r.rows.length === 2 && r.rows[0].length === 3 && r.rows[1].length === 1 && r.hidden === 0);
+    r = chipRows(L(6));
+    check('exactly full: no +N', r.rows.flat().length === 6 && r.hidden === 0);
+    r = chipRows(L(9));
+    check('overflow keeps a place for +N', r.rows.flat().length === 5 && r.hidden === 4);
+    r = chipRows(L(5), 1);
+    check('one row', r.rows.length === 1 && r.rows[0].length === 2 && r.hidden === 3);
+    r = chipRows(L(2), 0);
+    check('zero rows still shows one row', r.rows.length === 1 && r.hidden === 0);
+}
 
 print(failures ? `${failures} FAILED` : 'all passed');
 if (failures)

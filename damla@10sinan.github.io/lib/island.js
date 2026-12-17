@@ -1526,6 +1526,9 @@ export class Island {
             // a module takes the whole expanded view (Wi-Fi / Bluetooth pages):
             // every other module's expanded content is hidden until focus(null)
             focus: m => this._focusModule(m),
+            // shrink the main row (calendar, notification list) to one line each so a module
+            // below can grow up into the room; returns the px freed (0: nothing to shrink)
+            condenseMain: on => this._condenseMain(on),
             // Quick Settings pages (tabs): modules register them, the tab bar draws them
             pages: this._pages = new PageRegistry(),
         };
@@ -1627,6 +1630,44 @@ export class Island {
         this._syncCompactWidth();
         this._settle();
         this._kickPoll();
+    }
+
+    _condenseMain(on) {
+        if (this._destroyed || !this._mainRow)
+            return 0;
+        const mains = [...this._expandedActors].filter(([m]) => m.constructor.slot === 'main');
+        if (on === !!this._condensed)
+            return this._condensed?.freed ?? 0;
+        if (on) {
+            if (this._mainVertical || !this._mainRow.visible || !mains.length || !this._mainRow.mapped)
+                return 0;
+            const fullH = this._mainRow.height;
+            const width = this._mainRow.width;
+            // keep every tile's width: the short versions must not narrow the island
+            for (const [, actor] of mains)
+                actor.width = actor.width;
+            for (const [m] of mains) {
+                try {
+                    m.setCondensed?.(true);
+                } catch (e) {
+                    logIsland.warn(`${C.LOG_PREFIX} [${this._id}] setCondensed failed`, e);
+                }
+            }
+            const [, natH] = this._mainRow.get_preferred_height(width);
+            this._condensed = {freed: Math.max(0, Math.floor(fullH - natH))};
+        } else {
+            for (const [m, actor] of mains) {
+                try {
+                    m.setCondensed?.(false);
+                } catch (e) {
+                    logIsland.warn(`${C.LOG_PREFIX} [${this._id}] setCondensed failed`, e);
+                }
+                actor.width = -1;
+            }
+            this._condensed = null;
+        }
+        this._requestExpandedRelayout();
+        return this._condensed?.freed ?? 0;
     }
 
     _focusModule(module) {

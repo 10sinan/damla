@@ -217,3 +217,20 @@ export function rowBudget(availablePx, rowPx = ROW_PX, max = MAX_LISTED) {
     const n = Math.floor((Number(availablePx) || 0) / rowPx);
     return Math.max(1, Math.min(max, n));
 }
+
+export const CHIP_ROW_PX = 28;   // one row of agent chips in the panel, with spacing
+export const CHIPS_PER_ROW = 3;
+
+/**
+ * Agents laid out as chips: `perRow` a row, at most `maxRows` rows. When some do not fit,
+ * the last place of the last row is kept for a "+N" chip.
+ * @returns {{rows: Array<Array<object>>, hidden: number}}
+ */
+export function chipRows(list, maxRows = 2, perRow = CHIPS_PER_ROW) {
+    const room = Math.max(1, maxRows) * perRow;
+    const shown = list.length > room ? list.slice(0, room - 1) : list.slice();
+    const rows = [];
+    for (let i = 0; i < shown.length; i += perRow)
+        rows.push(shown.slice(i, i + perRow));
+    return {rows, hidden: list.length - shown.length};
+}

@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {IslandModule} from './base.js';
-import {weekStart, weekdayMin, monthTitle} from '../lib/i18n.js';
+import {weekStart, weekdayMin, monthTitle, longDate} from '../lib/i18n.js';
 
 const CELLS = 42;   // 6 weeks
 
@@ -70,6 +70,12 @@ export default class CalendarModule extends IslandModule {
         }
         box.add_child(names);
 
+        // condensed view (while the Claude card below is open): today's date only
+        this._todayLabel = new St.Label({style_class: 'di-cal-today-only', visible: false,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER, y_expand: true});
+        box.add_child(this._todayLabel);
+        this._full = [header, names];
+
         this._cells = [];
         for (let r = 0; r < 6; r++) {
             const row = new St.BoxLayout({style_class: 'di-cal-row'});
@@ -79,13 +85,28 @@ export default class CalendarModule extends IslandModule {
                 this._cells.push(cell);
             }
             box.add_child(row);
+            this._full.push(row);
         }
         box.connect('destroy', () => {
             this._cells = null;
             this._title = null;
+            this._todayLabel = null;
+            this._full = null;
         });
         this._render();
         return box;
+    }
+
+    setCondensed(on) {
+        if (!this._todayLabel)
+            return;
+        for (const a of this._full)
+            a.visible = !on;
+        if (on) {
+            this._todayLabel.text = longDate(today());
+            this._todayLabel.set_style(`color: ${this.accent};`);
+        }
+        this._todayLabel.visible = on;
     }
 
     _shift(delta) {
@@ -148,6 +169,8 @@ export default class CalendarModule extends IslandModule {
     destroy() {
         this._cells = null;
         this._title = null;
+        this._todayLabel = null;
+        this._full = null;
         super.destroy();
     }
 }
