@@ -270,13 +270,13 @@ Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber veril
 
 **Oturum tahmini ve açık ajanlar (üstüne gelince):** Claude kartının üstünde imleci kısa süre (~0,2 sn) tutunca kart **yukarı doğru** uzar ve rengi koyulaşır; imleç çekilince eski haline döner. Yer açmak için üstteki takvim yalnızca bugünün tarihine (`17 Aralık 2026, Perşembe`), bildirim listesi yalnızca sayıya (`3 bildirim`) iner; island'ın boyu değişmez. Takvim ya da bildirimler yoksa (veya ana bölüm dikey düzendeyse) panel eskisi gibi kartın altında açılır. Kartın başlığında ayrıca `2 ajan` rozeti görünür.
 
-Açılan bölümde yukarıdan aşağı:
+Açılan bölüm tek bakışta okunur, yukarıdan aşağı:
 
-- **Oturum grafiği:** 5 saatlik oturumun başından sıfırlanmasına kadar, şimdiye kadar harcanan token 10 dakikalık basamaklarla (birikimli). İnce dikey çizgi şimdiyi gösterir; ondan sıfırlanmaya giden **kesikli çizgi**, son 15 dakikanın hızı sürerse nereye varılacağıdır. Limit biliniyorsa ve yakınsa yatay noktalı çizgiyle gösterilir; tahmin sıfırlanmadan önce limiti geçiyorsa kesikli çizgi kırmızı olur ve limitin dolduğu yer işaretlenir. Altında başlangıç saati, `şimdi 14:05` ve sıfırlanma saati (`16:00 ↺`).
-- **Özet satırı:** solda hız ve mesaj sayısı (`33K/dk · 152 mesaj`), sağda tahmin: limit dolacaksa kırmızıyla saat (`limit 14:20 civarı biter`), dolmayacaksa sıfırlanmada limitin ne kadarının kullanılacağı (`sıfırlanmada ~%63`), limit yoksa toplam (`sıfırlanmada ~9.6M`). Limit `claude-token-limit` ayarından (ya da kalibrasyondan) gelir; o yoksa ve gerçek kota açıksa, kotanın 5 saatlik yüzdesinden hesaplanır.
-- **Ajan çipleri:** son 30 dakikada hareket eden her Claude Code oturumu bir çip olarak (en fazla 2 sıra, sığmayanlar `+N`): durum noktası (turuncu = çalışıyor, gri = boşta), **proje adı** (çalışma klasörünün adı) ve çalışıyorsa **şu an ne yaptığı**, boştaysa ne zamandan beri (`12 dk önce`). Ne yaptığı kısa tutulur: komutlarda yalnızca program (`Bash · npm`), dosya araçlarında yalnızca dosya adı (`Edit · x.js`), diğer araçlarda aracın adı; araç yoksa `Alt ajan çalışıyor` ya da `Düşünüyor…`. Uzun adlar kısaltılır, island genişlemez.
+- **Tek cevap:** limit sıfırlanmaya kadar yetecek mi? Yetecekse büyük `✓ Yeter` ve altında `sıfırlanmada limitin yaklaşık %63 kadarı dolar`; yetmeyecekse kırmızı `⚠ 14:20 civarı biter` ve `bu hızla; sıfırlanma 16:00`; dolduysa `⚠ Limit doldu`. Limit yoksa `Limit bilinmiyor` ve `sıfırlanmada yaklaşık 9.6M token`. Tahmin son 15 dakikanın hızıdır. Limit `claude-token-limit` ayarından (ya da kalibrasyondan) gelir; o yoksa ve gerçek kota açıksa, kotanın 5 saatlik yüzdesinden hesaplanır.
+- **Çubuk:** koyu turuncu kısım şimdiye kadar kullanılan, soluk kısım bu hızla sıfırlanmaya kadar varılacak yer (limitin oranı olarak; limit yoksa tahminin oranı). Limit yetmeyecekse soluk kısım kırmızı.
+- **Ajanlar:** yalnızca sayı, `● 2 çalışıyor  ○ 1 bekliyor` (son 30 dakikada hareket eden Claude Code oturumları); hiç yoksa `Son 30 dakikada Claude oturumu yok`.
 
-Grafik ve tahmin de yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç dakikada çok değişebilir.
+Tahmin de yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç dakikada çok değişebilir.
 
 Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `damla-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
 

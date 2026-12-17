@@ -446,8 +446,8 @@ ev "$SAMPLE; $CL._showAgents(); true" >/dev/null; sleep 0.8
 echo "     opening frames: $(ev "$SMOOTH")"
 expect "smooth open: island height same on every frame (±2)" "$(ev "Math.max(...__s.map(x => x[0])) - Math.min(...__s.map(x => x[0])) <= 2")" true
 expect "smooth open: calendar row eases (5+ heights)" "$(ev "new Set(__s.map(x => x[1])).size >= 5")" true
-echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") chip rows=$(ev "$CL._agentsList.get_n_children()") freed=$(ev "$C._condensed?.freed") chart h=$(ev "$CL._chart.height")"
-echo "     chips: $(ev "JSON.stringify($CL._agentsList.get_children().map(r => r.get_children().map(c => c.text ?? c.get_children().map(x => x.text).filter(Boolean).join('/'))))")"
+echo "     open: visible=$(ev "$CL._agentsBox.visible") opacity=$(ev "$CL._agentsBox.opacity") freed=$(ev "$C._condensed?.freed")"
+echo "     glance: $(ev "JSON.stringify([$CL._verdict.text, $CL._verdictSub.text, $CL._agentsLine.text, +$CL._gUsed.scale_x.toFixed(2), +$CL._gReach.scale_x.toFixed(2)])")"
 expect "grows up: island height unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
 expect "grows up: card bottom stays put (±2)" "$(ev "Math.abs(Math.round($CL._card.get_transformed_position()[1] + $CL._card.height) - $CARD_BOTTOM) <= 2")" true
 expect "panel above the numbers" "$(ev "$CL._card.get_child_at_index(0) === $CL._agentsBox")" true
@@ -457,16 +457,22 @@ echo "     calendar: '$(ev "$CAL._todayLabel.text")'  notifications: '$(ev "$NL.
 expect "notifications: only the count" "$(ev "$NL._count.visible && !$NL._list.visible && !$NL._header.visible")" true
 echo "     card width stays in the island: $(ev "$CL._card.width <= $C._expandedInner.width")"
 sleep 1
-echo "     rows high=$(ev "JSON.stringify($CL._agentsList.get_children().map(r => Math.round(r.height)))")"
-expect "chips: at most 2 rows, each < 30 px" "$(ev "$CL._agentsList.get_n_children() <= 2 && $CL._agentsList.get_children().every(r => r.height < 30)")" true
+CL_LINE=$(ev "$CL._agentsLine.text")
+expect "glance: a verdict line" "$(ev "$CL._verdict.visible && $CL._verdict.text.length > 0")" true
+expect "glance: agents as counts" "$CL_LINE" '●  1 çalışıyor      ○  1 bekliyor'
+expect "glance: content fits the panel" "$(ev "$CL._glanceBox.height <= $CL._agentsBox.height")" true
+L0=$(ev "$CL.ctx.config.claudeLimit"); ev "$CL.ctx.config.claudeLimit = 1; $CL._render(); true" >/dev/null; sleep 0.2
+echo "     tiny limit: $(ev "JSON.stringify([$CL._verdict.text, $CL._verdictSub.text])")"
+expect "glance: tiny limit is red (or no session)" "$(ev "!$CL._gBar.visible || ($CL._verdict.has_style_class_name('di-claude-warn') && $CL._gReach.has_style_class_name('di-claude-warn'))")" true
+ev "$CL.ctx.config.claudeLimit = $L0; $CL._render(); true" >/dev/null; sleep 1
 expect "island no wider (long command)" "$(ev "Math.round($C._bg.width)")" "$W0"
 shot claude-agents 600 0 720 760
 # many sessions on this 1080 px screen: capped by the free height, the rest is counted
-ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(true); true" >/dev/null; sleep 0.3
-echo "     9 sessions: chips=$(ev "$CL._agentsList.get_children().flatMap(r => r.get_children()).length") rows=$(ev "$CL._agentsList.get_n_children()")"
+ev "$CL._agents.clear(); const n = Date.now(); for (let i = 0; i < 9; i++) $CL._agents.set('m' + i, {session: 'm' + i, cwd: '/h/p' + i, t: n - i * 1000, subT: 0, tool: null, text: 'x', prompt: 'y', pending: null}); $CL._renderAgents(); true" >/dev/null; sleep 0.3
+expect "9 sessions: still one line, counted" "$(ev "$CL._agentsLine.text")" '●  9 çalışıyor'
 expect "9 sessions: island height still unchanged (±2)" "$(ev "Math.abs(Math.round($C._bg.height) - $H_CLOSED) <= 2")" true
-ev "$CL._agents.clear(); $CL._renderAgents(true); true" >/dev/null
-echo "     no sessions: '$(ev "$CL._agentsList.get_child_at_index(0).text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
+ev "$CL._agents.clear(); $CL._renderAgents(); true" >/dev/null
+echo "     no sessions: '$(ev "$CL._agentsLine.text")' badge hidden=$(ev "!$CL._agentBadge.visible")"
 ev "$SAMPLE; $CL._hideAgents(); true" >/dev/null; sleep 0.8
 echo "     closing frames: $(ev "$SMOOTH")"
 expect "smooth close: island height same on every frame (±2)" "$(ev "Math.max(...__s.map(x => x[0])) - Math.min(...__s.map(x => x[0])) <= 2")" true
@@ -488,7 +494,7 @@ ev "$ON_CARD" >/dev/null; sleep 0.8; H1=$(ev "$CL._agentsBox.visible")
 ev "$OFF_CARD" >/dev/null; sleep 0.8; H0=$(ev "$CL._agentsBox.visible")
 ev "$ON_CARD" >/dev/null; sleep 0.8; H2=$(ev "$CL._agentsBox.visible")
 expect "real pointer: 1st hover / off / 2nd hover" "$H1/$H0/$H2" "true/false/true"
-echo "     summary: $(ev "JSON.stringify([$CL._axisStart.text, $CL._axisNow.text, $CL._axisEnd.text, $CL._outPace.text, $CL._outEnd.text])") chart data=$(ev "!!$CL._chartData")"
+echo "     glance: $(ev "JSON.stringify([$CL._verdict.text, $CL._verdictSub.text, $CL._agentsLine.text])")"
 shot claude-open-real 600 0 720 640
 ev "__mv(960, 1000); true" >/dev/null; sleep 0.6   # pointer off the island again
 echo "     closed again: visible=$(ev "$CL._agentsBox.visible")"
