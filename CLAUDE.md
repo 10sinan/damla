@@ -6,12 +6,13 @@ Claude Code kullanımı), sağ (hızlı ayarlar). İsteğe bağlı liquid glass 
 
 Teknoloji: GJS (ES modülleri), Clutter / St / Shell / Meta, GSettings. Yan araçlar Python 3:
 `tools/damla-config` (terminal ayar arayüzü), `tools/damla-claude-hook` (Claude Code hook → D-Bus).
-npm, build adımı, lint ayarı ve CI yok.
+npm, build adımı ve lint ayarı yok. CI: `.github/workflows/tests.yml` her PR'da `tests/ci.sh`'i Fedora 44 container'ında çalıştırır (headless testler CI'da yok).
 
 ## Komutlar
 
 ```bash
 ./install.sh                         # şemayı derler; eklentiyi ve araçları ~/.local altına SYMLINK'ler
+tests/ci.sh                          # hızlı testlerin hepsi (şema + gjs + Python), CI'ın çalıştırdığı
 glib-compile-schemas --strict --dry-run damla@10sinan.github.io/schemas   # şema kontrolü
 for t in tests/*.test.js; do gjs -m $t; done                # birim testleri (saf mantık, lib/*.js)
 python3 tests/diconfig.test.py; python3 tests/claudehook.test.py; python3 tests/claudepermission.test.py

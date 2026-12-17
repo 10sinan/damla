@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    # same distribution as the development machine: GJS / GLib versions match GNOME 50
+    container: fedora:44
+    timeout-minutes: 15
+    steps:
+      - name: Install packages
+        run: dnf install -y --setopt=install_weak_deps=False gjs glib2 glib2-devel python3 python3-gobject dbus-daemon git
+      - uses: actions/checkout@v4
+      - name: Fast tests (no GNOME Shell)
+        run: tests/ci.sh
