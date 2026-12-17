@@ -44,7 +44,7 @@ const DECL = `
 uniform sampler2D tex;
 uniform vec2 size;          // actor size, px (pill + margin on every side)
 uniform float margin;       // px of backdrop around the pill
-uniform float radius;       // pill corner radius, px
+uniform vec4 radius;        // pill corner radii, px (top-left, top-right, bottom-right, bottom-left)
 uniform float bevel;        // px, width of the curved rim
 uniform float refraction;   // px, how far the very edge reaches out for its backdrop
 uniform float dispersion;   // share of the bend by which red and blue split
@@ -56,7 +56,9 @@ uniform vec3 rim_color;
 uniform float light;        // highlight strength (brighter on hover)
 uniform vec4 sample_box;    // px (x0, y0, x1, y1): part of the actor that is on screen
 
-float di_sd(vec2 p, vec2 b, float r) {
+// p is centred on the pill, y down; each quadrant takes its own corner's radius
+float di_sd(vec2 p, vec2 b, vec4 R) {
+    float r = p.x < 0.0 ? (p.y < 0.0 ? R.x : R.w) : (p.y < 0.0 ? R.y : R.z);
     vec2 q = abs(p) - b + vec2(r);
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
@@ -70,7 +72,7 @@ const SRC = `
 vec2 px = cogl_tex_coord_in[0].st * size;
 vec2 hs = max(size * 0.5 - vec2(margin), vec2(1.0));
 vec2 p = px - size * 0.5;
-float r = min(radius, min(hs.x, hs.y));
+vec4 r = min(radius, vec4(min(hs.x, hs.y)));
 float d = di_sd(p, hs, r);
 float cover = clamp(0.5 - d, 0.0, 1.0);
 
@@ -231,8 +233,9 @@ export class LiquidGlass {
 
     /**
      * Follow the pill. Called every morph frame.
-     * @param {{x: number, y: number, w: number, h: number, stageX: number, stageY: number, radius: number}} g
-     *   x / y in the parent's coordinates, stageX / stageY the same corner on the stage
+     * @param {{x: number, y: number, w: number, h: number, stageX: number, stageY: number, radius: number[]}} g
+     *   x / y in the parent's coordinates, stageX / stageY the same corner on the stage;
+     *   radius per corner [top-left, top-right, bottom-right, bottom-left] (a number: all four)
      */
     setGeometry(g) {
         this._geom = g;
@@ -258,7 +261,8 @@ export class LiquidGlass {
         const sw = global.stage.width, sh = global.stage.height;
         const box = [Math.max(0, -ox) + 0.5, Math.max(0, -oy) + 0.5,
             Math.min(w, sw - ox) - 0.5, Math.min(h, sh - oy) - 0.5];
-        this._fx.set({size: [w, h], radius: Math.max(0, g.radius), sample_box: box});
+        const rad = Array.isArray(g.radius) ? g.radius : [g.radius, g.radius, g.radius, g.radius];
+        this._fx.set({size: [w, h], radius: rad.map(v => Math.max(0, v || 0)), sample_box: box});
     }
 
     /** Body tint alpha (0..1) of the open glass. */

@@ -1,6 +1,7 @@
 // System row of the Quick Settings island:
-//   [battery 45%]            [screenshot] [settings] [lock] [power]
-// The battery and power buttons open the "System" tab (a page in ctx.pages):
+//   [battery 45%]   [screenshot] [clipboard] [settings] [lock] [power]
+// The clipboard button opens the "Clipboard" page (only while it is registered).
+// The battery and power buttons open the "System" page (in ctx.pages):
 // power mode, keep awake, battery details, Sleep · Restart · Shut down · Log out.
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
@@ -50,7 +51,7 @@ export default class SystemModule extends IslandModule {
     _iconButton(iconName, tooltip, onClick) {
         const b = new St.Button({style_class: 'di-round-button', can_focus: false,
             accessible_name: tooltip,
-            child: new St.Icon({icon_name: iconName, icon_size: 16})});
+            child: new St.Icon({icon_name: iconName, icon_size: 20})});
         b.connect('clicked', onClick);
         pressFeedback(b);
         return b;
@@ -68,7 +69,7 @@ export default class SystemModule extends IslandModule {
 
         const row = new St.BoxLayout({style_class: 'di-system-row'});
         this._batBox = new St.BoxLayout({style_class: 'di-battery', y_align: Clutter.ActorAlign.CENTER});
-        this._batIcon = new St.Icon({icon_size: 16, icon_name: 'battery-level-50-symbolic'});
+        this._batIcon = new St.Icon({icon_size: 20, icon_name: 'battery-level-50-symbolic'});
         this._batLabel = new St.Label({style_class: 'di-battery-label', y_align: Clutter.ActorAlign.CENTER});
         this._batBox.add_child(this._batIcon);
         this._batBox.add_child(this._batLabel);
@@ -81,6 +82,17 @@ export default class SystemModule extends IslandModule {
         const a = this._actions;
         row.add_child(this._iconButton('screenshooter-symbolic', _('Screenshot'),
             () => this._run(() => a.activateScreenshotUI())));
+        // clipboard history (modules/qs/clipboard.js): shown only while that page exists
+        this._clipButton = this._iconButton('edit-paste-symbolic', _('Clipboard'),
+            () => this.ctx?.pages?.open('clipboard'));
+        const syncClip = ({ids}) => {
+            if (this._clipButton)
+                this._clipButton.visible = ids.includes('clipboard');
+        };
+        syncClip({ids: this.ctx?.pages?.ids() ?? []});
+        this._unsubPages?.();
+        this._unsubPages = this.ctx?.pages?.subscribe(syncClip) ?? null;
+        row.add_child(this._clipButton);
         row.add_child(this._iconButton('org.gnome.Settings-symbolic', _('Settings'),
             () => this._run(() => Shell.AppSystem.get_default().lookup_app('org.gnome.Settings.desktop')?.activate())));
         row.add_child(this._iconButton('system-lock-screen-symbolic', _('Lock'),
@@ -97,7 +109,9 @@ export default class SystemModule extends IslandModule {
 
         box.connect('destroy', () => {
             this.ctx?.pages?.unregister('system');
-            this._batBox = this._batIcon = this._batLabel = this._powerButton = null;
+            this._unsubPages?.();
+            this._unsubPages = null;
+            this._batBox = this._batIcon = this._batLabel = this._powerButton = this._clipButton = null;
         });
         this.tick().catch(() => {});
         return box;
@@ -157,7 +171,7 @@ export default class SystemModule extends IslandModule {
             visible: !!this._bat});
         this._batSection.add_child(this._section(_('BATTERY')));
         const batRow = new St.BoxLayout({style_class: 'di-qs-battery-row'});
-        this._batPageIcon = new St.Icon({icon_size: 18, icon_name: 'battery-level-50-symbolic'});
+        this._batPageIcon = new St.Icon({icon_size: 22, icon_name: 'battery-level-50-symbolic'});
         const col = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
             y_align: Clutter.ActorAlign.CENTER});
         this._batPageLabel = new St.Label({style_class: 'di-page-row-name', text: this._batLabel?.text ?? ''});
@@ -247,8 +261,10 @@ export default class SystemModule extends IslandModule {
         this._power?.destroy();
         this._unsubCaffeine?.();
         this._power = this._caffeine = this._unsubPower = this._unsubCaffeine = null;
+        this._unsubPages?.();
+        this._unsubPages = null;
         this._dropSystemPage();
-        this._batBox = this._batIcon = this._batLabel = this._powerButton = null;
+        this._batBox = this._batIcon = this._batLabel = this._powerButton = this._clipButton = null;
         super.destroy();
     }
 }

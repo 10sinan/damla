@@ -1,13 +1,15 @@
-// Quick Settings tab bar: General / Network / Sound / System / Clipboard.
-// The pages themselves belong to the QS modules, which register them in
-// ctx.pages (lib/qsPages.js); this module draws the bar and hosts the open
-// page, hiding every other section while it shows (ctx.focus).
+// Quick Settings page host. General is the island itself; the other pages
+// (Network / Sound / System / Clipboard) belong to the QS modules, which
+// register them in ctx.pages (lib/qsPages.js) and open them from their own
+// cards and buttons. This module shows the open page under a "‹ Back" + title
+// header, hiding every other section while it shows (ctx.focus).
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
 import {IslandModule} from '../base.js';
 import * as C from '../../lib/constants.js';
-import {showTabBar, tabTitle, visibleTabs} from '../../lib/qsTabs.js';
+import {tabTitle} from '../../lib/qsTabs.js';
+import {_} from '../../lib/i18n.js';
 import {pressFeedback} from '../../lib/widgets.js';
 
 export default class QsTabsModule extends IslandModule {
@@ -15,7 +17,6 @@ export default class QsTabsModule extends IslandModule {
     static slot = 'banner';
 
     async init() {
-        this._tabIds = ['general'];
         this._shown = 'general';
     }
 
@@ -26,39 +27,29 @@ export default class QsTabsModule extends IslandModule {
     buildExpanded() {
         this._root = new St.BoxLayout({style_class: 'di-qs-tabs-root', orientation: Clutter.Orientation.VERTICAL,
             x_expand: true});
-        this._bar = new St.BoxLayout({style_class: 'di-qs-tabs', x_expand: true, visible: false});
         this._host = new St.BoxLayout({style_class: 'di-qs-page', orientation: Clutter.Orientation.VERTICAL,
             x_expand: true, visible: false});
-        this._root.add_child(this._bar);
+        // page header, first child of the host: ‹ Back + page title
+        this._head = new St.BoxLayout({style_class: 'di-qs-page-head', x_expand: true});
+        this._back = new St.Button({style_class: 'di-qs-back', label: `‹ ${_('Back')}`, can_focus: false,
+            accessible_name: _('Back'), y_align: Clutter.ActorAlign.CENTER});
+        this._back.connect('clicked', () => this._pages?.close());
+        pressFeedback(this._back);
+        this._pageTitle = new St.Label({style_class: 'di-qs-page-title', x_expand: true, natural_width: 0,
+            min_width: 0, y_align: Clutter.ActorAlign.CENTER});
+        this._head.add_child(this._back);
+        this._head.add_child(this._pageTitle);
+        this._host.add_child(this._head);
         this._root.add_child(this._host);
-        this._buttons = new Map();
         this._unsub = this._pages?.subscribe(s => this._sync(s)) ?? null;
         if (this._pages)
             this._sync({ids: this._pages.ids(), current: this._pages.current});
         return this._root;
     }
 
-    _sync({ids, current}) {
-        if (!this._bar)
+    _sync({current}) {
+        if (!this._host)
             return;
-        const tabs = visibleTabs(ids);
-        if (tabs.join() !== this._tabIds.join() || !this._buttons.size) {
-            this._tabIds = tabs;
-            this._bar.destroy_all_children();
-            this._buttons.clear();
-            for (const id of tabs) {
-                const b = new St.Button({style_class: 'di-qs-tab', label: tabTitle(id), toggle_mode: true,
-                    can_focus: false, x_expand: true, accessible_name: tabTitle(id)});
-                b.get_child()?.set?.({x_align: Clutter.ActorAlign.CENTER});
-                b.connect('clicked', () => this._pages?.open(id));
-                pressFeedback(b);
-                this._bar.add_child(b);
-                this._buttons.set(id, b);
-            }
-        }
-        this._bar.visible = showTabBar(tabs);
-        for (const [id, b] of this._buttons)
-            b.checked = id === current;
         if (current !== this._shown)
             this._show(current);
     }
@@ -72,12 +63,17 @@ export default class QsTabsModule extends IslandModule {
         this._shown = id;
         this._host.remove_all_transitions();
         this._host.set({min_height_set: false, natural_height_set: false});
-        this._host.destroy_all_children();
+        // keep the header: destroy only the page's own actors
+        for (const child of this._host.get_children()) {
+            if (child !== this._head)
+                child.destroy();
+        }
         if (id === 'general') {
             this._host.hide();
             this.ctx?.focus?.(null);
             return;
         }
+        this._pageTitle.text = tabTitle(id);
         try {
             this._pages.page(id)?.build(this._host);
         } catch (e) {
@@ -103,8 +99,7 @@ export default class QsTabsModule extends IslandModule {
     destroy() {
         this._unsub?.();
         this._unsub = null;
-        this._root = this._bar = this._host = null;
-        this._buttons?.clear();
+        this._root = this._host = this._head = this._back = this._pageTitle = null;
         super.destroy();
     }
 }

@@ -1,4 +1,4 @@
-// Clipboard history (last 10 copies): the "Clipboard" tab of the right island
+// Clipboard history (last 10 copies): the "Clipboard" page of the right island
 // (a page in ctx.pages; nothing on the first screen).
 // Click an entry to put it back on the clipboard, then paste it yourself.
 import Clutter from 'gi://Clutter';

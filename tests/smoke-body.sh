@@ -78,8 +78,9 @@ ev "global._di = {hb: 0, inner: 0, row: 0, frames: 0, bad: 0, radii: []};
       [c._compactRow, c._compactRow.connect('notify::allocation', () => global._di.row++)],
       [c._bg, c._bg.connect('notify::allocation', () => {
           const d = global._di; d.frames++;
-          if (c._radius > Math.floor(c._bg.height / 2)) d.bad++;
-          if (d.radii[d.radii.length - 1] !== c._radius) d.radii.push(c._radius);
+          const r = Math.max(...c._radius);   // [tl, tr, br, bl]
+          if (r > Math.floor(c._bg.height / 2)) d.bad++;
+          if (d.radii[d.radii.length - 1] !== r) d.radii.push(r);
           (d.sizes ??= []).push([Math.round(imports.gi.GLib.get_monotonic_time() / 1000) % 100000, Math.round(c._bg.width), Math.round(c._bg.height)]);
       })]];
     true" >/dev/null
@@ -272,22 +273,40 @@ gsettings reset org.gnome.desktop.interface color-scheme
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 expect "genel: hero cards" "$(ev "JSON.stringify($TG._heroes.map(h => h.style_class.includes('di-qs-hero')))")" '[true,true]'
 expect "genel: strip chips (power profiles present headless, no airplane)" "$(ev "$TG._strip.get_children().filter(c => c.visible).length")" '5'
-expect "qs: no wider with cards" "$(ev "$Q._bg.width")" '386'
+expect "qs: expanded width ~450 px" "$(ev "Math.round($Q._bg.width) >= 430 && Math.round($Q._bg.width) <= 480")" 'true'
+echo "   qs expanded width: $(ev "Math.round($Q._bg.width)")"
+# ON toggles are white (:checked in the stylesheet, no inline accent): the real NM / BT state is
+# never touched, the pseudo class is faked on the actor and put back afterwards.
+WHITE="(a => { const c = a.get_theme_node().get_background_color(); return [c.red, c.green, c.blue].every(v => v >= 230) && c.alpha >= 200; })"
+ev "const h = $TG._toggles.wifi.actor, b = $TG._toggles.night.button.get_child(), n = $TG._toggles.night.actor; global._diChk = [h.has_style_pseudo_class('checked'), n.has_style_pseudo_class('checked')]; h.add_style_pseudo_class('checked'); n.add_style_pseudo_class('checked'); true" >/dev/null; sleep 0.3
+expect "on: wifi hero card is white" "$(ev "$WHITE($TG._toggles.wifi.actor)")" 'true'
+expect "on: strip chip bubble is white" "$(ev "$WHITE($TG._toggles.night.button.get_child())")" 'true'
+shot qs-toggles-on 1300 0 620 480
+ev "$TG._toggles.wifi.actor.remove_style_pseudo_class('checked'); $TG._toggles.night.actor.remove_style_pseudo_class('checked'); true" >/dev/null; sleep 0.3
+expect "off: wifi hero card is not white" "$(ev "$WHITE($TG._toggles.wifi.actor)")" 'false'
+expect "off: strip chip bubble is not white" "$(ev "$WHITE($TG._toggles.night.button.get_child())")" 'false'
+ev "const [h, n] = global._diChk; delete global._diChk; if (h) $TG._toggles.wifi.actor.add_style_pseudo_class('checked'); if (n) $TG._toggles.night.actor.add_style_pseudo_class('checked'); true" >/dev/null; sleep 0.2
 # strip chips have no visible name: hovering shows a tooltip (with the keep-awake time)
 ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
 expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tip?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
 ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
 expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
-# a machine with no Wi-Fi device and no Bluetooth adapter: no Network tab (faked, nothing written)
+# a machine with no Wi-Fi device and no Bluetooth adapter: no Network page (faked, nothing written)
 ev "global._realNm = $TG._nm; global._realBt = $TG._bt; const wrap = (o, over) => new Proxy(o, {get: (t, k) => k in over ? over[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._nm = wrap(global._realNm, {get_devices: () => []}); $TG._bt = wrap(global._realBt, {default_adapter: null}); $TG._sync(); true" >/dev/null; sleep 0.4
-expect "no network devices: no Network tab" "$(ev "$TB._tabIds.includes('network')")" 'false'
+expect "no network devices: no network page" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'false'
 ev "$TG._nm = global._realNm; $TG._bt = global._realBt; delete global._realNm; delete global._realBt; $TG._sync(); true" >/dev/null; sleep 0.4
-expect "devices back: Network tab back" "$(ev "$TB._tabIds.includes('network')")" 'true'
+expect "devices back: network page back" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'true'
 # a page shorter than General must not shrink the island under the pointer
 H_GENERAL="$(ev "$Q._bg.height")"
 ev "$TB.ctx.pages.register({id: 'clipboard', build: h => h.add_child(new imports.gi.St.Label({text: 'tiny'}))}); $TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1.2
 expect "short page: island not shorter than general" "$(ev "$Q._bg.height >= $H_GENERAL - 1")" 'true'
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
+# the footer's clipboard button follows the page registry (fake page here, real one in the clipboard section)
+expect "clipboard page registered: footer button shown" "$(ev "$SY._clipButton.visible")" 'true'
+ev "$SY._clipButton.emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "clipboard button opens the clipboard page" "$(ev "$TB.ctx.pages.current")" 'clipboard'
 ev "$TB.ctx.pages.close(); $TB.ctx.pages.unregister('clipboard'); true" >/dev/null; sleep 0.8
+expect "clipboard page gone: footer button hidden" "$(ev "$SY._clipButton.visible")" 'false'
 ev "$TG._heroMore.wifi.emit('clicked', 1); true" >/dev/null; sleep 1.5
 expect "network page: open" "$(ev "$TB.ctx.pages.current")" 'network'
 expect_re "network page: wifi + bt sections" "$(ev "$TG._netSections().map(b => b.get_child_at_index(0).get_child_at_index(0).text).join(',')")" 'Wi-Fi,Bluetooth'
@@ -330,40 +349,78 @@ shot qs-power 1300 0 620 480
 ev "$TB.ctx.pages.close(); $Q._hold(false); true" >/dev/null; sleep 0.9
 echo "   released, pointer elsewhere -> collapsed: $(ev "$Q.mode")"
 
-echo "== QS tabs (page registry + tab bar)"
+echo "== QS pages (registry, ‹ Back header, no tab bar)"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
+SY="$Q._modules.find(m => m.constructor.id === 'system')"
+PAGES="JSON.stringify($TB.ctx.pages.ids().sort())"
 OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
-expect "tabs: bar order" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network","sound","system"]'
-expect "tabs: bar shown" "$(ev "$TB._bar.visible")" 'true'
+expect "pages: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
+expect "pages: registered" "$(ev "$PAGES")" '["network","sound","system"]'
+expect "pages: no tab bar" "$(ev "$TB._bar === undefined && $TB._buttons === undefined && $TB._tabIds === undefined")" 'true'
+expect "pages: header hidden on general" "$(ev "!!$TB._head?.mapped")" 'false'
 SEC_BEFORE="$(ev "$OTHERS")"
 ev "$TB.ctx.pages.open('system'); true" >/dev/null; sleep 0.8
-expect "tabs: system page open" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'system:true'
-expect "tabs: other sections hidden on a page" "$(ev "$Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).some(m => $Q._expandedActors.get(m).visible)")" 'false'
-expect "tabs: system button checked" "$(ev "$TB._buttons.get('system').checked + ':' + $TB._buttons.get('general').checked")" 'true:false'
-shot qs-tab-system 1300 0 620 520
+expect "pages: system page open" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'system:true'
+expect "pages: other sections hidden on a page" "$(ev "$Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).some(m => $Q._expandedActors.get(m).visible)")" 'false'
+expect_re "pages: header shows back + title" "$(ev "$TB._head.visible + ':' + $TB._back.visible + ':' + $TB._pageTitle.text")" 'true:true:(Sistem|System)'
+shot qs-page-system 1300 0 620 520
+ev "$TB._back.emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "pages: ‹ Back closes the page" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
+expect "pages: sections back after ‹ Back" "$(ev "$OTHERS")" "$SEC_BEFORE"
+ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.8
+expect_re "pages: header title follows the page" "$(ev "$TB._pageTitle.text")" 'Ağ|Network'
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.8
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
-expect "tabs: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
+expect "pages: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
+expect "pages: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
+expect "pages: no clipboard page -> no clipboard button" "$(ev "$SY._clipButton.visible")" 'false'
 ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.5
 dset qs-modules "['toggles']"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "tabs: only network left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","network"]'
+expect "pages: only network left" "$(ev "$PAGES")" '["network"]'
+expect "pages: rebuilt island starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
 dset qs-modules "['system']"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
-expect "tabs: only system left" "$(ev "JSON.stringify($TB._tabIds)")" '["general","system"]'
+expect "pages: only system left" "$(ev "$PAGES")" '["system"]'
 dset qs-modules "[]"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
-expect "tabs: no pages -> no bar" "$(ev "JSON.stringify($TB._tabIds) + ':' + $TB._bar.visible")" '["general"]:false'
+expect "pages: no pages" "$(ev "$PAGES")" '[]'
 dreset qs-modules; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
+echo
+
+echo "== side islands stick to the screen (expanded: flush with the top and the outer edge)"
+MON="global.display.get_monitor_geometry(0)"
+POS="(i => { const [x, y] = i._bg.get_transformed_position(); return Math.round(x) + ',' + Math.round(y) + ',' + Math.round(x + i._bg.width); })"
+RAD="(i => JSON.stringify(i._radius.map(Math.round)))"
+EQUAL='\[([0-9]+),\2,\2,\2\]'   # \2: expect_re wraps the pattern in ^(…)$
+expect_re "compact qs: four equal radii" "$(ev "$RAD($Q)")" "$EQUAL"
+expect_re "compact stats: four equal radii" "$(ev "$RAD($ST)")" "$EQUAL"
+ev "$Q._hold(true); $Q._setMode('expanded'); $ST._hold(true); $ST._setMode('expanded'); true" >/dev/null; sleep 1.5
+expect "qs open: top at y 0" "$(ev "$POS($Q).split(',')[1]")" '0'
+expect "qs open: right edge = monitor width" "$(ev "$POS($Q).split(',')[2]")" "$(ev "$MON.x + $MON.width")"
+expect_re "qs open: only the bottom-left corner rounded" "$(ev "$RAD($Q)")" '\[0,0,0,[1-9][0-9]*\]'
+expect "qs open: edge progress 1" "$(ev "$Q._edgeOpen() > 0.99")" 'true'
+expect "stats open: left edge at x 0" "$(ev "$POS($ST).split(',')[0]")" "$(ev "$MON.x")"
+expect "stats open: top at y 0" "$(ev "$POS($ST).split(',')[1]")" '0'
+expect_re "stats open: only the bottom-right corner rounded" "$(ev "$RAD($ST)")" '\[0,0,[1-9][0-9]*,0\]'
+shot sides-open 0 0 1920 520
+ev "$Q._hold(false); $Q._setMode('compact'); $ST._hold(false); $ST._setMode('compact'); true" >/dev/null; sleep 1.2
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.5
+expect "centre open: floats 2 px below the top" "$(ev "$POS($C).split(',')[1]")" '2'
+expect_re "centre open: four equal radii" "$(ev "$RAD($C)")" "$EQUAL"
+expect "centre open: edge progress 0" "$(ev "$C._edgeOpen() < 0.01")" 'true'
+ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 1.2
+expect "closed again: modes" "$(ev "[$Q.mode, $ST.mode, $C.mode].join(',')")" 'compact,compact,compact'
+expect_re "closed again: qs radii equal" "$(ev "$RAD($Q)")" "$EQUAL"
+expect_re "closed again: stats radii equal" "$(ev "$RAD($ST)")" "$EQUAL"
+expect "closed again: qs edge progress 0" "$(ev "$Q._edgeOpen() < 0.01")" 'true'
 echo
 
 echo "== slider drag keeps the island open"
@@ -710,9 +767,11 @@ echo "   whitespace collapsed in the list text: '$(ev "$CL.items[0].preview")'"
 CLM="$Q._modules.find(m => m.constructor.id === 'clipboard')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1.2
-expect "clipboard tab present" "$(ev "$TB._tabIds.includes('clipboard')")" 'true'
+SY="$Q._modules.find(m => m.constructor.id === 'system')"
+expect "clipboard page present" "$(ev "$TB.ctx.pages.ids().includes('clipboard')")" 'true'
 expect "clipboard not on general" "$(ev "$CLM._list === null || $CLM._list === undefined")" 'true'
-ev "$TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1
+expect "clipboard button shown in the footer" "$(ev "$SY._clipButton.visible")" 'true'
+ev "$SY._clipButton.emit('clicked', 1); true" >/dev/null; sleep 1
 expect "clipboard page open" "$(ev "$TB.ctx.pages.current + ':' + $CLM._list?.mapped")" 'clipboard:true'
 echo "   right island shows $(ev "$CLM._list.get_n_children()") rows for $(ev "$CL.items.length") entries; Temizle visible=$(ev "$CLM._clear.visible")"
 shot qs-clipboard 1260 0 660 560
@@ -729,7 +788,8 @@ echo "   a settings change rebuilds the islands but keeps the history: $BEFORE_N
 dreset hover-expand-delay; sleep 1.2
 dset clipboard-history false; sleep 1.2
 echo "   clipboard-history=false -> store gone: $(ev "$EXT._clip === null") section hidden: $(ev "!$Q._modules.some(m => m.constructor.id === 'clipboard')")"
-expect "clipboard tab gone" "$(ev "$Q._modules.find(m => m.constructor.id === 'qs-tabs')._tabIds.includes('clipboard')")" 'false'
+expect "clipboard page gone" "$(ev "$Q._modules.find(m => m.constructor.id === 'qs-tabs').ctx.pages.ids().includes('clipboard')")" 'false'
+expect "clipboard button hidden" "$(ev "!!$Q._modules.find(m => m.constructor.id === 'system')?._clipButton?.visible")" 'false'
 dset clipboard-history true; sleep 1.2
 echo "   back on, fresh and empty (history is never kept when switched off): $(ev "!!$EXT._clip") entries=$(ev "$EXT._clip.items.length")"
 
@@ -918,8 +978,9 @@ ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 1
 expect "sound: no chevron on general" "$(ev "$SL._chev === undefined || $SL._chev === null")" 'true'
 expect "sound: no drawer on general" "$(ev "$SL._drawer === undefined || $SL._drawer === null")" 'true'
 shot qs-volume-closed 1300 0 620 520
-ev "$TB.ctx.pages.open('sound'); true" >/dev/null; sleep 1
-expect "sound page: open" "$(ev "$TB.ctx.pages.current")" 'sound'
+expect "sound: › button on the volume row" "$(ev "$SL._soundMore?.mapped")" 'true'
+ev "$SL._soundMore.emit('clicked', 1); true" >/dev/null; sleep 1
+expect "sound page: opened by ›" "$(ev "$TB.ctx.pages.current")" 'sound'
 expect "sound page: test stream row" "$(ev "[...$MX._rows.values()].some(e => e.row.get_child_at_index(1).get_child_at_index(0).text === 'di-test')")" 'true'
 expect "sound page: mixer visible" "$(ev "$MX._box?.mapped")" 'true'
 expect "sound page: volume row" "$(ev "$SL._pageVol?.slider.mapped")" 'true'
