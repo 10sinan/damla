@@ -137,9 +137,9 @@ export function projectName(cwd) {
 
 /**
  * @returns {Array<{session, project, state: 'working'|'idle', agoMs, tool, target, text, prompt, sub}>}
- * working first, then the most recently active; at most MAX_LISTED.
+ * working first, then the most recently active; at most `max`.
  */
-export function listAgents(agents, now) {
+export function listAgents(agents, now, max = MAX_LISTED) {
     const out = [];
     for (const a of agents.values()) {
         const age = now - a.t;
@@ -159,7 +159,7 @@ export function listAgents(agents, now) {
         });
     }
     out.sort((x, y) => (x.state === y.state ? x.agoMs - y.agoMs : x.state === 'working' ? -1 : 1));
-    return out.slice(0, MAX_LISTED);
+    return out.slice(0, max);
 }
 
 /** Drop sessions that have been quiet for good. */
@@ -218,19 +218,8 @@ export function rowBudget(availablePx, rowPx = ROW_PX, max = MAX_LISTED) {
     return Math.max(1, Math.min(max, n));
 }
 
-export const CHIP_ROW_PX = 28;   // one row of agent chips in the panel, with spacing
-export const CHIPS_PER_ROW = 3;
-
-/**
- * Agents laid out as chips: `perRow` a row, at most `maxRows` rows. When some do not fit,
- * the last place of the last row is kept for a "+N" chip.
- * @returns {{rows: Array<Array<object>>, hidden: number}}
- */
-export function chipRows(list, maxRows = 2, perRow = CHIPS_PER_ROW) {
-    const room = Math.max(1, maxRows) * perRow;
-    const shown = list.length > room ? list.slice(0, room - 1) : list.slice();
-    const rows = [];
-    for (let i = 0; i < shown.length; i += perRow)
-        rows.push(shown.slice(i, i + perRow));
-    return {rows, hidden: list.length - shown.length};
+/** How many of the listed agents are working and how many wait. */
+export function countAgents(list) {
+    const working = list.filter(a => a.state === 'working').length;
+    return {working, idle: list.length - working};
 }

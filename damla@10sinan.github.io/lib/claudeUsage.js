@@ -118,31 +118,21 @@ export function outlook({used, limit, pace, now, end}) {
     return {atReset, share: atReset / limit, runsOutAt};
 }
 
-export const BUCKET_MS = 10 * 60000;   // one step of the session chart
-
 /**
- * Cumulative billable tokens of a session in steps, for the chart: the first point is the
- * session start (0), then one point per bucket end (the last one at `now`). Messages before
- * `start` or after `now` are left out.
- * @returns {Array<{t: number, total: number}>}
+ * The open panel's answer at a glance: does the limit last until the reset?
+ * kind: 'over' (used up), 'short' (runs out before the reset), 'ok' (lasts), 'unknown' (no limit).
+ * usedFrac / reachFrac: the bar's filled part and where the recent pace leads (0..1 of the
+ * limit; without a limit, of where the pace leads).
  */
-export function sessionSeries(entries, start, now, bucketMs = BUCKET_MS) {
-    if (!(now > start))
-        return [{t: start, total: 0}];
-    const n = Math.ceil((now - start) / bucketMs);
-    const sums = new Array(n).fill(0);
-    for (const e of entries) {
-        if (e.t < start || e.t > now)
-            continue;
-        sums[Math.min(n - 1, Math.floor((e.t - start) / bucketMs))] += billable(e);
-    }
-    const out = [{t: start, total: 0}];
-    let total = 0;
-    sums.forEach((v, i) => {
-        total += v;
-        out.push({t: Math.min(now, start + (i + 1) * bucketMs), total});
-    });
-    return out;
+export function glance({used, limit, pace, now, end}) {
+    const o = outlook({used, limit, pace, now, end});
+    const scale = limit > 0 ? limit : Math.max(1, o.atReset);
+    const frac = v => Math.max(0, Math.min(1, v / scale));
+    let kind = 'unknown';
+    if (limit > 0)
+        kind = used >= limit ? 'over' : o.runsOutAt !== null ? 'short' : 'ok';
+    return {kind, usedFrac: frac(used), reachFrac: frac(o.atReset), runsOutAt: o.runsOutAt, share: o.share,
+        atReset: o.atReset};
 }
 
 /** 1234 -> "1.2K", 12_400_000 -> "12.4M" */

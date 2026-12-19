@@ -1213,6 +1213,7 @@ export class Island {
         }
 
         if (prev === 'expanded' && mode !== 'expanded') {
+            this._condenseReset();
             for (const m of this._modules) {
                 try {
                     m.onHidden?.();
@@ -1528,7 +1529,7 @@ export class Island {
             focus: m => this._focusModule(m),
             // shrink the main row (calendar, notification list) to one line each so a module
             // below can grow up into the room; returns the px freed (0: nothing to shrink)
-            condenseMain: on => this._condenseMain(on),
+            condenseMain: (on, grow) => this._condenseMain(on, grow),
             // Quick Settings pages (tabs): modules register them, the tab bar draws them
             pages: this._pages = new PageRegistry(),
         };
@@ -1632,42 +1633,128 @@ export class Island {
         this._kickPoll();
     }
 
-    _condenseMain(on) {
+    /**
+     * Shrink the 'main' modules (calendar, notification list) to one line each, or bring
+     * them back. `grow` (optional) is an actor below that takes the freed room: its height
+     * eases from 0 to the freed px while the main row eases down, with the same duration
+     * and curve, so the island keeps its height on every frame. The content of the main
+     * tiles fades out, switches (setCondensed) and fades back in meanwhile. Opening again
+     * while closing (or the other way round) carries on from where the heights are.
+     * @returns {number} px freed (0: nothing to shrink, `grow` is left alone)
+     */
+    _condenseMain(on, grow = null) {
         if (this._destroyed || !this._mainRow)
             return 0;
-        const mains = [...this._expandedActors].filter(([m]) => m.constructor.slot === 'main');
-        if (on === !!this._condensed)
-            return this._condensed?.freed ?? 0;
-        if (on) {
+        const st = this._condensed;
+        if (!on) {
+            if (st?.on) {
+                st.on = false;
+                this._morphMain(st);
+            }
+            return 0;
+        }
+        if (st?.on)
+            return st.freed;
+        let next = st;   // still closing: same sizes
+        if (!next) {
+            const mains = this._mainTiles();
             if (this._mainVertical || !this._mainRow.visible || !mains.length || !this._mainRow.mapped)
                 return 0;
-            const fullH = this._mainRow.height;
-            const width = this._mainRow.width;
-            // keep every tile's width: the short versions must not narrow the island
-            for (const [, actor] of mains)
-                actor.width = actor.width;
-            for (const [m] of mains) {
-                try {
-                    m.setCondensed?.(true);
-                } catch (e) {
-                    logIsland.warn(`${C.LOG_PREFIX} [${this._id}] setCondensed failed`, e);
-                }
-            }
+            const fullH = this._mainRow.height, width = this._mainRow.width;
+            // the short versions' height, measured without showing them
+            this._setMainCondensed(mains, true);
             const [, natH] = this._mainRow.get_preferred_height(width);
-            this._condensed = {freed: Math.max(0, Math.floor(fullH - natH))};
-        } else {
-            for (const [m, actor] of mains) {
-                try {
-                    m.setCondensed?.(false);
-                } catch (e) {
-                    logIsland.warn(`${C.LOG_PREFIX} [${this._id}] setCondensed failed`, e);
-                }
-                actor.width = -1;
+            this._setMainCondensed(mains, false);
+            const freed = Math.max(0, Math.floor(fullH - natH));
+            if (!freed)
+                return 0;
+            // keep every tile's width: the short versions must not narrow the island
+            for (const [, actor] of mains) {
+                actor.width = actor.width;
+                actor.clip_to_allocation = true;
             }
-            this._condensed = null;
+            next = {fullH, natH: fullH - freed, freed, gen: 0};
+        }
+        next.on = true;
+        next.grow = grow;
+        this._condensed = next;
+        this._morphMain(next);
+        return next.freed;
+    }
+
+    _mainTiles() {
+        return [...this._expandedActors].filter(([m]) => m.constructor.slot === 'main');
+    }
+
+    _setMainCondensed(mains, on) {
+        for (const [m] of mains) {
+            try {
+                m.setCondensed?.(on);
+            } catch (e) {
+                logIsland.warn(`${C.LOG_PREFIX} [${this._id}] setCondensed failed`, e);
+            }
+        }
+    }
+
+    _morphMain(st) {
+        const gen = ++st.gen;
+        const on = st.on;
+        const row = this._mainRow, grow = st.grow;
+        const mains = this._mainTiles();
+        const live = () => !this._destroyed && this._condensed === st && st.gen === gen;
+        // heights: main row down, grow actor up (or back), from wherever they are now
+        const slide = {duration: C.SLIDE_IN_MS, mode: C.EASE_SLIDE};
+        row.remove_transition('height');
+        row.height = row.height;
+        row.ease({height: on ? st.natH : st.fullH, ...slide, onComplete: () => {
+            if (!live())
+                return;
+            if (!on)
+                this._condenseReset();
+            else
+                this._requestExpandedRelayout();
+        }});
+        if (grow) {
+            grow.remove_transition('height');
+            grow.height = Math.max(0, grow.visible ? grow.height : 0);
+            grow.show();
+            grow.ease({height: on ? st.freed : 0, ...slide});
+        }
+        // content: fade out, switch, fade in
+        for (const [m, actor] of mains) {
+            actor.remove_transition('opacity');
+            actor.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE, onComplete: () => {
+                if (!live())
+                    return;
+                this._setMainCondensed([[m]], on);
+                actor.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
+            }});
+        }
+    }
+
+    /** Back to the full main row at once (closing finished, or the island closed). */
+    _condenseReset() {
+        const st = this._condensed;
+        if (!st)
+            return;
+        st.gen++;
+        this._condensed = null;
+        this._mainRow.remove_transition('height');
+        this._mainRow.height = -1;
+        const mains = this._mainTiles();
+        this._setMainCondensed(mains, false);
+        for (const [, actor] of mains) {
+            actor.remove_transition('opacity');
+            actor.opacity = 255;
+            actor.width = -1;
+            actor.clip_to_allocation = false;
+        }
+        if (st.grow) {
+            st.grow.remove_transition('height');
+            st.grow.hide();
+            st.grow.height = -1;
         }
         this._requestExpandedRelayout();
-        return this._condensed?.freed ?? 0;
     }
 
     _focusModule(module) {

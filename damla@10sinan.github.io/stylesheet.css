@@ -1044,96 +1044,69 @@
     margin-right: 8px;
 }
 
-/* open card: warmer, so it reads as the thing in focus while the calendar shrinks */
-.di-claude.di-claude-open {
-    background-gradient-start: rgba(217, 119, 87, 0.46);
-    background-gradient-end: rgba(217, 119, 87, 0.20);
-    border: 1px solid rgba(217, 119, 87, 0.62);
-}
-
-/* panel above the numbers: session chart, summary, agent chips */
+/* panel above the numbers: one answer at a glance, a bar, agent counts */
+/* no margin: the island eases this box's height from 0, a margin would jump in */
 .di-agents {
+    padding-bottom: 14px;
+}
+.di-claude-glance {
     spacing: 8px;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(217, 119, 87, 0.30);
+    padding: 4px 2px;
 }
-.di-agents-list {
-    spacing: 6px;
+.di-claude-verdict {
+    font-size: 17pt;
+    font-weight: 800;
+    color: #ffc2a8;
 }
-.di-claude-outlook {
-    spacing: 3px;
-}
-.di-claude-chart {
-    margin: 0 2px;
-}
-.di-claude-chart-axis {
-    font-size: 8.5pt;
-    font-feature-settings: "tnum";
-    color: rgba(255, 255, 255, 0.50);
-}
-.di-claude-summary {
-    spacing: 10px;
-    padding-top: 2px;
-}
-.di-claude-summary-text {
-    font-size: 9.5pt;
-    color: rgba(255, 255, 255, 0.78);
-}
-.di-claude-summary-end {
-    font-size: 9.5pt;
-    font-weight: 700;
-    color: #f0b49e;
-}
-.di-claude-summary-end.di-claude-outlook-warn {
+.di-claude-verdict.di-claude-warn {
     color: rgb(255, 99, 84);
 }
-
-/* one chip per agent: dot, project, what it does */
-.di-agent-chips {
-    spacing: 6px;
+.di-claude-verdict-sub {
+    font-size: 10pt;
+    color: rgba(255, 255, 255, 0.72);
 }
-.di-agent-chip {
-    spacing: 6px;
-    max-width: 176px;
-    min-height: 22px;
-    padding: 0 9px;
-    border-radius: 11px;
-    background-color: rgba(255, 255, 255, 0.07);
-    font-size: 9pt;
+/* used: solid orange; where the pace leads: the same, faint (red when it runs out) */
+.di-claude-glance-bar {
+    margin-top: 4px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.10);
 }
-.di-agent-chip-working {
-    background-color: rgba(217, 119, 87, 0.22);
+.di-claude-glance-used {
+    border-radius: 4px;
+    background-color: #d97757;
 }
-.di-agent-more {
-    color: rgba(255, 255, 255, 0.60);
+.di-claude-glance-reach {
+    border-radius: 4px;
+    background-color: rgba(217, 119, 87, 0.38);
 }
-
-.di-agent-dot {
+.di-claude-glance-reach.di-claude-warn {
+    background-color: rgba(255, 99, 84, 0.55);
+}
+.di-claude-legend {
+    spacing: 14px;
+}
+.di-claude-legend-item {
+    spacing: 5px;
+}
+.di-claude-legend-dot {
     border-radius: 4px;
 }
-
-.di-agent-dot-working {
-    background-color: #ff9a76;
+.di-claude-legend-text {
+    font-size: 8.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.62);
 }
-
-.di-agent-dot-idle {
-    background-color: rgba(255, 255, 255, 0.28);
+.di-claude-legend-dot.di-claude-glance-reach {
+    background-color: rgba(217, 119, 87, 0.60);
 }
-
-.di-agent-name {
-    font-weight: 700;
-    color: #ffffff;
-    max-width: 80px;
+.di-claude-legend-dot.di-claude-glance-reach.di-claude-warn {
+    background-color: rgba(255, 99, 84, 0.75);
 }
-
-.di-agent-act {
-    color: rgba(255, 255, 255, 0.60);
-}
-
-.di-agent-empty {
-    font-size: 9pt;
-    color: rgba(255, 255, 255, 0.55);
+.di-claude-agents-line {
+    margin-top: 2px;
+    font-size: 10pt;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.82);
 }
 
 .di-claude-ring-text {
