@@ -19,8 +19,10 @@
 //   collapse(),       close the island (after an action)
 //   history,          shared samples (lib/history.js) for graphs
 //   setAccentBorder(hex|null)  tint the pill outline
-//   condenseMain(bool) -> px   shrink the 'main' modules (setCondensed) so a tile below can
-//                    grow up into the room; returns the height freed (0 = nothing shrank)
+//   condenseMain(bool, growActor?) -> px   shrink the 'main' modules (setCondensed) so a
+//                    tile below can grow up into the room; growActor's height is eased
+//                    to the freed px (and back, then hidden) in step with the main row;
+//                    returns the height freed (0 = nothing shrank)
 // }
 
 export class IslandModule {

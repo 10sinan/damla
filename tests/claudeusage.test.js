@@ -1,6 +1,6 @@
 // gjs -m tests/claudeusage.test.js
 import {parseLine, addEntry, windowStats, formatTokens, splitDuration, billable, WINDOW_MS, calibratedLimit,
-    paceOf, outlook, PACE_MS, sessionSeries, BUCKET_MS}
+    paceOf, outlook, PACE_MS, glance}
     from '../damla@10sinan.github.io/lib/claudeUsage.js';
 
 let fails = 0;
@@ -71,18 +71,19 @@ ok(o.runsOutAt === S, 'outlook: already over the limit');
 o = outlook({used: 100, limit: 1000, pace: 0, now: S + 200 * M, end: S + 100 * M});
 ok(o.atReset === 100 && o.runsOutAt === null, 'outlook: no pace, past the end');
 
-// sessionSeries: cumulative steps for the chart
+// glance: the open panel's answer
 {
-    const B = BUCKET_MS;
-    let s = sessionSeries([], S, S);
-    ok(s.length === 1 && s[0].total === 0, 'series: no time yet, one point');
-    s = sessionSeries([], S, S + 25 * M);
-    ok(s.length === 4 && s.every(p => p.total === 0) && s[3].t === S + 25 * M, 'series: empty session, last point at now');
-    s = sessionSeries([e(S + 1 * M, 100), e(S + 12 * M, 50), e(S + B, 7), e(S + 30 * M, 999), e(S - M, 999)], S, S + 25 * M);
-    ok(s[1].total === 100 && s[2].total === 157 && s[3].total === 157,
-        `series: buckets, boundary goes to the next one, outside left out (${s.map(p => p.total)})`);
-    s = sessionSeries([e(S + 20 * M, 5)], S, S + 20 * M);
-    ok(s.length === 3 && s[2].total === 5, 'series: a message exactly at now counts');
+    const end = S + 5 * H, now = S + H;
+    let g = glance({used: 100, limit: 1000, pace: 1, now, end});   // +240 by the reset
+    ok(g.kind === 'ok' && Math.abs(g.usedFrac - 0.1) < 1e-9 && Math.abs(g.reachFrac - 0.34) < 1e-9, 'glance: lasts');
+    g = glance({used: 500, limit: 1000, pace: 10, now, end});        // 500 more in 50 min
+    ok(g.kind === 'short' && g.runsOutAt === now + 50 * M && g.reachFrac === 1, 'glance: runs out, bar capped');
+    g = glance({used: 1200, limit: 1000, pace: 0, now, end});
+    ok(g.kind === 'over' && g.usedFrac === 1, 'glance: used up');
+    g = glance({used: 300, limit: 0, pace: 1, now, end});           // no limit: scaled to where it leads
+    ok(g.kind === 'unknown' && g.reachFrac === 1 && Math.abs(g.usedFrac - 300 / 540) < 1e-9, 'glance: no limit');
+    g = glance({used: 0, limit: 0, pace: 0, now, end});
+    ok(g.kind === 'unknown' && g.usedFrac === 0 && g.reachFrac === 0, 'glance: nothing at all');
 }
 
 print(fails ? `${fails} FAILED` : 'claudeusage ok');

@@ -11,10 +11,10 @@ import St from 'gi://St';
 
 import {IslandModule} from './base.js';
 import {_, _f, pct, weekdayName} from '../lib/i18n.js';
-import {WINDOW_MS, addEntry, calibratedLimit, formatTokens, outlook, paceOf, parseLine, sessionSeries, splitDuration,
+import {WINDOW_MS, addEntry, calibratedLimit, formatTokens, glance, paceOf, parseLine, splitDuration,
     windowStats} from '../lib/claudeUsage.js';
 import {untilReset} from '../lib/claudeQuota.js';
-import {CHIP_ROW_PX, IDLE_MAX_MS, chipRows, listAgents, parseActivity, pruneAgents, rowBudget, shortActivity, updateAgent}
+import {IDLE_MAX_MS, countAgents, listAgents, parseActivity, pruneAgents, updateAgent}
     from '../lib/claudeAgents.js';
 import * as C from '../lib/constants.js';
 
@@ -34,8 +34,6 @@ const RED = {r: 255, g: 99, b: 84};
 const MAX_DEPTH = 4;
 const CHUNK = 1 << 20;
 const AGENTS_HOVER_MS = 220;   // pointer must rest this long on the card before the agents panel opens
-const CHART_MIN = 56, CHART_DEFAULT = 72;   // session chart height (px): least / when no room was freed above
-const PANEL_FIXED = 64;   // panel parts other than the chart and the chips: axis, summary, paddings (px)
 
 /** Epoch ms -> local "HH:MM". */
 const hhmm = t => {
@@ -124,43 +122,57 @@ export default class ClaudeUsageModule extends IslandModule {
         if (this.ctx?.config?.claudeAgentsPanel) {
             // details that grow in ABOVE the numbers while hovering the card (the calendar and
             // the notification list shrink to make room, so the island keeps its height):
-            // the session chart, a one-line summary, then the open agents as chips
+            // will the limit last, a bar, and how many agents are open
+            // clipped: while it grows in, its content must not spill over the numbers
             this._agentsBox = new St.BoxLayout({style_class: 'di-agents', orientation: Clutter.Orientation.VERTICAL,
-                x_expand: true, visible: false, opacity: 0});
-            this._outlookBox = new St.BoxLayout({style_class: 'di-claude-outlook',
-                orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: true});
-            // no width of their own: the card's width comes from the numbers below (a long
-            // line must not widen the island)
-            // the chart takes whatever height the panel has left (y_expand)
-            this._chart = new St.DrawingArea({style_class: 'di-claude-chart', x_expand: true, y_expand: true,
-                min_height: CHART_MIN});
-            this._chart.set({min_width: 0, natural_width: 0});
-            this._chart.connect('repaint', () => this._paintChart());
-            const axis = new St.BoxLayout({style_class: 'di-claude-chart-axis', x_expand: true});
-            const axisLabel = (align, expand) => {
-                const l = new St.Label({x_expand: expand, x_align: align});
-                axis.add_child(l);
+                x_expand: true, visible: false, opacity: 0, clip_to_allocation: true});
+            // one answer at a glance, centred in the room the island frees: does the limit last
+            // until the reset (big line + one short line), a bar (used / where the pace leads),
+            // then the open agents as counts
+            this._glanceBox = new St.BoxLayout({style_class: 'di-claude-glance',
+                orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: true,
+                y_align: Clutter.ActorAlign.CENTER});
+            // no width of their own: the card's width comes from the numbers below
+            const line = cls => {
+                const l = new St.Label({style_class: cls, x_expand: true});
+                l.set({min_width: 0, natural_width: 0});
+                l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                this._glanceBox.add_child(l);
                 return l;
             };
-            this._axisStart = axisLabel(Clutter.ActorAlign.START, true);
-            this._axisNow = axisLabel(Clutter.ActorAlign.CENTER, true);
-            this._axisEnd = axisLabel(Clutter.ActorAlign.END, true);
-            const summary = new St.BoxLayout({style_class: 'di-claude-summary', x_expand: true});
-            // the pace part gives way (no width of its own); the short outlook on the right keeps its width
-            this._outPace = new St.Label({style_class: 'di-claude-summary-text', x_expand: true,
-                y_align: Clutter.ActorAlign.CENTER});
-            this._outPace.set({min_width: 0, natural_width: 0});
-            this._outPace.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            this._outEnd = new St.Label({style_class: 'di-claude-summary-end', y_align: Clutter.ActorAlign.CENTER});
-            summary.add_child(this._outPace);
-            summary.add_child(this._outEnd);
-            this._outlookBox.add_child(this._chart);
-            this._outlookBox.add_child(axis);
-            this._outlookBox.add_child(summary);
-            this._agentsList = new St.BoxLayout({style_class: 'di-agents-list',
-                orientation: Clutter.Orientation.VERTICAL, x_expand: true});
-            this._agentsBox.add_child(this._outlookBox);
-            this._agentsBox.add_child(this._agentsList);
+            this._verdict = line('di-claude-verdict');
+            this._verdictSub = line('di-claude-verdict-sub');
+            this._gBar = new St.Widget({style_class: 'di-claude-glance-bar', x_expand: true, height: 8});
+            const part = cls => {
+                const w = new St.Widget({style_class: cls, height: 8, scale_x: 0});
+                w.set_pivot_point(0, 0.5);
+                this._gBar.add_child(w);
+                return w;
+            };
+            this._gReach = part('di-claude-glance-reach');
+            this._gUsed = part('di-claude-glance-used');
+            this._gBar.connect('notify::width', () => {
+                this._gReach?.set_width(this._gBar.width);
+                this._gUsed?.set_width(this._gBar.width);
+            });
+            this._glanceBox.add_child(this._gBar);
+            // what the two shades of the bar mean: used now / where the pace leads by the reset
+            this._gLegend = new St.BoxLayout({style_class: 'di-claude-legend', x_expand: true});
+            const key = cls => {
+                const item = new St.BoxLayout({style_class: 'di-claude-legend-item'});
+                const dot = new St.Widget({style_class: `di-claude-legend-dot ${cls}`, width: 8, height: 8,
+                    y_align: Clutter.ActorAlign.CENTER});
+                const text = new St.Label({style_class: 'di-claude-legend-text', y_align: Clutter.ActorAlign.CENTER});
+                item.add_child(dot);
+                item.add_child(text);
+                this._gLegend.add_child(item);
+                return {dot, text};
+            };
+            this._gKeyUsed = key('di-claude-glance-used');
+            this._gKeyReach = key('di-claude-glance-reach');
+            this._glanceBox.add_child(this._gLegend);
+            this._agentsLine = line('di-claude-agents-line');
+            this._agentsBox.add_child(this._glanceBox);
             card.insert_child_at_index(this._agentsBox, 0);
             card.connect('notify::hover', () => this._setAgentsOpen(card.hover));
         }
@@ -170,11 +182,13 @@ export default class ClaudeUsageModule extends IslandModule {
                 this._condensed = false;
                 this.ctx?.condenseMain?.(false);
             }
-            this._agentsBox = this._agentBadge = this._agentsList = null;
-            this._outlookBox = this._outPace = this._outEnd = null;
-            this._chart = this._axisStart = this._axisNow = this._axisEnd = null;
-            this._chartData = null;
-            this._agentsKey = null;
+            this._warmTl?.stop();
+            this._warmTl = null;
+            this._warmth = 0;
+            this._agentsBox = this._agentBadge = this._agentsLine = null;
+            this._glanceBox = this._verdict = this._verdictSub = null;
+            this._gBar = this._gReach = this._gUsed = null;
+            this._gLegend = this._gKeyUsed = this._gKeyReach = null;
             this._agentsOpen = false;
             this._ringTl?.stop();
             this._ringTl = null;
@@ -216,236 +230,135 @@ export default class ClaudeUsageModule extends IslandModule {
     }
 
     /**
-     * Open: the calendar and the notification list above shrink to one line each and the
-     * panel takes the room they free, above the numbers, so the card grows upwards and the
-     * island keeps its height. Without them (other layout) the panel grows downwards.
+     * Open: the calendar and the notification list above shrink to one line each while the
+     * panel grows into the room they free, above the numbers (lib/island.js condenseMain
+     * eases both heights together), so the card grows upwards and the island keeps its
+     * height. Without them (other layout) the panel grows downwards.
      */
     _showAgents() {
         const box = this._agentsBox;
-        if (!box || box.visible && box.opacity === 255)
+        if (!box || this._agentsOpen)
             return;
-        const freed = this.ctx?.condenseMain?.(true) ?? 0;
+        this._agentsOpen = true;
+        const freed = this.ctx?.condenseMain?.(true, box) ?? 0;
         this._condensed = freed > 0;
-        this._fitPanel(freed);
+        if (!this._condensed) {
+            box.remove_transition('height');
+            box.height = -1;
+            box.show();
+        }
         this._card.add_style_class_name('di-claude-open');
-        this._renderAgents(true);
-        box.remove_all_transitions();
-        box.show();
-        this._render();   // the chart and summary are only kept up to date while the panel is open
-        box.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
+        this._warm(1);
+        this._render();   // the panel is only kept up to date while it is open
+        box.remove_transition('opacity');
+        // the content comes in once the calendar has faded out
+        box.ease({opacity: 255, duration: C.FADE_IN_MS, delay: this._condensed ? C.FADE_OUT_MS : 0,
+            mode: C.EASE_FADE});
         this.ctx?.requestExpandedRelayout?.();
     }
 
-    /** Close at once: the calendar comes back in the same frame, so the island never grows on the way out. */
+    /** Close: the panel fades and shrinks while the calendar grows back (the island hides it when done). */
     _hideAgents() {
         const box = this._agentsBox;
-        if (!box || !box.visible)
+        if (!box || !this._agentsOpen)
             return;
-        box.remove_all_transitions();
-        box.opacity = 0;
-        box.hide();
+        this._agentsOpen = false;
         this._card?.remove_style_class_name('di-claude-open');
+        this._warm(0);
+        box.remove_transition('opacity');
         if (this._condensed) {
             this._condensed = false;
+            box.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE});
             this.ctx?.condenseMain?.(false);
-        }
-        this.ctx?.requestExpandedRelayout?.();
-    }
-
-    /**
-     * Panel height for `freed` px (0: no room was freed, natural height, chart at its default).
-     * The panel is given exactly the freed height (minus its margin) so the island keeps its
-     * height; the chips get their rows first and the chart fills the rest.
-     */
-    _fitPanel(freed) {
-        const box = this._agentsBox;
-        if (!(freed > 0)) {
-            this._chipRowsMax = 2;
-            box.height = -1;
-            this._chart.height = CHART_DEFAULT;
             return;
         }
-        this._chart.height = -1;
-        const margin = box.get_theme_node().get_margin(St.Side.BOTTOM);
-        this._chipRowsMax = Math.min(2, rowBudget(freed - PANEL_FIXED - CHART_MIN, CHIP_ROW_PX, 2));
-        box.height = Math.max(0, freed - margin);
+        box.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE, onComplete: () => {
+            if (this._agentsBox !== box || this._agentsOpen)
+                return;
+            box.hide();
+            this.ctx?.requestExpandedRelayout?.();
+        }});
     }
 
+    /** The card's orange deepens while it is open (St cannot ease a gradient: the style is set per frame). */
+    _warm(to) {
+        this._warmTl?.stop();
+        this._warmTl = null;
+        const from = this._warmth ?? 0;
+        if (from === to)
+            return;
+        if (!this._card?.mapped) {
+            this._warmth = to;
+            this._paintWarm();
+            return;
+        }
+        const tl = new Clutter.Timeline({actor: this._card, duration: C.SLIDE_IN_MS});
+        tl.set_progress_mode(C.EASE_FADE);
+        tl.connect('new-frame', () => {
+            this._warmth = from + (to - from) * tl.get_progress();
+            this._paintWarm();
+        });
+        tl.connect('completed', () => {
+            this._warmth = to;
+            this._paintWarm();
+        });
+        this._warmTl = tl;
+        tl.start();
+    }
+
+    _paintWarm() {
+        if (!this._card)
+            return;
+        const w = this._warmth ?? 0;
+        if (w <= 0) {
+            this._card.set_style(null);
+            return;
+        }
+        // closed values from .di-claude in stylesheet.css -> open values
+        const a = (closed, open) => (closed + (open - closed) * w).toFixed(3);
+        this._card.set_style(`background-gradient-start: rgba(217, 119, 87, ${a(0.26, 0.46)}); ` +
+            `background-gradient-end: rgba(217, 119, 87, ${a(0.06, 0.20)}); ` +
+            `border-color: rgba(217, 119, 87, ${a(0.38, 0.62)});`);
+    }
+
+    /** The island closed: it already put the calendar back; drop the panel at once. */
     onHidden() {
         if (this._agentsTimer) {
             GLib.source_remove(this._agentsTimer);
             this._agentsTimer = 0;
         }
-        this._hideAgents();
+        this._agentsOpen = false;
+        this._condensed = false;
+        this._card?.remove_style_class_name('di-claude-open');
+        this._warmTl?.stop();
+        this._warmTl = null;
+        this._warmth = 0;
+        this._paintWarm();
+        const box = this._agentsBox;
+        if (box) {
+            box.remove_all_transitions();
+            box.opacity = 0;
+            box.height = -1;
+            box.hide();
+        }
     }
 
-    _agoText(a) {
-        const min = Math.floor(a.agoMs / 60000);
-        if (a.state === 'working')
-            return _('working');
-        return min < 1 ? _('idle') : _f('%s ago', _f('%s min', min));
-    }
-
-    /** What the agent is doing right now, in a few words (lib/claudeAgents.js shortActivity). */
-    _activityText(a) {
-        const act = shortActivity(a.tool, a.target);
-        if (act)
-            return act;
-        if (a.sub)
-            return _('Sub-agent running');
-        return a.state === 'working' ? _('Thinking…') : '';
-    }
-
-    /** Badge with the number of agents; the chips are rebuilt only while the panel is open and something changed. */
-    _renderAgents(force = false) {
+    /** Badge with the number of agents; while the panel is open, one line: how many work, how many wait. */
+    _renderAgents() {
         if (!this._agentsBox || !this._agentBadge)
             return;
-        const all = listAgents(this._agents, Date.now());
+        const all = listAgents(this._agents, Date.now(), Infinity);
         this._agentBadge.visible = all.length > 0;
         this._agentBadge.text = all.length === 1 ? _('1 agent') : _f('%s agents', all.length);
-        if (!force && !this._agentsBox.visible)
-            return;
-        const {rows, hidden} = chipRows(all, this._chipRowsMax ?? 2);
-        const key = hidden + '\u0003' + rows.flat().map(a => [a.session, a.state, a.project, this._chipText(a)]
-            .join('\u0001')).join('\u0002');
-        if (key === this._agentsKey)
-            return;
-        this._agentsKey = key;
-        const box = this._agentsList;
-        box.destroy_all_children();
-        if (!all.length) {
-            box.add_child(new St.Label({style_class: 'di-agent-empty',
-                text: _('No Claude session in the last 30 min')}));
-        }
-        rows.forEach((list, i) => {
-            const row = new St.BoxLayout({style_class: 'di-agent-chips'});
-            for (const a of list)
-                row.add_child(this._agentChip(a));
-            if (hidden > 0 && i === rows.length - 1)
-                row.add_child(new St.Label({style_class: 'di-agent-chip di-agent-more', text: _f('+%s', hidden)}));
-            box.add_child(row);
-        });
-        this.ctx?.requestExpandedRelayout?.();
-    }
-
-    /** Working: what it does; waiting: since when. */
-    _chipText(a) {
-        return a.state === 'working' ? this._activityText(a) || _('working') : this._agoText(a);
-    }
-
-    /**
-     * One chip per agent: dot, project, what it does (or since when it waits). The chip is
-     * capped in CSS (max-width) and its text is cut: a long command must not widen the island.
-     */
-    _agentChip(a) {
-        const chip = new St.BoxLayout({style_class: `di-agent-chip di-agent-chip-${a.state}`});
-        chip.add_child(new St.Widget({style_class: `di-agent-dot di-agent-dot-${a.state}`, width: 7, height: 7,
-            y_align: Clutter.ActorAlign.CENTER}));
-        const label = (cls, text) => {
-            const l = new St.Label({style_class: cls, text, y_align: Clutter.ActorAlign.CENTER});
-            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            l.clutter_text.set_single_line_mode(true);
-            chip.add_child(l);
-            return l;
-        };
-        label('di-agent-name', a.project);
-        label('di-agent-act', this._chipText(a));
-        return chip;
-    }
-
-    /**
-     * Session chart: cumulative tokens since the session start in 10-minute steps, a dashed
-     * line to the reset where the recent pace leads, and the limit when it is known. Red
-     * when the pace runs out of the limit before the reset.
-     */
-    _paintChart() {
-        const cr = this._chart.get_context();
-        try {
-            const d = this._chartData;
-            const [W, H] = this._chart.get_surface_size();
-            if (!d || W < 10 || H < 10)
-                return;
-            const top = 4, bottom = H - 2;
-            const span = Math.max(1, d.end - d.start);
-            const o = ORANGE, warn = d.runsOutAt !== null;
-            // a far-off limit would flatten the curve: it is drawn (and scaled for) only when
-            // the session gets near it
-            const reach = Math.max(1, d.atReset, d.used);
-            const showLimit = d.limit > 0 && (warn || d.limit <= reach * 2.5);
-            const max = Math.max(reach, showLimit ? d.limit : 0) * 1.08;
-            const x = t => Math.max(0, Math.min(W, (t - d.start) / span * W));
-            const y = v => bottom - (bottom - top) * Math.min(1, v / max);
-            const rgb = (c, a) => cr.setSourceRGBA(c.r / 255, c.g / 255, c.b / 255, a);
-
-            // baseline
-            cr.setLineWidth(1);
-            cr.setSourceRGBA(1, 1, 1, 0.10);
-            cr.moveTo(0, bottom + 0.5);
-            cr.lineTo(W, bottom + 0.5);
-            cr.stroke();
-
-            // limit
-            if (showLimit) {
-                cr.setSourceRGBA(1, 1, 1, 0.32);
-                cr.setDash([3, 3], 0);
-                cr.moveTo(0, Math.round(y(d.limit)) + 0.5);
-                cr.lineTo(W, Math.round(y(d.limit)) + 0.5);
-                cr.stroke();
-                cr.setDash([], 0);
-            }
-
-            // used so far: steps, filled
-            const pts = d.series;
-            cr.moveTo(x(pts[0].t), bottom);
-            let prev = pts[0].total;
-            cr.lineTo(x(pts[0].t), y(prev));
-            for (const p of pts.slice(1)) {
-                cr.lineTo(x(p.t), y(prev));
-                cr.lineTo(x(p.t), y(p.total));
-                prev = p.total;
-            }
-            const nowX = x(d.now);
-            cr.lineTo(nowX, y(d.used));
-            cr.lineTo(nowX, bottom);
-            cr.closePath();
-            rgb(o, 0.30);
-            cr.fillPreserve();
-            cr.newPath();
-            cr.moveTo(x(pts[0].t), y(0));
-            prev = 0;
-            for (const p of pts.slice(1)) {
-                cr.lineTo(x(p.t), y(prev));
-                cr.lineTo(x(p.t), y(p.total));
-                prev = p.total;
-            }
-            cr.lineTo(nowX, y(d.used));
-            cr.setLineWidth(1.6);
-            rgb(o, 0.95);
-            cr.stroke();
-
-            // now
-            cr.setLineWidth(1);
-            cr.setSourceRGBA(1, 1, 1, 0.30);
-            cr.moveTo(Math.round(nowX) + 0.5, top);
-            cr.lineTo(Math.round(nowX) + 0.5, bottom);
-            cr.stroke();
-
-            // where the pace leads
-            cr.setLineWidth(1.6);
-            cr.setDash([4, 3], 0);
-            rgb(warn ? RED : o, warn ? 0.95 : 0.70);
-            cr.moveTo(nowX, y(d.used));
-            cr.lineTo(x(d.end), y(d.atReset));
-            cr.stroke();
-            cr.setDash([], 0);
-            if (warn && d.runsOutAt > d.now) {
-                rgb(RED, 1);
-                cr.arc(x(d.runsOutAt), y(d.limit), 3, 0, Math.PI * 2);
-                cr.fill();
-            }
-        } finally {
-            cr.$dispose();
-        }
+        const {working, idle} = countAgents(all);
+        const parts = [];
+        if (working)
+            parts.push(`●  ${_f('%s working', working)}`);
+        if (idle)
+            parts.push(`○  ${_f('%s waiting', idle)}`);
+        const text = parts.length ? parts.join('      ') : _('No Claude session in the last 30 min');
+        if (this._agentsLine.text !== text)
+            this._agentsLine.text = text;
     }
 
     _paintRing() {
@@ -666,22 +579,27 @@ export default class ClaudeUsageModule extends IslandModule {
     }
 
     /**
-     * Open panel: the session chart and one summary line, the pace and where it leads (when
-     * the limit runs out, or how much of it is used by the reset). The limit is the one set
-     * in claude-token-limit, else the one the real quota implies.
+     * Open panel, at a glance: will the limit last until the reset (✓ / ⚠ and one short line),
+     * a bar with the part used and where the recent pace leads. The limit is the one set in
+     * claude-token-limit, else the one the real quota implies.
      */
-    _renderOutlook(w, now) {
-        if (!this._outlookBox)
+    _renderGlance(w, now) {
+        if (!this._glanceBox)
             return;
         const set = (label, text) => {
             label.visible = !!text;
             if (label.text !== text)
                 label.text = text;
         };
-        // no session: the card below already says so
-        this._outlookBox.visible = w.active;
+        const warnClass = (actor, on) => {
+            if (on !== actor.has_style_class_name('di-claude-warn'))
+                on ? actor.add_style_class_name('di-claude-warn') : actor.remove_style_class_name('di-claude-warn');
+        };
+        this._gBar.visible = this._gLegend.visible = w.active;
         if (!w.active) {
-            this._chartData = null;
+            set(this._verdict, _('No active session'));
+            set(this._verdictSub, '');
+            warnClass(this._verdict, false);
             return;
         }
         const pace = paceOf(this._entries.values(), now, w.start);
@@ -690,33 +608,31 @@ export default class ClaudeUsageModule extends IslandModule {
             const session = this._quota?.rows.find(r => r.kind === 'session');
             limit = session ? calibratedLimit(w.used, session.percent) : 0;
         }
-        const o = outlook({used: w.used, limit, pace, now, end: w.end});
-        const warn = o.runsOutAt !== null;
-
-        set(this._axisStart, hhmm(w.start));
-        set(this._axisNow, _f('now %s', hhmm(now)));
-        set(this._axisEnd, `${hhmm(w.end)} ↺`);
-        set(this._outPace, _f('%s/min · %s messages', formatTokens(Math.round(pace)), w.messages));
-        if (warn && o.runsOutAt <= now)
-            set(this._outEnd, _('The limit is used up'));
-        else if (warn)
-            set(this._outEnd, _f('limit runs out at %s', hhmm(o.runsOutAt)));
-        else if (o.share !== null)
-            set(this._outEnd, _f('~%s at reset', pct(Math.round(o.share * 100))));
-        else
-            set(this._outEnd, _f('~%s at reset', formatTokens(o.atReset)));
-        if (warn !== this._outEnd.has_style_class_name('di-claude-outlook-warn')) {
-            if (warn)
-                this._outEnd.add_style_class_name('di-claude-outlook-warn');
-            else
-                this._outEnd.remove_style_class_name('di-claude-outlook-warn');
+        const g = glance({used: w.used, limit, pace, now, end: w.end});
+        const warn = g.kind === 'over' || g.kind === 'short';
+        if (g.kind === 'over') {
+            set(this._verdict, `⚠  ${_('The limit is used up')}`);
+            set(this._verdictSub, _f('resets at %s', hhmm(w.end)));
+        } else if (g.kind === 'short') {
+            set(this._verdict, `⚠  ${_f('Runs out around %s', hhmm(g.runsOutAt))}`);
+            set(this._verdictSub, _f('at this pace; resets at %s', hhmm(w.end)));
+        } else if (g.kind === 'ok') {
+            set(this._verdict, `✓  ${_('Enough')}`);
+            set(this._verdictSub, _f('about %s of the limit by the reset', pct(Math.round(g.share * 100))));
+        } else {
+            set(this._verdict, _('Limit unknown'));
+            set(this._verdictSub, _f('about %s tokens by the reset', formatTokens(Math.round(g.atReset))));
         }
-        this._chartData = {
-            series: sessionSeries(this._entries.values(), w.start, now),
-            start: w.start, end: w.end, now, used: w.used, limit,
-            atReset: o.atReset, runsOutAt: o.runsOutAt,
-        };
-        this._chart.queue_repaint();
+        warnClass(this._verdict, warn);
+        warnClass(this._gReach, warn);
+        warnClass(this._gKeyReach.dot, warn);
+        // the legend: percent of the limit when it is known, else tokens
+        const known = limit > 0;
+        set(this._gKeyUsed.text, _f('used %s', known ? pct(Math.round(w.used / limit * 100)) : formatTokens(w.used)));
+        set(this._gKeyReach.text, _f('estimate %s', known ? pct(Math.round(g.share * 100)) : formatTokens(Math.round(g.atReset))));
+        const glide = (actor, f) => actor.ease({scale_x: f, duration: C.GLIDE_MS, mode: C.EASE_SLIDE});
+        glide(this._gUsed, g.usedFrac);
+        glide(this._gReach, Math.max(g.usedFrac, g.reachFrac));
     }
 
     _render() {
@@ -730,7 +646,7 @@ export default class ClaudeUsageModule extends IslandModule {
         // the real quota needs no local estimate, except for the outlook lines of the open panel
         const w = !real || panelOpen ? windowStats([...this._entries.values()], nowMs, midnight) : null;
         if (panelOpen)
-            this._renderOutlook(w, nowMs);
+            this._renderGlance(w, nowMs);
         this._table.visible = !!real;
         for (const a of this._localParts)
             a.visible = !real;

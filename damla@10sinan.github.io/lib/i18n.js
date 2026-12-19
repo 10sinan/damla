@@ -208,16 +208,19 @@ const TR = {
     'Hover the Claude card to see the session pace, when the limit runs out at this pace, and which sessions are active and what they do (commands and file names appear on screen)':
         'Claude kartının üstüne gelince oturumun hızını, bu hızla limitin ne zaman biteceğini, açık oturumları ve ne yaptıklarını gör (komut ve dosya adları ekranda görünür)',
     '1 agent': '1 ajan', '%s agents': '%s ajan', 'No Claude session in the last 30 min': 'Son 30 dakikada Claude oturumu yok',
-    '+%s more': '+%s daha', 'Thinking…': 'Düşünüyor…', 'Sub-agent running': 'Alt ajan çalışıyor', '%s ago': '%s önce', 'working': 'çalışıyor', 'idle': 'boşta',
     // claude usage
     'Claude Code usage': 'Claude Code kullanımı', 'Claude token limit (K per 5 h)': 'Claude token limiti (5 saatte, bin)',
     '0 = just show the tokens used; set your own limit to see how much is left': '0 = yalnızca kullanılan token; kendi limitini yazarsan kalanı görürsün',
     'Today %s': 'Bugün %s', 'tokens': 'token', 'tokens used': 'token kullanıldı',
     'A new session starts with your next message': 'Yeni oturum bir sonraki mesajınla başlar',
     'Resets %s · %s left': 'Sıfırlanma %s · %s kaldı',
-    '%s/min · %s messages': '%s/dk · %s mesaj', 'now %s': 'şimdi %s',
-    'limit runs out at %s': 'limit %s civarı biter', 'The limit is used up': 'Limit doldu',
-    '~%s at reset': 'sıfırlanmada ~%s',
+    'The limit is used up': 'Limit doldu', 'Enough': 'Yeter', 'Limit unknown': 'Limit bilinmiyor',
+    'Runs out around %s': '%s civarı biter', 'resets at %s': 'sıfırlanma %s',
+    'at this pace; resets at %s': 'bu hızla; sıfırlanma %s',
+    'about %s of the limit by the reset': 'sıfırlanmada limitin yaklaşık %s kadarı dolar',
+    'about %s tokens by the reset': 'sıfırlanmada yaklaşık %s token',
+    '%s working': '%s çalışıyor', '%s waiting': '%s bekliyor',
+    'used %s': 'kullanılan %s', 'estimate %s': 'tahmin %s',
     '%s h %s min': '%s sa %s dk', '%s min': '%s dk', 'No active session': 'Aktif oturum yok',
     'resets in %s h %s min': '%s sa %s dk sonra sıfırlanır', 'resets in %s min': '%s dk sonra sıfırlanır',
     // wifi / bluetooth pages
