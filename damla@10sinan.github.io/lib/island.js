@@ -53,6 +53,10 @@ function sameRect(a, b) {
     return a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
+function sameRadius(a, b) {
+    return !!a && !!b && a.every((v, i) => v === b[i]);
+}
+
 export class Island {
     /**
      * @param {object} p
@@ -102,7 +106,7 @@ export class Island {
         this._expandedActors = new Map();   // module -> its expanded actor (focus mode)
         this._compactModules = [];         // modules visible in the pill (ticked while compact)
         this._compactW = 0;
-        this._radius = -1;
+        this._radius = null;               // [top-left, top-right, bottom-right, bottom-left] px
         this._rects = null;
         this._hb = null;
         this._failed = new Set();
@@ -339,8 +343,13 @@ export class Island {
         const bg = this._bg;
         // T8: never let the radius exceed half the height, at any frame.
         const r = Math.max(0, Math.min(C.EXPANDED_RADIUS, Math.floor(bg.height / 2)));
-        if (r !== this._radius) {
-            this._radius = r;
+        // A side island sticks to the screen while open: the corners that touch the
+        // top / outer edge flatten as it grows; the inner bottom corner stays round.
+        const e = Math.round(r * (1 - this._edgeOpen()));
+        const radius = this._align === 'start' ? [e, e, r, e]
+            : this._align === 'end' ? [e, e, e, r] : [r, r, r, r];
+        if (!sameRadius(radius, this._radius)) {
+            this._radius = radius;
             this._applyBgStyle();
         }
         // Clip content to the pill: paint-only, no relayout.
@@ -357,6 +366,33 @@ export class Island {
             this._outline.set_position(bg.x - m, bg.y - m);
             this._outline.set_size(Math.max(1, bg.width + 2 * m), Math.max(1, bg.height + 2 * m));
         }
+    }
+
+    /**
+     * 0..1: how far a side island has grown out of its closed pill (by height, like
+     * _blendGlass). Its screen-touching corners flatten with it. Always 0 for the centre.
+     */
+    _edgeOpen() {
+        const bg = this._bg;
+        // only the hover panel sticks to the screen; an activity (OSD) stays a pill
+        if (this._align === 'center' || !bg || this._mode === 'activity')
+            return 0;
+        const h0 = this._rects?.compact?.h ?? bg.height;
+        return Math.max(0, Math.min(1, (bg.height - h0) / C.GLASS_BLEND_PX));
+    }
+
+    _radiusCss() {
+        const r = (this._radius ?? [0, 0, 0, 0]).map(v => Math.max(0, v));
+        return `border-radius: ${r[0]}px ${r[1]}px ${r[2]}px ${r[3]}px;`;
+    }
+
+    /** Fully stuck side island: no border along the screen edges it touches. */
+    _edgeBorderCss() {
+        const r = this._radius;
+        if (this._align === 'center' || !r || r[0] !== 0 || Math.max(...r) === 0)
+            return '';
+        return this._align === 'start' ? ' border-top-width: 0; border-left-width: 0;'
+            : ' border-top-width: 0; border-right-width: 0;';
     }
 
     // ------------------------------------------------------------ wavy outline
@@ -444,7 +480,7 @@ export class Island {
         if (!g?.active || !bg || !this._hb)
             return;
         g.setGeometry({
-            x: bg.x, y: bg.y, w: bg.width, h: bg.height, radius: this._radius ?? 0,
+            x: bg.x, y: bg.y, w: bg.width, h: bg.height, radius: this._radius ?? [0, 0, 0, 0],
             stageX: this._hb.x + bg.x, stageY: this._hb.y + bg.y,
         });
     }
@@ -457,17 +493,27 @@ export class Island {
         const cr = area.get_context();
         try {
             const m = C.GLASS_SHADOW_MARGIN;
-            const w = this._bg.width, h = this._bg.height, rad = Math.max(0, this._radius);
+            const w = this._bg.width, h = this._bg.height;
+            const [tl, tr, br, bl] = (this._radius ?? [0, 0, 0, 0]).map(v => Math.max(0, v));
             const steps = C.GLASS_SHADOW_STEPS;
+            // a corner of radius 0 (stuck to the screen edge) stays sharp
+            const corner = (cx, cy, r, a0) => {
+                if (r > 0)
+                    cr.arc(cx, cy, r, a0, a0 + Math.PI / 2);
+                else
+                    cr.lineTo(cx, cy);
+            };
             for (let i = 0; i < steps; i++) {
                 const k = 0.5 + i;                       // ring centre, px outside the edge
                 const a = C.GLASS_SHADOW_ALPHA * (1 - i / steps) ** 2;
-                const x = m - k, y = m - k + C.GLASS_SHADOW_DY, rw = w + 2 * k, rh = h + 2 * k, r = rad + k;
+                const x = m - k, y = m - k + C.GLASS_SHADOW_DY, rw = w + 2 * k, rh = h + 2 * k;
+                const r1 = tr > 0 ? tr + k : 0, r2 = br > 0 ? br + k : 0;
+                const r3 = bl > 0 ? bl + k : 0, r4 = tl > 0 ? tl + k : 0;
                 cr.newSubPath();
-                cr.arc(x + rw - r, y + r, r, -Math.PI / 2, 0);
-                cr.arc(x + rw - r, y + rh - r, r, 0, Math.PI / 2);
-                cr.arc(x + r, y + rh - r, r, Math.PI / 2, Math.PI);
-                cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI);
+                corner(x + rw - r1, y + r1, r1, -Math.PI / 2);
+                corner(x + rw - r2, y + rh - r2, r2, 0);
+                corner(x + r3, y + rh - r3, r3, Math.PI / 2);
+                corner(x + r4, y + r4, r4, Math.PI);
                 cr.closePath();
                 cr.setSourceRGBA(0, 0, 0, a);
                 cr.setLineWidth(1);
@@ -485,7 +531,8 @@ export class Island {
         const cr = area.get_context();
         try {
             const m = OUTLINE_MARGIN;
-            const w = this._bg.width, h = this._bg.height, rad = Math.max(0, this._radius);
+            // only the centre island has an outline; its corners are all equal
+            const w = this._bg.width, h = this._bg.height, rad = Math.max(0, this._radius?.[0] ?? 0);
             const total = perimeterLength(w, h, rad);
             const pts = perimeterPoints(w, h, rad, 3);
             if (pts.length < 8)
@@ -561,7 +608,7 @@ export class Island {
             edge = `rgba(255, 255, 255, ${((this.actor?.hover ? 0.42 : 0.30) * (0.4 + 0.6 * g)).toFixed(3)})`;
         // set_style() restyles the actor even when the string did not change;
         // during a colour glide most frames round to the same colours.
-        const style = `border-radius: ${Math.max(0, this._radius)}px; ${body} border-color: ${edge};`;
+        const style = `${this._radiusCss()} ${body} border-color: ${edge};${this._edgeBorderCss()}`;
         if (style !== this._bgStyle) {
             this._bgStyle = style;
             this._bg.set_style(style);
@@ -582,7 +629,7 @@ export class Island {
         const bt = this._bodyTint;
         const A = this._cfg.liquidGlassBlur ? C.GLASS_BODY_ALPHA_BLUR : C.GLASS_BODY_ALPHA;
         const base = bt ? bt.a : hexToRgb(t.bg);
-        const rad = `border-radius: ${Math.max(0, this._radius)}px;`;
+        const rad = this._radiusCss();
         // body: faint sheen at the top fading into the (album-)tinted colour; thin drop shadow
         const top = mix(base, white, C.GLASS_SHEEN);
         const body = bt
@@ -595,7 +642,7 @@ export class Island {
         const tint = m ? mix(white, {r: +m[1], g: +m[2], b: +m[3]}, 0.6) : white;
         const lit = hover ? C.GLASS_RIM_HOVER : 1;
         const edge = (k, c = tint) => rgba(c, Math.min(1, C.GLASS_RIM_ALPHA * k * lit));
-        const rimStyle = `${rad} border-width: 1px; border-top-color: ${edge(1, white)}; border-left-color: ${edge(0.45)}; border-right-color: ${edge(0.45)}; border-bottom-color: ${edge(0.18)};`;
+        const rimStyle = `${rad} border-width: 1px; border-top-color: ${edge(1, white)}; border-left-color: ${edge(0.45)}; border-right-color: ${edge(0.45)}; border-bottom-color: ${edge(0.18)};${this._edgeBorderCss()}`;
         // the open glass gets the same colours; the CSS body below stays styled, so the
         // two can cross-fade while the pill grows out of / shrinks into the panel
         if (this._glass?.active)
@@ -1051,6 +1098,13 @@ export class Island {
         };
     }
 
+    /** Open rect of a side island: flush with the top and the outer screen edge. */
+    _stuckRectAt(w, h, f) {
+        const pad = Math.round(f.top - f.outerTop);   // extra height above; the content stays put
+        const x = this._align === 'end' ? f.monitor.x + f.monitor.width - w : f.monitor.x;
+        return {x: Math.round(x), y: Math.round(f.outerTop), w: Math.round(w), h: Math.round(h) + pad, pad};
+    }
+
     _rectAt(w, h, f) {
         let x = this._align === 'end' ? f.anchorX - w : this._align === 'start' ? f.anchorX : f.anchorX - w / 2;
         const minX = f.monitor.x + C.SCREEN_MARGIN;
@@ -1059,16 +1113,17 @@ export class Island {
         return {x: Math.round(x), y: Math.round(f.top), w: Math.round(w), h: Math.round(h)};
     }
 
-    _naturalRect(inner, minW, f) {
+    _naturalRect(inner, minW, f, stick = false) {
         const [, nw] = inner.get_preferred_width(-1);
         const [, nh] = inner.get_preferred_height(nw);
-        return this._rectAt(Math.max(minW, Math.ceil(nw) + C.BORDER),
+        const at = stick && this._align !== 'center' ? this._stuckRectAt : this._rectAt;
+        return at.call(this, Math.max(minW, Math.ceil(nw) + C.BORDER),
             Math.max(f.compactH, Math.ceil(nh) + C.BORDER), f);
     }
 
     _computeRects(f) {
         const rects = {compact: this._rectAt(this._compactW, f.compactH, f)};
-        rects.expanded = this._naturalRect(this._expandedInner, C.EXPANDED_MIN_W, f);
+        rects.expanded = this._naturalRect(this._expandedInner, C.EXPANDED_MIN_W, f, true);
         if (this._activity)
             rects.activity = this._naturalRect(this._activityInner, C.ACTIVITY_MIN_W, f);
         return rects;
@@ -1083,7 +1138,10 @@ export class Island {
         const maxX = Math.max(...rects.map(r => r.x + r.w)) + side;
         const bottom = Math.max(...rects.map(r => r.y + r.h)) + (open ? C.EXIT_SLACK : 0);
         const y = Math.round(f.outerTop);
-        return {x: minX, y, w: maxX - minX, h: bottom - y};
+        // a pill stuck to the screen edge: no slack off screen
+        const m = f.monitor;
+        const x0 = Math.max(minX, m.x), x1 = Math.min(maxX, m.x + m.width);
+        return {x: x0, y, w: x1 - x0, h: bottom - y};
     }
 
     _setHitbox(hb) {
@@ -1102,8 +1160,10 @@ export class Island {
             const r = this._rects[mode];
             if (!r)
                 continue;
-            box.set_position(r.x - hb.x, r.y - hb.y);
-            box.set_size(r.w, r.h);
+            // a stuck rect grew upwards by `pad`: its content keeps its place below
+            const pad = r.pad ?? 0;
+            box.set_position(r.x - hb.x, r.y + pad - hb.y);
+            box.set_size(r.w, r.h - pad);
         }
         this._updateGlassGeometry();   // the pill's place on the stage moved with the hit box
     }

@@ -1,6 +1,6 @@
 // Volume + brightness sliders (GNOME's own Slider widget, island-styled).
-// The "Sound" tab (a page in ctx.pages) repeats the volume slider and adds the
-// sound output chooser and the per-app volumes (audio.js / mixer.js sections).
+// The volume row's › opens the "Sound" page (in ctx.pages): it repeats the
+// volume slider and adds the sound output chooser and the per-app volumes (audio.js / mixer.js sections).
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
@@ -68,7 +68,7 @@ export default class SlidersModule extends IslandModule {
 
     /** [mute icon] ───●── 58% : one volume row, bound to the default sink. */
     _volumeRow() {
-        const icon = new St.Icon({icon_name: 'audio-volume-high-symbolic', icon_size: 16});
+        const icon = new St.Icon({icon_name: 'audio-volume-high-symbolic', icon_size: 20});
         const mute = new St.Button({style_class: 'di-icon-button', child: icon, can_focus: false});
         mute.connect('clicked', () => {
             if (this._stream)
@@ -94,11 +94,16 @@ export default class SlidersModule extends IslandModule {
         this._volSlider = vol.slider;
         this._volIcon = vol.icon;
         this._volPct = vol.pct;
+        this._soundMore = new St.Button({style_class: 'di-icon-button di-qs-more', can_focus: false,
+            accessible_name: _('Sound'), y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14})});
+        this._soundMore.connect('clicked', () => this.ctx?.pages?.open('sound'));
+        vol.row.add_child(this._soundMore);
         box.add_child(vol.row);
 
         // brightness (only with a controllable backlight)
         const light = new St.Button({style_class: 'di-icon-button', can_focus: false,
-            child: new St.Icon({icon_name: 'display-brightness-symbolic', icon_size: 16})});
+            child: new St.Icon({icon_name: 'display-brightness-symbolic', icon_size: 20})});
         this._lightSlider = this._slider(v => {
             if (this._scale)
                 this._scale.value = v;
@@ -117,7 +122,7 @@ export default class SlidersModule extends IslandModule {
 
         box.connect('destroy', () => {
             this.ctx?.pages?.unregister('sound');
-            this._volSlider = this._lightSlider = null;
+            this._volSlider = this._lightSlider = this._soundMore = null;
         });
         this._bindStream();
         this._bindScale();
@@ -203,7 +208,7 @@ export default class SlidersModule extends IslandModule {
         this._mixer?.destroy();
         this._audio = this._mixer = null;
         this._stream = this._control = this._scale = this._manager = null;
-        this._volSlider = this._lightSlider = this._pageVol = null;
+        this._volSlider = this._lightSlider = this._pageVol = this._soundMore = null;
         super.destroy();
     }
 }

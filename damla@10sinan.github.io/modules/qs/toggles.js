@@ -149,20 +149,17 @@ export default class TogglesModule extends IslandModule {
         return this._root;
     }
 
-    /** Paints a toggle's on/off state on its icon bubble. */
-    _painter(actor, bubble) {
+    /** Paints a toggle's on/off state: the :checked pseudo class, colours come from the stylesheet. */
+    _painter(actor) {
         let wasOn = null;
         return on => {
             if (on === wasOn)
                 return;
             wasOn = on;
-            if (on) {
+            if (on)
                 actor.add_style_pseudo_class('checked');
-                bubble.set_style(`background-color: ${this.accent}; color: #0b0b0b;`);
-            } else {
+            else
                 actor.remove_style_pseudo_class('checked');
-                bubble.set_style(null);
-            }
         };
     }
 
@@ -177,7 +174,7 @@ export default class TogglesModule extends IslandModule {
         const card = new St.BoxLayout({style_class: 'di-qs-hero', x_expand: true});
         const bubble = new St.Bin({style_class: 'di-toggle-bubble', y_align: Clutter.ActorAlign.CENTER,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
-        const icon = new St.Icon({icon_name: iconName, icon_size: 16});
+        const icon = new St.Icon({icon_name: iconName, icon_size: 20});
         bubble.set_child(icon);
         const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true,
             y_align: Clutter.ActorAlign.CENTER});
@@ -198,11 +195,11 @@ export default class TogglesModule extends IslandModule {
         });
         card.add_child(button);
         const more = new St.Button({style_class: 'di-qs-hero-more', can_focus: false, y_align: Clutter.ActorAlign.CENTER,
-            accessible_name: _('Network'), child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 12})});
+            accessible_name: _('Network'), child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14})});
         more.connect('clicked', () => onMore());
         card.add_child(more);
         this._heroMore[key] = more;
-        const paint = this._painter(card, bubble);
+        const paint = this._painter(card);
         return {
             actor: card, button, icon, title,
             set: ({on, subtitle, visible = true, iconName: name}) => {
@@ -219,7 +216,7 @@ export default class TogglesModule extends IslandModule {
     /** Small round icon in the strip; the title is its tooltip / accessible name. */
     _chip(iconName, title, onToggle) {
         const bubble = new St.Bin({style_class: 'di-qs-chip-bubble', pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
-        const icon = new St.Icon({icon_name: iconName, icon_size: 16});
+        const icon = new St.Icon({icon_name: iconName, icon_size: 20});
         bubble.set_child(icon);
         const button = new St.Button({style_class: 'di-qs-chip', child: bubble, x_expand: true, can_focus: false,
             accessible_name: title, x_align: Clutter.ActorAlign.CENTER});
@@ -227,7 +224,7 @@ export default class TogglesModule extends IslandModule {
             this._bounce(bubble);
             onToggle();
         });
-        const paint = this._painter(button, bubble);
+        const paint = this._painter(button);
         const name = () => button.accessible_name;
         button.connect('notify::hover', () => (button.hover ? this._showTip(button, name()) : this._hideTip()));
         return {
@@ -409,13 +406,13 @@ export default class TogglesModule extends IslandModule {
         const sw = new St.Button({style_class: 'di-switch', can_focus: false, y_align: Clutter.ActorAlign.CENTER,
             child: knob, x_align: Clutter.ActorAlign.END});
         const paint = state => {
-            knob.translation_x = state ? 16 : 0;
+            knob.translation_x = state ? 20 : 0;
             sw.set_style(state ? `background-color: ${this.accent};` : null);
         };
         paint(on);
         sw.connect('clicked', () => {
             on = !on;
-            knob.ease({translation_x: on ? 16 : 0, duration: C.SNAP_MS, mode: C.EASE_SLIDE});
+            knob.ease({translation_x: on ? 20 : 0, duration: C.SNAP_MS, mode: C.EASE_SLIDE});
             sw.set_style(on ? `background-color: ${this.accent};` : null);
             onToggle();
         });
@@ -484,7 +481,7 @@ export default class TogglesModule extends IslandModule {
     _row({icon, name, status, trailing = null, active = false, busy = false, onClick}) {
         const box = new St.BoxLayout({style_class: 'di-page-row-box', x_expand: true});
         const bubble = new St.Bin({style_class: 'di-page-bubble', y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({icon_name: icon, icon_size: 15})});
+            child: new St.Icon({icon_name: icon, icon_size: 18})});
         if (active)
             bubble.set_style(`background-color: ${this.accent}; color: #0b0b0b;`);
         box.add_child(bubble);
@@ -499,12 +496,12 @@ export default class TogglesModule extends IslandModule {
         }
         box.add_child(col);
         if (busy) {
-            const spin = new St.Icon({icon_name: 'process-working-symbolic', icon_size: 14,
+            const spin = new St.Icon({icon_name: 'process-working-symbolic', icon_size: 17,
                 y_align: Clutter.ActorAlign.CENTER, pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
             spin.ease({rotation_angle_z: 360, duration: 900, mode: Clutter.AnimationMode.LINEAR, repeatCount: -1});
             box.add_child(spin);
         } else if (trailing) {
-            box.add_child(new St.Icon({icon_name: trailing, icon_size: 13, y_align: Clutter.ActorAlign.CENTER,
+            box.add_child(new St.Icon({icon_name: trailing, icon_size: 16, y_align: Clutter.ActorAlign.CENTER,
                 style_class: 'di-page-row-trailing'}));
         }
         const row = new St.Button({style_class: active ? 'di-page-row di-page-row-active' : 'di-page-row',

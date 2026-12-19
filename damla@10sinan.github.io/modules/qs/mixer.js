@@ -76,8 +76,8 @@ export default class MixerSection {
         if (!stream || !this._isApp(stream))
             return;
         const app = this._appFor(stream);
-        const icon = app?.create_icon_texture(20) ??
-            new St.Icon({icon_name: stream.icon_name || 'application-x-executable-symbolic', icon_size: 20});
+        const icon = app?.create_icon_texture(24) ??
+            new St.Icon({icon_name: stream.icon_name || 'application-x-executable-symbolic', icon_size: 24});
         const mute = new St.Button({style_class: 'di-mixer-icon', can_focus: false, child: icon,
             y_align: Clutter.ActorAlign.CENTER});
         mute.connect('clicked', () => stream.change_is_muted(!stream.is_muted));

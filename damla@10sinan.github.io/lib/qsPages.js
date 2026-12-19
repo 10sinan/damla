@@ -1,9 +1,9 @@
-// One per island: the Quick Settings pages (tabs) the modules offer, and
-// which one is open. No St here: the tab bar (modules/qs/tabs.js) draws it.
+// One per island: the Quick Settings pages the modules offer, and which one
+// is open. No St here: the page host (modules/qs/tabs.js) draws it.
 
 /**
  * @typedef {object} Page
- * @property {string} id       tab id (lib/qsTabs.js TAB_ORDER)
+ * @property {string} id       page id: network / sound / system / clipboard ('general' is the island)
  * @property {(host: object) => void} build   fills the page host
  * @property {() => void} [onClose]           the page left the screen
  */
