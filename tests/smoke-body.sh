@@ -460,6 +460,8 @@ sleep 1
 CL_LINE=$(ev "$CL._agentsLine.text")
 expect "glance: a verdict line" "$(ev "$CL._verdict.visible && $CL._verdict.text.length > 0")" true
 expect "glance: agents as counts" "$CL_LINE" '●  1 çalışıyor      ○  1 bekliyor'
+echo "     legend: $(ev "JSON.stringify([$CL._gKeyUsed.text.text, $CL._gKeyReach.text.text])")"
+expect "glance: legend says used and estimate" "$(ev "/^kullanılan /.test($CL._gKeyUsed.text.text) && /^tahmin /.test($CL._gKeyReach.text.text)")" true
 expect "glance: content fits the panel" "$(ev "$CL._glanceBox.height <= $CL._agentsBox.height")" true
 L0=$(ev "$CL.ctx.config.claudeLimit"); ev "$CL.ctx.config.claudeLimit = 1; $CL._render(); true" >/dev/null; sleep 0.2
 echo "     tiny limit: $(ev "JSON.stringify([$CL._verdict.text, $CL._verdictSub.text])")"

@@ -220,6 +220,7 @@ const TR = {
     'about %s of the limit by the reset': 'sıfırlanmada limitin yaklaşık %s kadarı dolar',
     'about %s tokens by the reset': 'sıfırlanmada yaklaşık %s token',
     '%s working': '%s çalışıyor', '%s waiting': '%s bekliyor',
+    'used %s': 'kullanılan %s', 'estimate %s': 'tahmin %s',
     '%s h %s min': '%s sa %s dk', '%s min': '%s dk', 'No active session': 'Aktif oturum yok',
     'resets in %s h %s min': '%s sa %s dk sonra sıfırlanır', 'resets in %s min': '%s dk sonra sıfırlanır',
     // wifi / bluetooth pages

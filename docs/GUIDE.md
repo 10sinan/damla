@@ -273,7 +273,7 @@ Bu adres (`/api/oauth/usage`) **resmî olarak belgelenmemiştir** ve haber veril
 Açılan bölüm tek bakışta okunur, yukarıdan aşağı:
 
 - **Tek cevap:** limit sıfırlanmaya kadar yetecek mi? Yetecekse büyük `✓ Yeter` ve altında `sıfırlanmada limitin yaklaşık %63 kadarı dolar`; yetmeyecekse kırmızı `⚠ 14:20 civarı biter` ve `bu hızla; sıfırlanma 16:00`; dolduysa `⚠ Limit doldu`. Limit yoksa `Limit bilinmiyor` ve `sıfırlanmada yaklaşık 9.6M token`. Tahmin son 15 dakikanın hızıdır. Limit `claude-token-limit` ayarından (ya da kalibrasyondan) gelir; o yoksa ve gerçek kota açıksa, kotanın 5 saatlik yüzdesinden hesaplanır.
-- **Çubuk:** koyu turuncu kısım şimdiye kadar kullanılan, soluk kısım bu hızla sıfırlanmaya kadar varılacak yer (limitin oranı olarak; limit yoksa tahminin oranı). Limit yetmeyecekse soluk kısım kırmızı.
+- **Çubuk:** koyu turuncu kısım şimdiye kadar kullanılan, soluk kısım bu hızla sıfırlanmaya kadar varılacak yer (limitin oranı olarak; limit yoksa tahminin oranı). Limit yetmeyecekse soluk kısım kırmızı. Altındaki küçük etiket iki rengi söyler: `● kullanılan %48  ● tahmin %86` (limit bilinmiyorsa yüzde yerine token).
 - **Ajanlar:** yalnızca sayı, `● 2 çalışıyor  ○ 1 bekliyor` (son 30 dakikada hareket eden Claude Code oturumları); hiç yoksa `Son 30 dakikada Claude oturumu yok`.
 
 Tahmin de yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç dakikada çok değişebilir.

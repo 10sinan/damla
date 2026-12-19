@@ -1082,6 +1082,26 @@
 .di-claude-glance-reach.di-claude-warn {
     background-color: rgba(255, 99, 84, 0.55);
 }
+.di-claude-legend {
+    spacing: 14px;
+}
+.di-claude-legend-item {
+    spacing: 5px;
+}
+.di-claude-legend-dot {
+    border-radius: 4px;
+}
+.di-claude-legend-text {
+    font-size: 8.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.62);
+}
+.di-claude-legend-dot.di-claude-glance-reach {
+    background-color: rgba(217, 119, 87, 0.60);
+}
+.di-claude-legend-dot.di-claude-glance-reach.di-claude-warn {
+    background-color: rgba(255, 99, 84, 0.75);
+}
 .di-claude-agents-line {
     margin-top: 2px;
     font-size: 10pt;

@@ -156,6 +156,21 @@ export default class ClaudeUsageModule extends IslandModule {
                 this._gUsed?.set_width(this._gBar.width);
             });
             this._glanceBox.add_child(this._gBar);
+            // what the two shades of the bar mean: used now / where the pace leads by the reset
+            this._gLegend = new St.BoxLayout({style_class: 'di-claude-legend', x_expand: true});
+            const key = cls => {
+                const item = new St.BoxLayout({style_class: 'di-claude-legend-item'});
+                const dot = new St.Widget({style_class: `di-claude-legend-dot ${cls}`, width: 8, height: 8,
+                    y_align: Clutter.ActorAlign.CENTER});
+                const text = new St.Label({style_class: 'di-claude-legend-text', y_align: Clutter.ActorAlign.CENTER});
+                item.add_child(dot);
+                item.add_child(text);
+                this._gLegend.add_child(item);
+                return {dot, text};
+            };
+            this._gKeyUsed = key('di-claude-glance-used');
+            this._gKeyReach = key('di-claude-glance-reach');
+            this._glanceBox.add_child(this._gLegend);
             this._agentsLine = line('di-claude-agents-line');
             this._agentsBox.add_child(this._glanceBox);
             card.insert_child_at_index(this._agentsBox, 0);
@@ -173,6 +188,7 @@ export default class ClaudeUsageModule extends IslandModule {
             this._agentsBox = this._agentBadge = this._agentsLine = null;
             this._glanceBox = this._verdict = this._verdictSub = null;
             this._gBar = this._gReach = this._gUsed = null;
+            this._gLegend = this._gKeyUsed = this._gKeyReach = null;
             this._agentsOpen = false;
             this._ringTl?.stop();
             this._ringTl = null;
@@ -579,7 +595,7 @@ export default class ClaudeUsageModule extends IslandModule {
             if (on !== actor.has_style_class_name('di-claude-warn'))
                 on ? actor.add_style_class_name('di-claude-warn') : actor.remove_style_class_name('di-claude-warn');
         };
-        this._gBar.visible = w.active;
+        this._gBar.visible = this._gLegend.visible = w.active;
         if (!w.active) {
             set(this._verdict, _('No active session'));
             set(this._verdictSub, '');
@@ -609,6 +625,11 @@ export default class ClaudeUsageModule extends IslandModule {
         }
         warnClass(this._verdict, warn);
         warnClass(this._gReach, warn);
+        warnClass(this._gKeyReach.dot, warn);
+        // the legend: percent of the limit when it is known, else tokens
+        const known = limit > 0;
+        set(this._gKeyUsed.text, _f('used %s', known ? pct(Math.round(w.used / limit * 100)) : formatTokens(w.used)));
+        set(this._gKeyReach.text, _f('estimate %s', known ? pct(Math.round(g.share * 100)) : formatTokens(Math.round(g.atReset))));
         const glide = (actor, f) => actor.ease({scale_x: f, duration: C.GLIDE_MS, mode: C.EASE_SLIDE});
         glide(this._gUsed, g.usedFrac);
         glide(this._gReach, Math.max(g.usedFrac, g.reachFrac));
