@@ -4,6 +4,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Güvenlik
+
+- **İzin düğmeleri yalnızca isteğin tamamı birebir görünüyorsa çıkıyor.** Maskelenen, çok satırlı, art arda boşluklu, görünmeyen ya da yön değiştiren karakter içeren veya sandbox'ı kapatan komutlar ile dosyaya yazan araçlar (Edit, Write, MultiEdit, NotebookEdit) artık island'da sorulmuyor, Claude Code'un kendi penceresi açılıyor. Kontrol: `tests/claudepermission.test.py`.
+- **Hook daha çok sır biçimini maskeliyor:** `curl --user` ve bitişik `-u`, `mysql -p…`, `sshpass -p`, `redis-cli -a`, `redis://:parola@`, `https://belirteç@`, `sk-proj-…`, `npm_…`, `hf_…`, `AIza…`, `sk_live_…`, Slack webhook adresleri, özel anahtar blokları. Kontrol: `tests/claudehook.test.py`.
+- **Müzik kapağında piksel sınırı:** boyut, resim açılmadan dosya başlığından okunuyor; 4096 × 4096 pikselden fazlası reddediliyor. Yalnızca PNG, JPEG, GIF ve WebP kapaklar açılıyor. Kontrol: `tests/artfetch.test.js`.
+
 ### Değişenler
 
 - **Sağ island yeniden: sekme yok, açıklar beyaz, %20 büyük; yan islandlar köşeye yapışıyor.** Üstteki Genel · Ağ · Ses · Sistem · Pano sekmeleri kalktı; sayfalar kartlardan açılıyor (Wi-Fi/Bluetooth **›** Ağ, ses satırındaki yeni **›** Ses, pil ve ⏻ Sistem, alt satırdaki yeni pano düğmesi Pano) ve her sayfanın başında **‹ Geri** ile sayfa adı var. Açık Wi-Fi/Bluetooth kartlarının tamamı ve şeritteki açık düğmeler beyaz (vurgu rengi yalnızca kaydırıcı ve sayfa anahtarlarında). Kartlar, simgeler, şerit, kaydırıcılar ve alt düğmeler yaklaşık %20 büyüdü (island ~380 → ~456 px). Sol ve sağ island üzerine gelince açıldığında ekranın üst ve dış kenarına boşluksuz yapışıyor; ekrana değen köşeler düz, yalnızca içe bakan alt köşe yuvarlak (cam görünümünde de: shader köşe başına yarıçap alıyor). Orta island ve kısa bildirimler (ses OSD'si) eskisi gibi. Kontrol: `tests/qstabs.test.js`, `tests/headless-smoke.sh` "QS panel" (genişlik, açık kart/çip beyaz, kapalı değil, pano düğmesi), "QS pages" (sekme yok, ‹ Geri, başlık, yeniden açılınca Genel), "side islands stick to the screen" (sağ/sol y 0 ve kenarda, köşeler [0,0,0,r] / [0,0,r,0], orta y 2 ve eşit köşeler, kapanınca eşit), "per-app volume" (ses **›**), `BODY=tests/glass-body.sh tests/headless-smoke.sh`, `tests/headless-hover.sh`. Gerçek oturumda henüz denenmedi.

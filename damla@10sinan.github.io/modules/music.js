@@ -16,7 +16,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {IslandModule} from './base.js';
-import {MAX_ART_BYTES, artSocketGuard, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
+import {MAX_ART_BYTES, artSocketGuard, assertArtSize, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
 import {pressFeedback} from '../lib/widgets.js';
 import {accentFrom, clamp, hexToRgb, mix, palette, roundedRgba, tintFrom, toHex} from '../lib/color.js';
 import {backdropRgba, posterCoverRgba} from '../lib/poster.js';
@@ -541,6 +541,7 @@ export default class MusicModule extends IslandModule {
     // The URL is chosen by the player (or a web page through the browser), so:
     // only regular local files and https to public hosts, never more than
     // MAX_ART_BYTES, no redirects (a redirect could point at the local network).
+    // The picture's pixel count is checked before it is decoded (assertArtSize).
     async _fetchBytes(url) {
         const target = checkArtUrl(url);
         if (!target)
@@ -597,6 +598,7 @@ export default class MusicModule extends IslandModule {
         if (!p) {
             p = (async () => {
                 const bytes = await this._fetchBytes(url);
+                assertArtSize(bytes);   // before decoding: few bytes can hold very many pixels
                 const stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
                 const full = await GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
                     stream, 256, 256, true, this.cancellable);

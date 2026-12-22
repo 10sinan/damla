@@ -56,9 +56,10 @@ def build_args(payload, pids):
             kind, project, message, ",".join(map(str, pids)), str(payload.get("session_id", ""))[:80]]
 
 
+FILE_WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 MASK = "*****"
-# a value: quoted (kept whole) or up to the next space / quote / separator
-_VALUE = r"""(?:"[^"]*"|'[^']*'|[^\s"'&;,)]+)"""
+# a value: quoted (kept whole) or up to the next space / quote / separator (a backslash escapes one)
+_VALUE = r"""(?:"[^"]*"|'[^']*'|(?:\\.|[^\s"'&;,)])+)"""
 _NAME = (r"[A-Za-z0-9_.-]*(?:password|passwd|passphrase|pwd|secret|token(?!s)|api[ _-]?key|apikey|"
          r"access[ _-]?key|private[ _-]?key|credential)[A-Za-z0-9_-]*")
 _FLAG = (r"--(?:password|passwd|pass|passphrase|token|secret|api[-_]?key|access[-_]?token|auth[-_]?token|"
@@ -67,8 +68,9 @@ _FLAG = (r"--(?:password|passwd|pass|passphrase|token|secret|api[-_]?key|access[
 # (pattern, replacement): only the secret itself becomes MASK, the rest of the command stays readable.
 _REDACT = [(re.compile(p, re.I) if i else re.compile(p), r) for i, (p, r) in enumerate([
     # 0  well-known token shapes (case-sensitive): the whole token is the secret
-    (r"\bsk-ant-[A-Za-z0-9_-]{8,}|\bsk-[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bgh[pousr]_[A-Za-z0-9]{20,}"
+    (r"\bsk-(?:ant|proj|svcacct|admin)-[A-Za-z0-9_-]{8,}|\bsk-[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bgh[pousr]_[A-Za-z0-9]{20,}"
      r"|\bglpat-[A-Za-z0-9_-]{16,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA)[A-Z0-9]{16}\b"
+     r"|\bAIza[A-Za-z0-9_-]{35}|\bnpm_[A-Za-z0-9]{30,}|\bhf_[A-Za-z0-9]{20,}|\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,}"
      r"|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}", MASK),
     # 1  Authorization: [Scheme] value   (header in a -H argument, an env var, JSON ...)
     (r"(\bauthorization[\"']?\s*[:=]\s*(?:(?:bearer|basic|token|digest)\s+)?)" + _VALUE, r"\1" + MASK),
@@ -79,9 +81,19 @@ _REDACT = [(re.compile(p, re.I) if i else re.compile(p), r) for i, (p, r) in enu
     # 4  password=..., GITHUB_TOKEN=..., "api_key": "...", x-api-key: ..., --token=...
     (r"(\b" + _NAME + r"[\"']?\s*[=:]\s*)" + _VALUE, r"\1" + MASK),
     # 5  scheme://user:password@host
-    (r"(://[^/\s:@]+:)[^@\s/]+(@)", r"\1" + MASK + r"\2"),
-    # 6  curl -u user:password
-    (r"(\s-u\s+[^\s:]+:)\S+", r"\1" + MASK),
+    (r"(://[^/\s:@]*:)[^@\s/]+(@)", r"\1" + MASK + r"\2"),
+    # 6  curl -u user:password / -uuser:password / --user user:password
+    (r"(\s(?:-u\s*|--(?:proxy-)?user[\s=]+)[^\s:]+:)\S+", r"\1" + MASK),
+    # 7  scheme://token@host: long enough not to be a user name
+    (r"(://)[^/\s:@\"']{16,}(@)", r"\1" + MASK + r"\2"),
+    # 8  the password flags of mysql (attached to -p), sshpass and redis-cli
+    (r"(\b(?:mysql|mariadb)[a-z-]*\b[^|;&\n]{0,500}?\s-p)" + _VALUE, r"\1" + MASK),
+    (r"(\bsshpass\s+-p\s*)" + _VALUE, r"\1" + MASK),
+    (r"(\bredis-cli\b[^|;&\n]{0,500}?\s-a\s*)" + _VALUE, r"\1" + MASK),
+    # 9  Slack webhook: the path is the secret
+    (r"(hooks\.slack\.com/services/)[^\s\"']+", r"\1" + MASK),
+    # 10 private key block, also one without its end
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?s:.*?)(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", MASK),
 ])]
 
 
@@ -93,36 +105,52 @@ def redact(text):
     return text
 
 
-def summarize(tool, tool_input):
-    """What the user is asked about, in one short line (never hidden, only cut with an ellipsis)."""
+def request_text(tool, tool_input):
+    """What the tool is about to use, exactly as Claude Code passed it ("" = a tool we cannot describe)."""
     ti = tool_input if isinstance(tool_input, dict) else {}
     if tool == "Bash":
-        text = str(ti.get("command", ""))
-    elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit", "Read"):
-        text = str(ti.get("file_path") or ti.get("notebook_path") or "")
-    elif tool in ("WebFetch", "WebSearch"):
-        text = str(ti.get("url") or ti.get("query") or "")
-    else:
-        text = ""
+        return str(ti.get("command", ""))
+    if tool in FILE_WRITERS or tool == "Read":
+        return str(ti.get("file_path") or ti.get("notebook_path") or "")
+    if tool in ("WebFetch", "WebSearch"):
+        return str(ti.get("url") or ti.get("query") or "")
+    return ""
+
+
+def summarize(tool, tool_input):
+    """What the user is asked about, in one short line: secrets masked, cut with an ellipsis."""
     # mask first: cutting at 120 characters must not leave half a secret on screen
-    text = " ".join(redact(text).split())
+    text = " ".join(redact(request_text(tool, tool_input)).split())
     return text if len(text) <= 120 else text[:119] + "…"
+
+
+def fully_shown(tool, tool_input, summary):
+    """True only if `summary` is the whole request, character for character.
+
+    Not when something was masked (a mask can hide `$(...)`), cut, or on
+    several lines (a line after a # comment would look like part of it), nor
+    with invisible or direction-changing characters. Not for tools that write
+    files either: the island has no room for the content."""
+    if tool in FILE_WRITERS or not summary:
+        return False
+    if isinstance(tool_input, dict) and tool_input.get("dangerouslyDisableSandbox"):
+        return False   # the island does not show this flag
+    return summary.isprintable() and summary == request_text(tool, tool_input).strip()
 
 
 def build_permission_args(payload, pids):
     """PermissionRequest JSON -> gdbus call that waits for the user's click, or None.
 
-    None also when the island could not show the whole request: an empty
-    summary (a tool we cannot describe) or a cut one (a long command whose
-    end would be hidden). Then the user decides in Claude Code's own dialog,
-    which shows everything; the island must never ask for a blind Allow."""
+    None also when the island could not show the whole request (see
+    fully_shown). Then the user decides in Claude Code's own dialog, which
+    shows everything; the island must never ask for a blind Allow."""
     if str(payload.get("hook_event_name", "")) != "PermissionRequest":
         return None
     cwd = str(payload.get("cwd") or os.getcwd())
     project = redact(os.path.basename(cwd.rstrip("/")) or cwd)
     tool = redact(str(payload.get("tool_name", "")))[:60]
     summary = summarize(tool, payload.get("tool_input"))
-    if not summary or summary.endswith("…"):
+    if not fully_shown(tool, payload.get("tool_input"), summary):
         return None
     return ["gdbus", "call", "--session", "--timeout", str(PERMISSION_WAIT_S),
             "--dest", DEST, "--object-path", PATH, "--method", PERMISSION_METHOD,
