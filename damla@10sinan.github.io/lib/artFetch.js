@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const MAX_ART_BYTES = 8 * 1024 * 1024;
+export const MAX_ART_PIXELS = 4096 * 4096;   // decoded: about 64 MB at 4 bytes per pixel
 const CHUNK = 64 * 1024;
 
 /** True for hosts that point at this machine or a private / link-local network. */
@@ -115,4 +116,61 @@ export async function readCapped(stream, max, cancellable = null) {
         off += p.length;
     }
     return out;
+}
+
+/**
+ * Picture size from the file header, nothing is decoded: a small file can
+ * unpack to gigabytes of pixels inside the shell. (GdkPixbuf reports the size
+ * only after it has read the whole file, on the main thread.)
+ * @param {Uint8Array} b
+ * @returns {{width: number, height: number} | null}  null = not PNG / JPEG / GIF / WebP, or cut short
+ */
+export function imageSize(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const tag = (at, s) => at + s.length <= b.length && [...s].every((c, i) => b[at + i] === c.charCodeAt(0));
+    try {
+        if (tag(0, '\x89PNG\r\n\x1a\n') && tag(12, 'IHDR'))
+            return {width: v.getUint32(16), height: v.getUint32(20)};
+        if (tag(0, 'GIF8'))
+            return {width: v.getUint16(6, true), height: v.getUint16(8, true)};
+        if (tag(0, 'RIFF') && tag(8, 'WEBP')) {
+            if (tag(12, 'VP8X'))   // 24-bit little endian, minus one
+                return {width: (v.getUint32(23, true) >>> 8) + 1, height: (v.getUint32(26, true) >>> 8) + 1};
+            if (tag(12, 'VP8L') && b[20] === 0x2f) {   // 14 bits each, minus one
+                const bits = v.getUint32(21, true);
+                return {width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1};
+            }
+            if (tag(12, 'VP8 ') && tag(23, '\x9d\x01\x2a'))
+                return {width: v.getUint16(26, true) & 0x3fff, height: v.getUint16(28, true) & 0x3fff};
+            return null;
+        }
+        if (tag(0, '\xff\xd8')) {
+            // walk the blocks up to the frame header (SOF); an EXIF thumbnail sits inside a block and is skipped
+            for (let at = 2; b[at] === 0xff;) {
+                const marker = v.getUint8(at + 1);
+                if (marker === 0xff) {   // fill byte
+                    at++;
+                    continue;
+                }
+                if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+                    return {width: v.getUint16(at + 7), height: v.getUint16(at + 5)};
+                const len = v.getUint16(at + 2);
+                if (len < 2)
+                    return null;
+                at += 2 + len;
+            }
+        }
+    } catch {
+        // header cut short (DataView range error)
+    }
+    return null;
+}
+
+/** @throws if the picture is too large to decode in the shell, or its size cannot be told */
+export function assertArtSize(bytes) {
+    const s = imageSize(bytes);
+    if (!s || !s.width || !s.height)
+        throw new Error('art format not supported');
+    if (s.width * s.height > MAX_ART_PIXELS)
+        throw new Error('art has too many pixels');
 }

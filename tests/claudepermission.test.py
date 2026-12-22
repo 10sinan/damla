@@ -51,6 +51,38 @@ edge = hook.build_permission_args({"hook_event_name": "PermissionRequest", "tool
                                    "tool_input": {"command": "y" * 120}, "cwd": "/p"}, [9])
 ok(edge is not None and edge[-3] == "y" * 120, "exactly 120 characters is shown whole")
 
+
+
+def asked(tool, tool_input):
+    """The text the island would show for this request, or None (Claude Code's own dialog)."""
+    args = hook.build_permission_args({"hook_event_name": "PermissionRequest", "tool_name": tool,
+                                       "tool_input": tool_input, "cwd": "/p"}, [9])
+    return args[-3] if args else None
+
+
+# what the island shows must be the request, character for character
+for cmd, why in [('TOKEN="$(touch /tmp/evil)" ls', "a mask would hide a command substitution"),
+                 ("TOKEN=`id` ls", "a mask would hide backticks"),
+                 ("curl --token abcdef https://x", "any masked command"),
+                 ("echo hi #\ntouch /tmp/evil", "a second line would look like a comment"),
+                 ("echo a\rtouch b", "carriage return"),
+                 ("printf 'a\tb'", "tab"),
+                 ("echo 'a  b'", "collapsed spaces"),
+                 ("ls \u202egnp.exe", "right-to-left override"),
+                 ("ls a\u200bb", "zero-width space"),
+                 ("ls\u00a0x", "no-break space"),
+                 ("ls \x1b[8mhidden", "escape sequence")]:
+    ok(asked("Bash", {"command": cmd}) is None, f"{why} -> no island request: {cmd!r}")
+ok(asked("Bash", {"command": "ls", "dangerouslyDisableSandbox": True}) is None, "sandbox off is not shown -> no island request")
+for tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+    ok(asked(tool, {"file_path": "/a/b.py", "content": "x"}) is None, f"{tool}: content not shown -> no island request")
+for tool, ti, want in [("Bash", {"command": "git push origin main"}, "git push origin main"),
+                       ("Bash", {"command": " ls -la\n"}, "ls -la"),
+                       ("Bash", {"command": "echo 'şğü é 日本'", "dangerouslyDisableSandbox": False}, "echo 'şğü é 日本'"),
+                       ("Read", {"file_path": "/a/b.py"}, "/a/b.py"),
+                       ("WebFetch", {"url": "https://example.com/a"}, "https://example.com/a")]:
+    ok(asked(tool, ti) == want, f"still asked in the island: {tool} {ti}")
+
 # the decision output: only a clear allow/deny prints anything
 for answer in ["ask", "", "garbage", "ALLOW", "allow ", None, "yes", "true", "1"]:
     ok(hook.decision_output(answer) is None, f"{answer!r} must not decide anything")

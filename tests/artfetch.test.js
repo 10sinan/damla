@@ -3,7 +3,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {MAX_ART_BYTES, allPublic, assertPublicHost, checkArtUrl, isPrivateHost, readCapped} from '../damla@10sinan.github.io/lib/artFetch.js';
+import {MAX_ART_BYTES, allPublic, assertArtSize, assertPublicHost, checkArtUrl, imageSize, isPrivateHost, readCapped} from '../damla@10sinan.github.io/lib/artFetch.js';
 
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async', 'read_bytes_finish');
 
@@ -67,6 +67,40 @@ const rejects = async (host, why = /./) => {
         return why.test(e.message);
     }
 };
+
+print('picture size, read from the header (nothing is decoded)');
+const ascii = s => [...s].map(c => c.charCodeAt(0));
+const be = (n, len) => Array.from({length: len}, (_v, i) => Math.floor(n / 256 ** (len - 1 - i)) % 256);
+const le = (n, len) => be(n, len).reverse();
+const pics = {
+    png: (w, h) => [0x89, ...ascii('PNG\r\n\x1a\n'), ...be(13, 4), ...ascii('IHDR'), ...be(w, 4), ...be(h, 4), 8, 2, 0, 0, 0],
+    gif: (w, h) => [...ascii('GIF89a'), ...le(w, 2), ...le(h, 2), 0, 0, 0],
+    // an APP1 block with a decoy frame header inside (an EXIF thumbnail), a fill byte, then the real one
+    jpeg: (w, h) => [0xff, 0xd8, 0xff, 0xe1, ...be(11, 2), 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1,
+        0xff, 0xff, 0xc2, ...be(17, 2), 8, ...be(h, 2), ...be(w, 2), 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    'webp VP8X': (w, h) => [...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBPVP8X'), ...le(10, 4), 0, 0, 0, 0, ...le(w - 1, 3), ...le(h - 1, 3)],
+    'webp VP8L': (w, h) => [...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBPVP8L'), ...le(10, 4), 0x2f, ...le((w - 1) + (h - 1) * 16384, 4), 0, 0, 0, 0, 0],
+    'webp VP8': (w, h) => [...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBPVP8 '), ...le(10, 4), 0, 0, 0, 0x9d, 1, 0x2a, ...le(w, 2), ...le(h, 2)],
+};
+const sizeOk = bytes => {
+    try {
+        assertArtSize(Uint8Array.from(bytes));
+        return true;
+    } catch {
+        return false;
+    }
+};
+for (const [name, make] of Object.entries(pics)) {
+    const s = imageSize(Uint8Array.from(make(640, 480)));
+    check(`${name}: 640 x 480`, s?.width === 640 && s?.height === 480, JSON.stringify(s));
+    check(`${name}: a normal cover passes`, sizeOk(make(3000, 3000)));
+    check(`${name}: too many pixels refused`, !sizeOk(make(8000, 8000)));
+    check(`${name}: cut header refused`, !sizeOk(make(640, 480).slice(0, 15 - (name === 'gif' ? 6 : 0))));
+}
+check('huge png refused', !sizeOk(pics.png(0xffffffff, 0xffffffff)));
+check('zero size refused', !sizeOk(pics.png(0, 100)));
+check('unknown format refused', !sizeOk(ascii('<svg width="9" height="9"/>          ')) && !sizeOk([]));
+check('jpeg with a zero block length ends', !sizeOk([0xff, 0xd8, 0xff, 0xe1, 0, 0, 0xff, 0xe1, 0, 0]));
 
 print('readCapped');
 const loop = GLib.MainLoop.new(null, false);

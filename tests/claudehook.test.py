@@ -67,6 +67,30 @@ SECRET_CASES = [
     ("echo github_pat_11ABCDEFG0abcdefghijklmnop_xyz", "github_pat_11ABCDEFG0abcdefghijklmnop_xyz", "echo *****"),
     ("echo xoxb-1234567890-abcdefghij", "xoxb-1234567890-abcdefghij", "echo *****"),
 ]
+# formats added later; every value is made up and put together here, so no scanner takes it for a real key
+_X = "FAKEfake0123456789"
+SECRET_CASES += [
+    ("curl --user admin:hunter2 https://x", "hunter2", f"curl --user admin:{M} https://x"),
+    ("curl --user=admin:hunter2 https://x", "hunter2", f"curl --user=admin:{M} https://x"),
+    ("curl -uadmin:hunter2 https://x", "hunter2", f"curl -uadmin:{M} https://x"),
+    ("curl --proxy-user a:hunter2 https://x", "hunter2", f"curl --proxy-user a:{M} https://x"),
+    ("mysql -u root -phunter2 db", "hunter2", f"mysql -u root -p{M} db"),
+    ("mysqldump -phunter2 db > x", "hunter2", f"mysqldump -p{M} db > x"),
+    ("sshpass -p hunter2 ssh h", "hunter2", f"sshpass -p {M} ssh h"),
+    ("redis-cli -h x -a hunter2 ping", "hunter2", f"redis-cli -h x -a {M} ping"),
+    ("redis-cli -u redis://:hunter2@host", "hunter2", None),   # rule 6 masks more than needed
+    ("REDIS_URL=redis://:hunter2@host", "hunter2", f"REDIS_URL=redis://:{M}@host"),
+    ("echo sk-" + "proj-" + _X + "_a-b", _X, f"echo {M}"),
+    ("echo AI" + "za" + (_X * 2)[:35], _X, f"echo {M}"),
+    ("echo npm" + "_" + _X * 2, _X, f"echo {M}"),
+    ("echo hf" + "_" + _X * 2, _X, f"echo {M}"),
+    ("echo sk" + "_live_" + _X, _X, f"echo {M}"),
+    ("curl https://hooks.slack" + ".com/services/T0/B0/" + _X, _X, f"curl https://hooks.slack.com/services/{M}"),
+    ("git clone https://" + _X + "@github.com/a/b", _X, f"git clone https://{M}@github.com/a/b"),
+    ("PASSWORD=ab\\ hunter2 ls", "hunter2", f"PASSWORD={M} ls"),
+    ("echo '-----BEGIN RSA PRIVATE" + " KEY-----\n" + _X + "\n-----END RSA PRIVATE" + " KEY-----' x", _X, f"echo '{M}' x"),
+    ("echo -----BEGIN PRIVATE" + " KEY----- " + _X, _X, f"echo {M}"),
+]
 for cmd, secret, want in SECRET_CASES:
     got = hook.redact(cmd)
     ok(secret not in got, f"secret removed from {cmd!r}: {got!r}")
@@ -93,7 +117,9 @@ for cmd in ["ls -la /tmp && git status", "git log --oneline -n 20", "npm run bui
             'python3 -c "print(1)"', "ssh -i ~/.ssh/id_rsa host", "echo $PASSWORD", "claude --max-tokens=100",
             "docker run -p 8080:80 -e MODE=prod nginx", "pip install requests==2.31.0", "curl -s https://example.com/api?page=2",
             "git diff HEAD~1 -- src/lib/token.js", "tail -f /var/log/auth.log", "echo 'Bearer of bad news'",
-            "sed -i 's/foo/bar/' file.txt", "make -j8 CFLAGS=-O2"]:
+            "sed -i 's/foo/bar/' file.txt", "make -j8 CFLAGS=-O2", "mysql -u root -p db", "mkdir -p a/b", "ssh://git@github.com/a/b",
+            "git clone https://sinan@example.com/a", "git push -u origin main", "sort -u names.txt", "redis-cli ping",
+            "npm_config_cache=/tmp/x npm ci", "ls -a sk-learn-docs"]:
     ok(hook.redact(cmd) == cmd, f"ordinary command unchanged: {cmd!r} -> {hook.redact(cmd)!r}")
     ok(hook.summarize("Bash", {"command": cmd}) == " ".join(cmd.split()), f"summarize unchanged: {cmd!r}")
 ok(hook.redact(hook.redact("a --token abc")) == hook.redact("a --token abc"), "masking twice changes nothing")
