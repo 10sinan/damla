@@ -101,6 +101,7 @@ export class Island {
         // only a new entry on the pill does (_onPointerMotion / the next enter).
         this._staleHover = false;
         this._activity = null;
+        this._waiting = null;              // showActivity() arguments refused by a higher priority (spec.wait)
         this._ticking = false;
         this._modules = [];
         this._expandedActors = new Map();   // module -> its expanded actor (focus mode)
@@ -911,6 +912,7 @@ export class Island {
             return false;
         if (this._pinned)
             return true;
+        this._waiting = null;
         if (this._activity)
             this._finishActivity();
         this._pinned = true;
@@ -1487,6 +1489,7 @@ export class Island {
     /** Back to compact, dropping any activity. */
     _collapseAll(animate = true) {
         this._releasePin();
+        this._waiting = null;
         if (this._activity)
             this._finishActivity();
         this._setMode('compact', animate);
@@ -1497,9 +1500,12 @@ export class Island {
     /**
      * Temporarily morph into a custom view (OSD, notification preview).
      * Same key while showing -> update in place, no new animation.
+     * `wait` (optional): refused because of a higher priority activity -> show it when that one
+     * ends, if wait() is still true then. Only the latest one waits.
      * @returns {boolean} false if not shown (hidden island, menu open, lower priority)
      */
-    showActivity(key, {build, update, duration, priority = 0, onClick, onEnd, leaveMs}, data) {
+    showActivity(key, spec, data) {
+        const {build, update, duration, priority = 0, onClick, onEnd, leaveMs} = spec;
         if (this._destroyed || !this.actor.visible || this._slot.menuOpen)
             return false;
         const cur = this._activity;
@@ -1509,8 +1515,11 @@ export class Island {
             this._setMode('activity');   // re-measures; animates only if the size changed
             return true;
         }
-        if (cur && cur.priority > priority)
+        if (cur && cur.priority > priority) {
+            if (spec.wait)
+                this._waiting = [key, spec, data];
             return false;
+        }
         if (cur)
             this._finishActivity();
 
@@ -1544,6 +1553,10 @@ export class Island {
         if (!this._activity || (key && this._activity.key !== key))
             return;
         this._finishActivity();
+        const next = this._waiting;
+        this._waiting = null;
+        if (next?.[1].wait() && this.showActivity(...next))
+            return;
         const back = this.actor.hover && this._cfg.expandOnHover && !this._slot.menuOpen
             ? 'expanded' : 'compact';
         this._setMode(back);
@@ -1896,7 +1909,7 @@ export class Island {
         this._tintTl?.stop();
         this._tintTl = null;
         this._releasePin();
-        this._activity = null;
+        this._activity = this._waiting = null;
 
         for (const m of this._modules) {
             try {

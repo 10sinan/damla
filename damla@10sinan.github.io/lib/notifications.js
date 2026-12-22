@@ -31,7 +31,6 @@ export class NotificationPreview {
         this._tray = Main.messageTray;
         this._sources = new Map();   // source -> [signal ids]
         this._fresh = new WeakSet(); // notifications added while still unseen
-        this._pending = null;
         this._current = null;
         this._currentId = 0;
         this._dnd = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
@@ -78,10 +77,13 @@ export class NotificationPreview {
         this._fresh.delete(n);
         if (n.urgency === Urgency.LOW)
             return;
-        const critical = n.urgency === Urgency.CRITICAL;
-        if (!critical && (!n.source?.policy?.showBanners || !this._dnd.get_boolean('show-banners')))
-            return;
-        this._show(n);
+        if (this._allowed(n))
+            this._show(n);
+    }
+
+    _allowed(n) {
+        return n.urgency === Urgency.CRITICAL ||
+            (!!n.source?.policy?.showBanners && !!this._dnd?.get_boolean('show-banners'));
     }
 
     /** GNOME's screenshot notification carries the picture as an St.ImageContent icon. */
@@ -92,6 +94,7 @@ export class NotificationPreview {
     _show(n) {
         const shot = this._isScreenshot(n);
         const key = shot ? 'screenshot' : 'notification';
+        const source = n.source;
         const shown = this._island.showActivity(key, {
             priority: 1,
             duration: n.urgency === Urgency.CRITICAL ? Math.max(10000, this._duration)
@@ -100,11 +103,13 @@ export class NotificationPreview {
             update: notif => shot ? this._updateShot(notif) : this._update(notif),
             onClick: () => this._activate(),
             onEnd: () => this._onEnd(),
+            // An OSD or a Claude notification is showing: ours comes after it, unless it was
+            // dismissed meanwhile. `acknowledged` says nothing here: the shell sets it as soon
+            // as it shows its own banner, which we keep off-screen.
+            wait: () => source.notifications.includes(n) && this._allowed(n),
         }, n);
         if (shown)
             this._track(n, key);
-        else
-            this._pending = n;   // e.g. an OSD is showing; try again when it ends
     }
 
     _track(n, key = 'notification') {
@@ -125,10 +130,6 @@ export class NotificationPreview {
             this._current.disconnect(this._currentId);
         this._current = null;
         this._currentId = 0;
-        const next = this._pending;
-        this._pending = null;
-        if (next && !next.acknowledged)
-            this._show(next);
     }
 
     _activate() {
@@ -250,7 +251,6 @@ export class NotificationPreview {
         this._island?.endActivity('screenshot');
         this._tray.translation_y = this._saved.translation_y;
         this._tray.opacity = this._saved.opacity;
-        this._pending = null;
         this._island = null;
         this._dnd = null;
     }

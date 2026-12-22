@@ -145,6 +145,11 @@ ev "Main.notify('Ikinci', 'kisa sure'); true" >/dev/null; sleep 0.8
 expect "2nd notification after the 1st ended: title" "$(ev "$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" Ikinci
 sleep 2
 echo "   1.5 s preview ended: mode=$(ev "$C.mode")"
+ev "Main.osdWindowManager.showAll($VOL, null, 0.4, 1); Main.notify('Ucuncu', 'OSD varken geldi'); true" >/dev/null; sleep 0.6
+expect "notification during an OSD: the OSD stays" "$(ev "$C.activityKey")" osd
+sleep 1.5
+expect "notification during an OSD: shown after it" "$(ev "$C.activityKey + ' ' + $C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" "notification Ucuncu"
+sleep 2
 dreset notification-duration; sleep 0.5
 
 echo "== screenshot preview (same notification GNOME creates: St.ImageContent icon)"
