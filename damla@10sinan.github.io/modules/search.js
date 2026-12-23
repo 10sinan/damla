@@ -53,6 +53,7 @@ export default class SearchModule extends IslandModule {
         this._timer = 0;
         this._results = [];   // [{provider, meta, row}]
         this._selected = 0;
+        this._enterAt = null;   // Enter pressed before the results were in: time of the key press
     }
 
     buildExpanded() {
@@ -63,7 +64,7 @@ export default class SearchModule extends IslandModule {
             primary_icon: new St.Icon({icon_name: 'edit-find-symbolic', icon_size: 16, style_class: 'di-search-icon'})});
         this._entry.clutter_text.connect('text-changed', () => this._queue());
         this._entry.clutter_text.connect('key-press-event', (_a, e) => this._onKey(e));
-        this._entry.clutter_text.connect('activate', () => this._activate(this._selected));
+        this._entry.clutter_text.connect('activate', () => this._onEnter());
         this._list = new St.BoxLayout({style_class: 'di-search-list', orientation: Clutter.Orientation.VERTICAL});
         box.add_child(this._entry);
         box.add_child(this._list);
@@ -124,6 +125,7 @@ export default class SearchModule extends IslandModule {
     // ------------------------------------------------------------ searching
 
     _queue() {
+        this._enterAt = null;   // the text changed after Enter: open nothing by itself
         if (this._timer)
             GLib.source_remove(this._timer);
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DEBOUNCE_MS, () => {
@@ -134,6 +136,7 @@ export default class SearchModule extends IslandModule {
     }
 
     _cancel() {
+        this._enterAt = null;
         if (this._focusIdle) {
             GLib.source_remove(this._focusIdle);
             this._focusIdle = 0;
@@ -163,11 +166,16 @@ export default class SearchModule extends IslandModule {
         // provider that first has to start its app must not hold the others back)
         const groups = new Array(providers.length).fill(null);
         let pending = providers.length;
-        const done = () => {
+        const done = i => {
             pending--;
+            groups[i] ??= {p: providers[i], metas: []};   // answered, nothing found
             if (cancellable.is_cancelled() || !this._list)
                 return;
             this._render(groups.filter(g => g?.metas.length), terms, pending === 0);
+            // Enter was waiting: open the top result once no provider listed before it can still answer
+            const top = groups.find(g => !g || g.metas.length);
+            if (top && this._enterAt !== null)
+                this._activate(0, this._enterAt);
         };
         providers.forEach(async (p, i) => {
             try {
@@ -184,7 +192,7 @@ export default class SearchModule extends IslandModule {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                     console.debug(`[damla] search provider ${p.id}: ${e.message}`);
             }
-            done();
+            done(i);
         });
     }
 
@@ -297,15 +305,40 @@ export default class SearchModule extends IslandModule {
         return Clutter.EVENT_PROPAGATE;   // Escape goes on to the island (closes it)
     }
 
-    _activate(i) {
+    /**
+     * Enter opens the selected row, but only if the rows belong to the text in the entry.
+     * Otherwise (still typing, search running) the old rows would open the wrong thing, or
+     * nothing: search now and open the top result when it arrives.
+     */
+    _onEnter() {
+        if (!this._timer && this._shownSig) {
+            this._activate(this._selected);
+            return;
+        }
+        this._enterAt = global.get_current_time();
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+            this._search();
+        }
+    }
+
+    /** @param {number|null} [pressedAt]  opening late, after the results came: time of the key press */
+    _activate(i, pressedAt = null) {
         const r = this._results[i];
         if (!r)
             return;
+        this._enterAt = null;
         try {
             // overview entries may wrap the real provider (GNOME 50: `.provider`)
             const prov = [r.p, r.p.provider].find(x => typeof x?.activateResult === 'function');
-            if (prov)
-                prov.activateResult(r.meta.id, r.terms, global.get_current_time());
+            // late: there is no current event for the app provider to take its time from
+            const app = pressedAt !== null && r.p.id === 'applications'
+                ? Shell.AppSystem.get_default().lookup_app(r.meta.id) : null;
+            if (app)
+                app.activate_full(-1, pressedAt);
+            else if (prov)
+                prov.activateResult(r.meta.id, r.terms, pressedAt ?? global.get_current_time());
             else if (r.p.id === 'applications')
                 Shell.AppSystem.get_default().lookup_app(r.meta.id)?.activate();
             else
