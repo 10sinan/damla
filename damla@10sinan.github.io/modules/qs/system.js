@@ -65,7 +65,7 @@ export default class SystemModule extends IslandModule {
 
     buildExpanded() {
         const box = new St.BoxLayout({style_class: 'di-system', orientation: Clutter.Orientation.VERTICAL});
-        const openSystem = () => this.ctx?.pages?.open('system');
+        const openSystem = button => this.ctx?.pages?.open('system', button);   // it grows out of that button
 
         const row = new St.BoxLayout({style_class: 'di-system-row'});
         this._batBox = new St.BoxLayout({style_class: 'di-battery', y_align: Clutter.ActorAlign.CENTER});
@@ -84,7 +84,7 @@ export default class SystemModule extends IslandModule {
             () => this._run(() => a.activateScreenshotUI())));
         // clipboard history (modules/qs/clipboard.js): shown only while that page exists
         this._clipButton = this._iconButton('edit-paste-symbolic', _('Clipboard'),
-            () => this.ctx?.pages?.open('clipboard'));
+            button => this.ctx?.pages?.open('clipboard', button));
         const syncClip = ({ids}) => {
             if (this._clipButton)
                 this._clipButton.visible = ids.includes('clipboard');

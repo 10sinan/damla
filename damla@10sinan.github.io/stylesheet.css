@@ -447,11 +447,6 @@
     min-width: 418px;
 }
 
-.di-page-header {
-    spacing: 10px;
-    padding: 2px 2px 4px 0;
-}
-
 .di-page-back {
     width: 36px;
     height: 36px;
@@ -463,12 +458,6 @@
 
 .di-page-back:hover {
     background-color: rgba(255, 255, 255, 0.16);
-}
-
-.di-page-title {
-    font-size: 15.6pt;
-    font-weight: 800;
-    color: #ffffff;
 }
 
 .di-switch {
@@ -1396,6 +1385,12 @@
     color: #ffffff;
     font-size: 13pt;
     font-weight: bold;
+}
+
+/* the card a page grew out of: it stays behind the open page (modules/qs/tabs.js) */
+.di-qs-surface {
+    border-radius: 22px;
+    background-color: rgba(255, 255, 255, 0.06);
 }
 
 .di-qs-page {

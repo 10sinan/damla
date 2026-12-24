@@ -3,8 +3,9 @@
 
 /**
  * @typedef {object} Page
- * @property {string} id       page id: network / sound / system / clipboard ('general' is the island)
- * @property {(host: object) => void} build   fills the page host
+ * @property {string} id       page id: wifi / bluetooth / sound / system / clipboard ('general' is the island)
+ * @property {(host: object, headEnd: object) => void} build   fills the page host; headEnd is an
+ *                                     empty bin at the end of the page header (e.g. for a switch)
  * @property {() => void} [onClose]           the page left the screen
  */
 export class PageRegistry {
@@ -12,12 +13,18 @@ export class PageRegistry {
         /** @type {Map<string, Page>} */
         this._pages = new Map();
         this._current = 'general';
+        this._origin = null;
         this._subs = new Set();
         this._dead = false;
     }
 
     get current() {
         return this._current;
+    }
+
+    /** The card or button the open page grew out of (opaque here), or null. */
+    get origin() {
+        return this._origin;
     }
 
     ids() {
@@ -46,7 +53,8 @@ export class PageRegistry {
         this._emit();
     }
 
-    open(id) {
+    /** @param {object|null} origin  the card the page grows out of; null: it slides in */
+    open(id, origin = null) {
         if (this._dead || id === this._current)
             return;
         if (id === 'general') {
@@ -57,6 +65,7 @@ export class PageRegistry {
             return;
         this._leave();
         this._current = id;
+        this._origin = origin;
         this._emit();
     }
 
@@ -78,11 +87,13 @@ export class PageRegistry {
         this._pages.clear();
         this._subs.clear();
         this._current = 'general';
+        this._origin = null;
     }
 
     _leave() {
         const page = this._pages.get(this._current);
         this._current = 'general';
+        this._origin = null;
         try {
             page?.onClose?.();
         } catch (e) {

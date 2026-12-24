@@ -6,7 +6,8 @@ import {_, _f} from './i18n.js';
 export function tabTitle(id) {
     return {
         general: _('General'),
-        network: _('Network'),
+        wifi: 'Wi-Fi',
+        bluetooth: 'Bluetooth',
         sound: _('Sound'),
         system: _('System'),
         clipboard: _('Clipboard'),

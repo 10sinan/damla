@@ -19,6 +19,7 @@ python3 tests/diconfig.test.py; python3 tests/claudehook.test.py; python3 tests/
 XDG_CONFIG_HOME=$(mktemp -d) dbus-run-session -- python3 -I tests/tui.test.py
 tests/headless-smoke.sh 3 [ekran-görüntüsü-klasörü]          # headless gnome-shell, tam smoke
 BODY=tests/glass-body.sh tests/headless-smoke.sh 2           # liquid glass
+BODY=tests/qs-grow-body.sh tests/headless-smoke.sh 1          # QS sayfalarının karttan büyümesi (~1 dk)
 EXTRA_EXT=blur-my-shell@aunetx BODY=tests/bms-body.sh tests/headless-smoke.sh 1 <klasör>
 BODY=tests/docs-shots-body.sh tests/headless-smoke.sh 1 /tmp/shots && tools/docs-gif.sh /tmp/shots   # README görselleri
 journalctl -b -o cat /usr/bin/gnome-shell | grep -E "damla|JS ERROR"                      # gerçek oturum logu

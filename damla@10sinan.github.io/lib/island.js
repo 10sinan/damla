@@ -254,6 +254,9 @@ export class Island {
             visible: false,
         });
         this._tilesRow = new St.BoxLayout({style_class: 'di-expanded-row', visible: false});
+        // free-form layer behind the rows, never measured: a page's card grows on it (ctx.backdrop)
+        this._backdrop = new St.Widget({reactive: false, x_expand: true, y_expand: true});
+        this._expandedBox.add_child(this._backdrop);
         this._expandedInner.add_child(this._headerRow);
         this._expandedInner.add_child(this._bannerRow);
         this._expandedInner.add_child(this._mainRow);
@@ -1600,6 +1603,10 @@ export class Island {
             // a module takes the whole expanded view (Wi-Fi / Bluetooth pages):
             // every other module's expanded content is hidden until focus(null)
             focus: m => this._focusModule(m),
+            // opacity (0-255) of every other module's expanded content, to fade it around focus()
+            dimOthers: (m, opacity) => this._dimOthers(m, opacity),
+            // layer behind the expanded content, for actors that must not affect its size
+            backdrop: this._backdrop,
             // shrink the main row (calendar, notification list) to one line each so a module
             // below can grow up into the room; returns the px freed (0: nothing to shrink)
             condenseMain: (on, grow) => this._condenseMain(on, grow),
@@ -1859,6 +1866,13 @@ export class Island {
         this._requestExpandedRelayout();
     }
 
+    _dimOthers(module, opacity) {
+        for (const [m, actor] of this._expandedActors) {
+            if (m !== module)
+                actor.opacity = opacity;
+        }
+    }
+
     /** Run a tick now unless one is already running. */
     _kickPoll() {
         if (!this._destroyed && !this._ticking)
@@ -1946,7 +1960,7 @@ export class Island {
         this.actor = null;
         this._root = this._bg = this._content = this._rim = this._shadow = null;
         this._compactBox = this._compactRow = this._placeholder = null;
-        this._expandedBox = this._expandedInner = this._headerRow = this._tilesRow = this._mainRow = this._bannerRow = null;
+        this._expandedBox = this._backdrop = this._expandedInner = this._headerRow = this._tilesRow = this._mainRow = this._bannerRow = null;
         this._activityButton = null;
         this._activityBox = this._activityInner = null;
         this._cancellable = null;

@@ -292,14 +292,14 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 ### Sağ island
 
-Üstte sekme yok. Island açılınca ekranın sağ üst köşesine yapışır (üst ve sağ kenar boşluksuz, yalnızca sol-alt köşe yuvarlak; sol island da aynı şekilde sol üst köşeye). Ayrıntılar **sayfalarda**: Wi-Fi/Bluetooth kartındaki **›** Ağ'ı, ses satırındaki **›** Ses'i, pil ve **⏻** Sistem'i, alt satırdaki pano düğmesi (pano geçmişi açıksa) Pano'yu açar. Sayfa sağdan kayarak gelir, başında **‹ Geri** ve sayfanın adı var. Island her açıldığında Genel ekranından başlar. Açık olan kartlar ve düğmeler beyaz görünür.
+Üstte sekme yok. Island açılınca ekranın sağ üst köşesine yapışır (üst ve sağ kenar boşluksuz, yalnızca sol-alt köşe yuvarlak; sol island da aynı şekilde sol üst köşeye). Ayrıntılar **sayfalarda**: Wi-Fi ve Bluetooth kartlarındaki **›** kendi sayfasını, ses satırındaki **›** Ses'i, pil ve **⏻** Sistem'i, alt satırdaki pano düğmesi (pano geçmişi açıksa) Pano'yu açar. Basılan kutu ya da düğme büyüyerek sayfaya dönüşür; sayfanın başında adı ve onu eski yerine küçülten **‹ Geri** var. Island her açıldığında Genel ekranından başlar. Açık olan kartlar ve düğmeler beyaz görünür.
 
-- **Genel:** ses ve parlaklık kaydırıcıları; Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa yapar, **›** Ağ sayfasını açar); tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut; Uçak modu yalnızca GNOME gösterdiğinde); en altta pil ile ekran görüntüsü, ayarlar, kilit ve **⏻**. Pil ve ⏻ Sistem sayfasını açar.
-- **Ağ:** Wi-Fi ve Bluetooth tek sayfada, her biri kendi aç/kapa anahtarıyla: "Bağlı ağ / Diğer ağlar" ve "Bağlı / Cihazlarım" bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, her bölümün altında "Diğer ayarlar…".
+- **Genel:** ses ve parlaklık kaydırıcıları; Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa yapar, **›** o kartın sayfasını açar); tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut; Uçak modu yalnızca GNOME gösterdiğinde); en altta pil ile ekran görüntüsü, ayarlar, kilit ve **⏻**. Pil ve ⏻ Sistem sayfasını açar.
+- **Wi-Fi** ve **Bluetooth:** ayrı sayfalar, her birinin başlığında kendi aç/kapa anahtarı: "Bağlı ağ / Diğer ağlar" ve "Bağlı / Cihazlarım" bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, her sayfanın altında "Diğer ayarlar…".
 - **Ses:** ses kaydırıcısı, ses çıkışı seçimi ve uygulama başına ses.
 - **Sistem:** güç modu (Tasarruf / Dengeli / Performans; power-profiles-daemon yoksa gizli), uyanık tut süresi (Kapalı / 30 dk / 1 sa / 3 sa / Sürekli), pil (yüzde, durum, dolmasına ya da bitmesine kalan süre) ve Uyku / Yeniden başlat / Kapat / Oturumu kapat.
 
-`qs-modules` ayarı hangi bölümlerin ve sayfaların görüneceğini belirler, sıralarını değil: `toggles` Genel'deki kartları ve Ağ sayfasını, `sliders` kaydırıcıları ve Ses sayfasını, `system` alt satırı ve Sistem sayfasını getirir.
+`qs-modules` ayarı hangi bölümlerin ve sayfaların görüneceğini belirler, sıralarını değil: `toggles` Genel'deki kartları, Wi-Fi ve Bluetooth sayfalarını, `sliders` kaydırıcıları ve Ses sayfasını, `system` alt satırı ve Sistem sayfasını getirir.
 
 ### Claude Code bildirimleri
 
@@ -512,7 +512,7 @@ tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendin
 - OSD ve bildirimin arka arkaya iki kez doğru görünmesi
 - kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+A ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
 - müzik: oynatıcının bulunması, kapaktan renk, Next / PlayPause / konum atlama, şarkı değişince önizleme, oynatıcı kapanınca pill'in eski haline dönmesi (sahte MPRIS oynatıcıyla)
-- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sayfalar (Ağ, Ses, Sistem, Pano; ‹ Geri), beyaz açık kartlar, köşeye yapışma, simge şeridi, kaydırıcılar
+- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sayfalar (Wi-Fi, Bluetooth, Ses, Sistem, Pano; ‹ Geri), beyaz açık kartlar, köşeye yapışma, simge şeridi, kaydırıcılar
 - kaydırıcı sürüklenirken island'ın açık kalması
 - özellikler kapatılınca ve `disable` sonrasında GNOME'un kendi OSD'sine ve bildirim balonuna dönülmesi
 
