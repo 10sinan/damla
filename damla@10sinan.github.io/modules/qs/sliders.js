@@ -97,7 +97,7 @@ export default class SlidersModule extends IslandModule {
         this._soundMore = new St.Button({style_class: 'di-icon-button di-qs-more', can_focus: false,
             accessible_name: _('Sound'), y_align: Clutter.ActorAlign.CENTER,
             child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14})});
-        this._soundMore.connect('clicked', () => this.ctx?.pages?.open('sound'));
+        this._soundMore.connect('clicked', () => this.ctx?.pages?.open('sound', box));
         vol.row.add_child(this._soundMore);
         box.add_child(vol.row);
 

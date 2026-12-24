@@ -296,11 +296,11 @@ ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
 expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tip?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
 ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
 expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
-# a machine with no Wi-Fi device and no Bluetooth adapter: no Network page (faked, nothing written)
+# a machine with no Wi-Fi device and no Bluetooth adapter: no such pages (faked, nothing written)
 ev "global._realNm = $TG._nm; global._realBt = $TG._bt; const wrap = (o, over) => new Proxy(o, {get: (t, k) => k in over ? over[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._nm = wrap(global._realNm, {get_devices: () => []}); $TG._bt = wrap(global._realBt, {default_adapter: null}); $TG._sync(); true" >/dev/null; sleep 0.4
-expect "no network devices: no network page" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'false'
+expect "no network devices: no wifi / bluetooth page" "$(ev "$TB.ctx.pages.ids().some(i => ['wifi', 'bluetooth'].includes(i))")" 'false'
 ev "$TG._nm = global._realNm; $TG._bt = global._realBt; delete global._realNm; delete global._realBt; $TG._sync(); true" >/dev/null; sleep 0.4
-expect "devices back: network page back" "$(ev "$TB.ctx.pages.ids().includes('network')")" 'true'
+expect "devices back: pages back" "$(ev "['wifi', 'bluetooth'].every(i => $TB.ctx.pages.ids().includes(i))")" 'true'
 # a page shorter than General must not shrink the island under the pointer
 H_GENERAL="$(ev "$Q._bg.height")"
 ev "$TB.ctx.pages.register({id: 'clipboard', build: h => h.add_child(new imports.gi.St.Label({text: 'tiny'}))}); $TB.ctx.pages.open('clipboard'); true" >/dev/null; sleep 1.2
@@ -313,21 +313,25 @@ expect "clipboard button opens the clipboard page" "$(ev "$TB.ctx.pages.current"
 ev "$TB.ctx.pages.close(); $TB.ctx.pages.unregister('clipboard'); true" >/dev/null; sleep 0.8
 expect "clipboard page gone: footer button hidden" "$(ev "$SY._clipButton.visible")" 'false'
 ev "$TG._heroMore.wifi.emit('clicked', 1); true" >/dev/null; sleep 1.5
-expect "network page: open" "$(ev "$TB.ctx.pages.current")" 'network'
-expect_re "network page: wifi + bt sections" "$(ev "$TG._netSections().map(b => b.get_child_at_index(0).get_child_at_index(0).text).join(',')")" 'Wi-Fi,Bluetooth'
-echo "   wifi rows=$(ev "$TG._wifiBox.get_child_at_index(1)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
+expect "wifi page: opened by the Wi-Fi card" "$(ev "$TB.ctx.pages.current + ':' + $TG._netPage")" 'wifi:wifi'
+expect "wifi page: title and switch in the header" "$(ev "$TB._pageTitle.text + ':' + ($TB._headEnd.child?.style_class ?? '')")" 'Wi-Fi:di-switch'
+echo "   wifi rows=$(ev "$TG._netBox.get_child_at_index(0)?.get_n_children() ?? 0") panelH=$(ev "$Q._bg.height")"
 echo "   focus: other sections hidden on the page: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
 shot qs-wifi 1300 0 620 620
-# Wi-Fi turned off while the page is open: the Bluetooth section must stay
+# Wi-Fi turned off while its page is open: the page stays and says so
 # NM here is the REAL system service: never write to it. Pretend Wi-Fi is off
 # through a proxy on this module only, then put the real client back.
-ev "global._realNm = $TG._nm; $TG._nm = new Proxy(global._realNm, {get: (t, k) => k === 'wireless_enabled' ? false : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._wifiSig = null; $TG._renderWifi(); true" >/dev/null; sleep 0.5
-expect "network page: bt section survives wifi off" "$(ev "$TG._btBox?.mapped === true && $TG._wifiBox?.mapped === true")" 'true'
-expect_re "network page: wifi section says off" "$(ev "$TG._wifiBox.get_child_at_index(1).get_child_at_index(0).get_child_at_index(0).text")" 'Wi-Fi off|Wi-Fi kapalı'
+ev "global._realNm = $TG._nm; $TG._nm = new Proxy(global._realNm, {get: (t, k) => k === 'wireless_enabled' ? false : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])}); $TG._netSig = null; $TG._renderWifi(); true" >/dev/null; sleep 0.5
+expect "wifi page: stays open with wifi off" "$(ev "$TB.ctx.pages.current + ':' + $TG._netBox?.mapped")" 'wifi:true'
+expect_re "wifi page: says off" "$(ev "$TG._netBox.get_child_at_index(0).get_child_at_index(0).get_child_at_index(0).text")" 'Wi-Fi off|Wi-Fi kapalı'
 ev "$TG._nm = global._realNm; delete global._realNm; true" >/dev/null
 ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
 echo "   back: sections restored: $(ev "JSON.stringify($Q._modules.filter(m => $Q._expandedActors.has(m)).map(m => m.constructor.id + ':' + $Q._expandedActors.get(m).visible))")"
-expect "network page closed: boxes dropped" "$(ev "$TG._wifiBox === null && $TG._btBox === null")" 'true'
+expect "wifi page closed: box dropped" "$(ev "$TG._netBox === null && $TG._netPage === null")" 'true'
+ev "$TG._heroMore.bt.emit('clicked', 1); true" >/dev/null; sleep 1
+expect "bluetooth page: opened by the Bluetooth card" "$(ev "$TB.ctx.pages.current + ':' + $TG._netPage + ':' + $TB._pageTitle.text")" 'bluetooth:bt:Bluetooth'
+shot qs-bluetooth 1300 0 620 620
+ev "$TB.ctx.pages.close(); true" >/dev/null; sleep 0.8
 ev "$SY._powerButton.emit('clicked', 1); true" >/dev/null; sleep 1
 expect "system page: opened by power button" "$(ev "$TB.ctx.pages.current")" 'system'
 expect_re "system page: session choices (headless offers only log out)" "$(ev "$SY._sessionRow.get_children().filter(c => c.visible).map(c => c.label).join(', ')")" '.*(Log out|Oturumu kapat)'
@@ -361,7 +365,7 @@ PAGES="JSON.stringify($TB.ctx.pages.ids().sort())"
 OTHERS="JSON.stringify($Q._modules.filter(m => m.constructor.id !== 'qs-tabs' && $Q._expandedActors.has(m)).map(m => $Q._expandedActors.get(m).visible))"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
 expect "pages: starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
-expect "pages: registered" "$(ev "$PAGES")" '["network","sound","system"]'
+expect "pages: registered" "$(ev "$PAGES")" '["bluetooth","sound","system","wifi"]'
 expect "pages: no tab bar" "$(ev "$TB._bar === undefined && $TB._buttons === undefined && $TB._tabIds === undefined")" 'true'
 expect "pages: header hidden on general" "$(ev "!!$TB._head?.mapped")" 'false'
 SEC_BEFORE="$(ev "$OTHERS")"
@@ -373,19 +377,19 @@ shot qs-page-system 1300 0 620 520
 ev "$TB._back.emit('clicked', 1); true" >/dev/null; sleep 0.8
 expect "pages: ‹ Back closes the page" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
 expect "pages: sections back after ‹ Back" "$(ev "$OTHERS")" "$SEC_BEFORE"
-ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.8
-expect_re "pages: header title follows the page" "$(ev "$TB._pageTitle.text")" 'Ağ|Network'
+ev "$TB.ctx.pages.open('sound'); true" >/dev/null; sleep 0.8
+expect_re "pages: header title follows the page" "$(ev "$TB._pageTitle.text")" 'Ses|Sound'
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.8
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
 expect "pages: reopens on general" "$(ev "$TB.ctx.pages.current + ':' + $TB._host.visible")" 'general:false'
 expect "pages: sections back after reopen" "$(ev "$OTHERS")" "$SEC_BEFORE"
 expect "pages: no clipboard page -> no clipboard button" "$(ev "$SY._clipButton.visible")" 'false'
-ev "$TB.ctx.pages.open('network'); true" >/dev/null; sleep 0.5
+ev "$TB.ctx.pages.open('wifi'); true" >/dev/null; sleep 0.5
 dset qs-modules "['toggles']"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"
 TB="$Q._modules.find(m => m.constructor.id === 'qs-tabs')"
 ev "$Q._hold(true); $Q._setMode('expanded'); true" >/dev/null; sleep 0.8
-expect "pages: only network left" "$(ev "$PAGES")" '["network"]'
+expect "pages: only wifi + bluetooth left" "$(ev "$PAGES")" '["bluetooth","wifi"]'
 expect "pages: rebuilt island starts on general" "$(ev "$TB.ctx.pages.current")" 'general'
 dset qs-modules "['system']"; sleep 1.8
 Q="$ISL.find(i => i._id === 'qs')"

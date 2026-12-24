@@ -19,6 +19,9 @@
 //   collapse(),       close the island (after an action)
 //   history,          shared samples (lib/history.js) for graphs
 //   setAccentBorder(hex|null)  tint the pill outline
+//   focus(module|null)  hide every other module's expanded content (null: show it again)
+//   dimOthers(module, 0-255)  opacity of the others, to fade them around focus()
+//   backdrop,         layer behind the expanded content; its actors do not change the size
 //   condenseMain(bool, growActor?) -> px   shrink the 'main' modules (setCondensed) so a
 //                    tile below can grow up into the room; growActor's height is eased
 //                    to the freed px (and back, then hidden) in step with the main row;

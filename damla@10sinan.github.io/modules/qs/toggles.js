@@ -52,7 +52,7 @@ export default class TogglesModule extends IslandModule {
     async init() {
         this._ids = [];   // [object, id] pairs, disconnected in destroy()
         this._connectTimer = new Timer();   // gives up the "connecting" spinner
-        this._netOpen = false;
+        this._netPage = null;   // 'wifi' / 'bt' while that page is open
 
         this._iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._color = new Gio.Settings({schema_id: 'org.gnome.settings-daemon.plugins.color'});
@@ -112,10 +112,9 @@ export default class TogglesModule extends IslandModule {
         this._root.add_child(this._strip);
         this._heroMore = {};
 
-        const openNetwork = () => this.ctx?.pages?.open('network');
         this._toggles = {
-            wifi: this._hero('wifi', 'network-wireless-symbolic', 'Wi-Fi', () => this._toggleWifi(), openNetwork),
-            bt: this._hero('bt', 'bluetooth-active-symbolic', 'Bluetooth', () => this._toggleBt(), openNetwork),
+            wifi: this._hero('wifi', 'network-wireless-symbolic', 'Wi-Fi', () => this._toggleWifi(), 'wifi'),
+            bt: this._hero('bt', 'bluetooth-active-symbolic', 'Bluetooth', () => this._toggleBt(), 'bluetooth'),
             dark: this._chip('dark-mode-symbolic', _('Dark'), () => this._iface.set_string('color-scheme',
                 this._iface.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark')),
             night: this._chip('night-light-symbolic', _('Night light'), () => this._color.set_boolean('night-light-enabled',
@@ -135,10 +134,11 @@ export default class TogglesModule extends IslandModule {
             this._strip.add_child(this._toggles[k].actor);
         this._heroRow = heroRow;
 
-        this._netRegistered = false;
+        this._registered = new Set();
         this._root.connect('destroy', () => {
-            this.ctx?.pages?.unregister('network');
-            this._netRegistered = false;
+            for (const id of this._registered)
+                this.ctx?.pages?.unregister(id);
+            this._registered.clear();
             this._hideTip();
             this._tip?.destroy();
             this._tip = null;
@@ -169,8 +169,8 @@ export default class TogglesModule extends IslandModule {
         bubble.ease({scale_x: 1, scale_y: 1, duration: C.POP_MS, mode: C.EASE_POP});
     }
 
-    /** Big card: [(icon) Title / subtitle   ›]. The card toggles, › opens the network page. */
-    _hero(key, iconName, title, onToggle, onMore) {
+    /** Big card: [(icon) Title / subtitle   ›]. The card toggles, › grows it into its page. */
+    _hero(key, iconName, title, onToggle, page) {
         const card = new St.BoxLayout({style_class: 'di-qs-hero', x_expand: true});
         const bubble = new St.Bin({style_class: 'di-toggle-bubble', y_align: Clutter.ActorAlign.CENTER,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
@@ -195,8 +195,8 @@ export default class TogglesModule extends IslandModule {
         });
         card.add_child(button);
         const more = new St.Button({style_class: 'di-qs-hero-more', can_focus: false, y_align: Clutter.ActorAlign.CENTER,
-            accessible_name: _('Network'), child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14})});
-        more.connect('clicked', () => onMore());
+            accessible_name: title, child: new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14})});
+        more.connect('clicked', () => this.ctx?.pages?.open(page, card));
         card.add_child(more);
         this._heroMore[key] = more;
         const paint = this._painter(card);
@@ -323,24 +323,10 @@ export default class TogglesModule extends IslandModule {
 
         if (this._heroRow)
             this._heroRow.visible = this._heroes.some(h => h.visible);
-        // the Network tab exists only while there is something to show on it
-        const wantNet = !!(this._wifiDevice() || this._bt?.default_adapter);
-        if (wantNet !== this._netRegistered) {
-            this._netRegistered = wantNet;
-            if (wantNet) {
-                this.ctx?.pages?.register({
-                    id: 'network',
-                    build: host => this._buildNetworkPage(host),
-                    onClose: () => this._dropNetworkPage(),
-                });
-            } else {
-                this.ctx?.pages?.unregister('network');
-            }
-        }
-        if (this._netOpen) {
-            this._renderWifi();
-            this._renderBt();
-        }
+        // each page exists only while its device does
+        this._syncPage('wifi', 'wifi', !!dev);
+        this._syncPage('bluetooth', 'bt', btHas);
+        this._renderNet();
     }
 
     async tick() {
@@ -371,34 +357,51 @@ export default class TogglesModule extends IslandModule {
     }
 
     // ------------------------------------------------------------ network page
-    // Wi-Fi and Bluetooth, one section each, on the "Network" tab. The tab bar
-    // (modules/qs/tabs.js) hosts it and hides the other sections meanwhile.
+    // Wi-Fi and Bluetooth, one page each, opened from their own card. The page
+    // host (modules/qs/tabs.js) hides the other sections meanwhile.
 
-    _buildNetworkPage(host) {
-        this._netOpen = true;
-        this._wifiSig = this._btSig = null;
+    _syncPage(id, kind, want) {
+        if (want === this._registered.has(id))
+            return;
+        if (want) {
+            this._registered.add(id);
+            this.ctx?.pages?.register({
+                id,
+                build: (host, headEnd) => this._buildNetPage(kind, host, headEnd),
+                onClose: () => this._dropNetPage(),
+            });
+        } else {
+            this._registered.delete(id);
+            this.ctx?.pages?.unregister(id);
+        }
+    }
+
+    _buildNetPage(kind, host, headEnd) {
+        this._netPage = kind;
+        this._netSig = null;
         this._pageFresh = true;   // stagger the rows of the first render
-        this._wifiBox = this._wifiDevice()
-            ? new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL}) : null;
-        this._btBox = this._bt?.default_adapter
-            ? new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL}) : null;
-        for (const b of this._netSections())
-            host.add_child(b);
-        this._wifiDevice()?.request_scan_async(null).catch(() => {});
-        this._renderWifi();
-        this._renderBt();
+        this._netHead = headEnd;
+        this._netBox = new St.BoxLayout({style_class: 'di-subpage', orientation: Clutter.Orientation.VERTICAL});
+        host.add_child(this._netBox);
+        if (kind === 'wifi')
+            this._wifiDevice()?.request_scan_async(null).catch(() => {});
+        this._renderNet();
         this._pageFresh = false;
     }
 
-    _dropNetworkPage() {
-        this._netOpen = false;
-        this._wifiBox = this._btBox = null;   // the host destroys the actors
-        this._wifiSig = this._btSig = null;
+    _dropNetPage() {
+        this._netPage = null;
+        this._netBox = this._netHead = null;   // the host destroys the actors
+        this._netSig = null;
         this._connecting = null;
     }
 
-    _netSections() {
-        return [this._wifiBox, this._btBox].filter(Boolean);
+    /** Refresh the open page, if it is one of ours. */
+    _renderNet() {
+        if (this._netPage === 'wifi')
+            this._renderWifi();
+        else if (this._netPage === 'bt')
+            this._renderBt();
     }
 
     _switch(on, onToggle) {
@@ -419,33 +422,23 @@ export default class TogglesModule extends IslandModule {
         return sw;
     }
 
-    _pageHeader(title, on, onToggle) {
-        const header = new St.BoxLayout({style_class: 'di-page-header'});
-        const t = label(title, 'di-page-title');
-        t.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
-        t.x_expand = true;
-        header.add_child(t);
-        header.add_child(this._switch(on, onToggle));
-        return header;
-    }
-
     _section(text) {
         return label(text, 'di-page-section');
     }
 
     /**
      * Rebuild a page only if its visible content changed (no flicker on ticks).
-     * @param {() => Clutter.Actor} header  built only when the page is rebuilt
+     * @param {() => Clutter.Actor} onOff  the switch in the page header, built only when the page is rebuilt
      * @param {Array<Clutter.Actor>} body  section labels and rows, top to bottom
      */
-    _renderPage(kind, signature, header, body, empty, settingsPanel) {
-        const box = kind === 'wifi' ? this._wifiBox : this._btBox;
-        const sigKey = kind === 'wifi' ? '_wifiSig' : '_btSig';
-        if (!box || signature === this[sigKey])
+    _renderPage(kind, signature, onOff, body, empty, settingsPanel) {
+        const box = this._netBox;
+        if (!box || this._netPage !== kind || signature === this._netSig)
             return;
-        this[sigKey] = signature;
+        this._netSig = signature;
         box.destroy_all_children();
-        box.add_child(header());
+        this._netHead.destroy_all_children();
+        this._netHead.set_child(onOff());
         const list = new St.BoxLayout({style_class: 'di-page-list', orientation: Clutter.Orientation.VERTICAL});
         if (!body.length) {
             const e = new St.BoxLayout({style_class: 'di-page-empty', orientation: Clutter.Orientation.VERTICAL,
@@ -518,9 +511,9 @@ export default class TogglesModule extends IslandModule {
     _renderWifi() {
         const dev = this._wifiDevice();
         const on = !!this._nm?.wireless_enabled;
-        const header = () => this._pageHeader('Wi-Fi', on, () => this._toggleWifi());
+        const onOff = () => this._switch(on, () => this._toggleWifi());
         if (!dev || !on) {
-            this._renderPage('wifi', 'off', header, [], _('Wi-Fi off'), 'wifi');
+            this._renderPage('wifi', 'off', onOff, [], _('Wi-Fi off'), 'wifi');
             return;
         }
         const active = dev.active_access_point;
@@ -566,14 +559,14 @@ export default class TogglesModule extends IslandModule {
         }
         if (others.length)
             body.push(this._section(_('OTHER NETWORKS')), ...others);
-        this._renderPage('wifi', sig, header, body, _('Scanning for networks…'), 'wifi');
+        this._renderPage('wifi', sig, onOff, body, _('Scanning for networks…'), 'wifi');
     }
 
     _connectAp(dev, ap, ssid) {
         if (ap === dev.active_access_point)
             return;
         this._connecting = ssid;
-        this._wifiSig = null;
+        this._netSig = null;
         this._renderWifi();
         const conn = dev.get_available_connections().find(c => ap.connection_valid(c));
         // Secured networks without a saved connection: GNOME's own network
@@ -586,7 +579,7 @@ export default class TogglesModule extends IslandModule {
         this._connectTimer.schedule(20000, () => {
             if (this._connecting === ssid) {
                 this._connecting = null;
-                this._wifiSig = null;
+                this._netSig = null;
                 this._sync();
             }
         });
@@ -605,9 +598,9 @@ export default class TogglesModule extends IslandModule {
 
     _renderBt() {
         const on = !!this._bt?.default_adapter_powered;
-        const header = () => this._pageHeader('Bluetooth', on, () => this._toggleBt());
+        const onOff = () => this._switch(on, () => this._toggleBt());
         if (!on) {
-            this._renderPage('bt', 'off', header, [], _('Bluetooth off'), 'bluetooth');
+            this._renderPage('bt', 'off', onOff, [], _('Bluetooth off'), 'bluetooth');
             return;
         }
         this._btBusy ??= new Set();
@@ -634,7 +627,7 @@ export default class TogglesModule extends IslandModule {
             body.push(this._section(_('CONNECTED')), ...connected);
         if (paired.length)
             body.push(this._section(_('MY DEVICES')), ...paired);
-        this._renderPage('bt', sig, header, body, _('No paired devices'), 'bluetooth');
+        this._renderPage('bt', sig, onOff, body, _('No paired devices'), 'bluetooth');
     }
 
     _toggleDevice(device) {
@@ -648,7 +641,7 @@ export default class TogglesModule extends IslandModule {
             .catch(e => console.warn(`[damla] Bluetooth ${device.alias}: ${e.message}`))
             .finally(() => {
                 this._btBusy?.delete(path);
-                this._btSig = null;
+                this._netSig = null;
                 this._sync();
             });
     }
