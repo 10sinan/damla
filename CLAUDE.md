@@ -13,10 +13,6 @@ npm, build adımı ve lint ayarı yok. CI: `.github/workflows/tests.yml` her PR'
 ```bash
 ./install.sh                         # şemayı derler; eklentiyi ve araçları ~/.local altına SYMLINK'ler
 tests/ci.sh                          # hızlı testlerin hepsi (şema + gjs + Python), CI'ın çalıştırdığı
-glib-compile-schemas --strict --dry-run damla@10sinan.github.io/schemas   # şema kontrolü
-for t in tests/*.test.js; do gjs -m $t; done                # birim testleri (saf mantık, lib/*.js)
-python3 tests/diconfig.test.py; python3 tests/claudehook.test.py; python3 tests/claudepermission.test.py
-XDG_CONFIG_HOME=$(mktemp -d) dbus-run-session -- python3 -I tests/tui.test.py
 tests/headless-smoke.sh 3 [ekran-görüntüsü-klasörü]          # headless gnome-shell, tam smoke
 BODY=tests/glass-body.sh tests/headless-smoke.sh 2           # liquid glass
 BODY=tests/qs-grow-body.sh tests/headless-smoke.sh 1          # QS sayfalarının karttan büyümesi (~1 dk)
@@ -27,8 +23,9 @@ journalctl -b -o cat /usr/bin/gnome-shell | grep -E "damla|JS ERROR"            
 
 - Headless testleri **tek tek** çalıştır: hepsi `di-wl-test` soketini kullanır. Öldürülen bir çalıştırma
   `/run/user/$UID/di-wl-test` soketini/kilidini bırakabilir; bir sonraki çalıştırmayı bu engeller.
-- `headless-smoke.sh` başarısızlıkta **0 dışında çıkmaz**: değerleri `(expect …)` ile yazar, çıktıyı oku.
-  `== themes` bölümündeki `TypeError … get_style().match(...) is null` eskiden beri var.
+- `headless-smoke.sh` başarısız kontrolde 1 ile çıkar ve sayıyı en sonda yazar. `glass-body.sh` değerleri
+  yalnızca `(expect …)` ile yazar, çıktıyı oku. Bu makinede `fuse init failed: /run/user/…/doc` satırı da
+  FAIL sayılıyor; eklentiyle ilgisi yok.
 - Headless'ta Blur my Shell blur'u çalışmaz (yazılım GL); BMS testi yalnızca panelin değişmediğini görür.
 - Gerçek fare için `Clutter` sanal işaretçi kullanılabilir; önce karşılama penceresini kapat ve overview'u
   gizle (işaretçi sol üst sıcak köşeden başlar). Örnek: `tests/smoke-body.sh` "real pointer".
