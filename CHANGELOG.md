@@ -19,6 +19,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 ### Düzeltmeler
 
 - **Arama (Super+R): hızlı yazıp Enter'a basınca yanlış sonuç açılıyor ya da hiçbir şey olmuyordu.** Enter ekrandaki eski sonucu açıyordu; artık sonuçlar yazılan metne ait değilse aramayı hemen başlatıp gelen ilk sonucu açıyor. Enter'dan sonra yazmaya devam etmek ya da Esc bunu iptal ediyor. Kontrol: `modules/search.js` taklit GNOME modülleriyle Node'da denendi; gerçek oturumda ve headless'ta denenmedi.
+- **OSD ya da Claude bildirimi varken gelen bildirim artık kaybolmuyor.** Ses/parlaklık göstergesi, Claude bildirimi veya izin sorusu ekrandayken gelen bildirimin önizlemesi hiç çıkmıyordu (yalnızca listeye düşüyordu); şimdi o kapanınca gösteriliyor. Birden çok bildirim geldiyse sonuncusu çıkar; bu arada kapatılan bildirim ya da açılan Rahatsız Etme'de çıkmaz. Kontrol: `tests/smoke-body.sh` "notification during an OSD" (henüz headless GNOME Shell'de çalıştırılmadı).
 
 ## 0.4.0 - 2026-12-09
 
