@@ -252,7 +252,12 @@ export class ClaudeNotifier {
         });
         if (!this._wave.mapped)
             this._waveTl.pause();
+        // A pill still fading out is destroyed AFTER its successor was built (setCompactAccessory):
+        // only clear the references if they still belong to this one.
+        const wave = this._wave;
         box.connect('destroy', () => {
+            if (this._wave !== wave)
+                return;
             this._stopWave();
             this._wave = this._pillLabel = null;
         });
