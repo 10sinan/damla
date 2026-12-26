@@ -997,7 +997,8 @@ export class Island {
     _maybeCollapse() {
         if (this._holds > 0 || this.actor.hover)
             return;
-        this._setMode('compact');
+        if (!this._showWaiting())
+            this._setMode('compact');
     }
 
     _onMenuToggled(open) {
@@ -1503,9 +1504,9 @@ export class Island {
     /**
      * Temporarily morph into a custom view (OSD, notification preview).
      * Same key while showing -> update in place, no new animation.
-     * `wait` (optional): refused because of a higher priority activity -> show it when that one
-     * ends, if wait() is still true then. Only the latest one waits.
-     * @returns {boolean} false if not shown (hidden island, menu open, lower priority)
+     * `wait` (optional): refused because of a higher priority activity or a pinned island ->
+     * show it when that ends, if wait() is still true then. Only the latest one waits.
+     * @returns {boolean} false if not shown (hidden island, menu open, pinned, lower priority)
      */
     showActivity(key, spec, data) {
         const {build, update, duration, priority = 0, onClick, onEnd, leaveMs} = spec;
@@ -1518,7 +1519,9 @@ export class Island {
             this._setMode('activity');   // re-measures; animates only if the size changed
             return true;
         }
-        if (cur && cur.priority > priority) {
+        // Pinned (search): taking over would close the view but keep its modal grab, and the
+        // keyboard would stay dead for every window.
+        if (this._pinned || (cur && cur.priority > priority)) {
             if (spec.wait)
                 this._waiting = [key, spec, data];
             return false;
@@ -1556,13 +1559,18 @@ export class Island {
         if (!this._activity || (key && this._activity.key !== key))
             return;
         this._finishActivity();
-        const next = this._waiting;
-        this._waiting = null;
-        if (next?.[1].wait() && this.showActivity(...next))
+        if (this._showWaiting())
             return;
         const back = this.actor.hover && this._cfg.expandOnHover && !this._slot.menuOpen
             ? 'expanded' : 'compact';
         this._setMode(back);
+    }
+
+    /** Show the activity that had to wait, if it still wants to. */
+    _showWaiting() {
+        const next = this._waiting;
+        this._waiting = null;
+        return !!next?.[1].wait() && this.showActivity(...next);
     }
 
     get activityKey() {
@@ -1599,7 +1607,12 @@ export class Island {
             setAccentBorder: c => this.setAccentBorder(c),
             setBodyTint: t => this.setBodyTint(t),
             holdOpen: on => this._hold(on),
-            collapse: () => this._collapseAll(),
+            collapse: () => {
+                const next = this._waiting;   // _collapseAll() drops it
+                this._collapseAll();
+                this._waiting = next;
+                this._showWaiting();
+            },
             // a module takes the whole expanded view (Wi-Fi / Bluetooth pages):
             // every other module's expanded content is hidden until focus(null)
             focus: m => this._focusModule(m),

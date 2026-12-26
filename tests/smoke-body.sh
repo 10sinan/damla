@@ -860,6 +860,12 @@ ev "$SR._select(1); true" >/dev/null
 echo "   arrow selection moves: selected=$(ev "$SR._selected")"
 ev "$EXT._toggleSearch(); true" >/dev/null; sleep 1
 echo "   Super+R again -> closed=$(ev "!$SR.isOpen") pinned=$(ev "$C.pinned") modal released=$(ev "Main.modalCount === $MODAL0") mode=$(ev "$C.mode") sections back=$(ev "[...$C._expandedActors].filter(([m, a]) => m !== $SR && a.visible).length")"
+ev "$EXT._toggleSearch(); true" >/dev/null; sleep 1
+ev "Main.notify('Arama', 'acikken geldi'); true" >/dev/null; sleep 0.6
+expect "notification during a search: the search stays" "$(ev "$SR.isOpen + ' ' + $C.mode + ' ' + $C.pinned")" "true expanded true"
+ev "$EXT._toggleSearch(); true" >/dev/null; sleep 0.6
+expect "notification during a search: shown after it, no modal grab left" "$(ev "$C.activityKey + ' ' + (Main.modalCount === $MODAL0)")" "notification true"
+ev "$C.endActivity(); true" >/dev/null; sleep 0.6
 echo
 
 echo "== Claude Code notifications (hook -> D-Bus -> island)"
