@@ -167,7 +167,7 @@ damla-config reset                                       # hepsini varsayılana 
 | `language` | tr | arayüz dili: `tr` (Türkçe) ya da `en` (English). Cihazın diline **bağlı değildir**; yalnızca buradan değişir |
 | `theme` | ink | `ink`, `midnight`, `sunset`, `forest`, `rose` |
 | `accent-color` | boş | vurgu rengi (#rrggbb); boş = temanın rengi |
-| `clipboard-history` | açık | son 10 kopyayı bellekte tut, sağ island'da göster |
+| `clipboard-history` | kapalı | son 10 kopyayı bellekte tut, sağ island'da göster |
 | `meeting-mode` | açık | mikrofon/kamera kullanılırken Rahatsız Etme |
 | `auto-power-saver` / `auto-power-saver-level` | açık / 20 | düşük pilde Güç Tasarrufu / pil yüzdesi eşiği |
 | `shortcut-qs` | açık | Super+A (GNOME'un Quick Settings kısayolu) sağ island'ı açar |
@@ -198,13 +198,13 @@ Eklenti kendi makinende çalışır, telemetri ya da kullanım istatistiği gön
 
 | Ne | Ne okur / nereye gider | Varsayılan |
 |---|---|---|
-| **Claude gerçek kotası** | `~/.claude/.credentials.json` içindeki giriş anahtarını okur, `https://api.anthropic.com/api/oauth/usage` adresine gönderir (başka hiçbir yere; yönlendirme izlenmez). **Bu adres belgelenmemiştir.** Anahtar kaydedilmez ve loglanmaz. Başarısız olursa özellik kendini kapatır (kurallar yukarıda). Kod tek bir dosyada yalıtılmıştır: `lib/claudeRealQuota.js`. | **Kapalı**; açarken onay penceresi |
+| **Claude gerçek kotası** | `~/.claude/.credentials.json` içindeki giriş anahtarını okur, `https://api.anthropic.com/api/oauth/usage` adresine gönderir (başka hiçbir yere; yönlendirme izlenmez). **Bu adres belgelenmemiştir.** Anahtar kaydedilmez ve loglanmaz. Başarısız olursa özellik kendini kapatır (kurallar yukarıda). Kod iki dosyada yalıtılmıştır: anahtarı okuyup isteği gönderen `lib/claudeFetch.js` ve onu çalıştıran `lib/claudeRealQuota.js`. | **Kapalı**; açarken onay penceresi |
 | **Pano geçmişi** | Kopyaladığın metin/PNG'yi son 10 kayıt olarak yalnızca bellekte tutar, diske yazmaz. Parola yöneticisi işaretli kopyalar atlanır. | **Kapalı** |
-| **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur (ajan panelinde program ve dosya adı görünebilir); hiçbir şey dışarı gitmez. Ajan paneli: `claude-agents-panel`. | Açık |
+| **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur; hiçbir şey dışarı gitmez. Ajan panelinde yalnızca oturum sayıları görünür; proje, komut ve dosya adları gösterilmez. Ajan paneli: `claude-agents-panel`. | Açık |
 | **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir (`modules/music.js`, adres kontrolleri `lib/artFetch.js`). https isteği yalnızca o adrese gider: kapak sunucusu IP adresini ve hangi kapağın istendiğini görür; çerez ya da hesap bilgisi gönderilmez. Ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. Yalnızca PNG, JPEG, GIF ve WebP açılır; boyut dosya başlığından okunur, yaklaşık 16,8 megapikselden (4096 × 4096) büyüğü açılmadan reddedilir. Ayrı bir ayarı yok: kapatmak için `music`'i `center-modules` ve `center-compact-modules`'ten çıkar. | **Açık** (oynatıcı bir kapak adresi verdiğinde) |
-| **Claude bildirim köprüsü** | `tools/damla-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/Damla` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: istekler hız sınırlıdır (20 patlama, saniyede 5), izin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
+| **Claude bildirim köprüsü** | `tools/damla-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/Damla` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: bildirimler hız sınırlıdır (20 patlama, saniyede 5); izin isteklerinde hız sınırı yoktur, ekrandakinin arkasında en fazla 8 istek bekler, fazlası Claude Code'un kendi penceresine düşer. İzin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
 
-**Hook'ta sır maskeleme en iyi çabadır.** `damla-claude-hook`, Claude Code'un araç girdilerini (komutlar, mesajlar) D-Bus'a ve island'a göndermeden önce bilinen kalıplarla maskeler: `Authorization:`/`Bearer` değerleri, `--password`/`--token`/`--secret`/`--api-key` bayrakları, `password=`/`token=`/`api_key:` atamaları, URL içi `kullanıcı:parola@` ve uzun `belirteç@`, `curl -u`/`--user`, `mysql -p…`, `sshpass -p`, `redis-cli -a`, `sk-ant-…`/`sk-proj-…`, `ghp_…`/`github_pat_…`, `npm_…`, `hf_…`, `AIza…`, `sk_live_…`, AWS anahtar kimlikleri, Slack/GitLab belirteçleri, Slack webhook adresleri, özel anahtar blokları ve JWT'ler `*****` olur (yalnızca değer; komutun kalanı okunur kalır). Bu **kalıp eşlemesidir, garanti değildir**: tanınmayan biçimdeki ya da adı belli olmayan bir sır maskelenmeyebilir. Ekran paylaşırken ya da hassas işlerde izin düğmelerini ve ajan panelini kapalı tut.
+**Hook'ta sır maskeleme en iyi çabadır.** `damla-claude-hook`, Claude Code'un araç girdilerini (komutlar, mesajlar) D-Bus'a ve island'a göndermeden önce bilinen kalıplarla maskeler: `Authorization:`/`Bearer` değerleri, `--password`/`--token`/`--secret`/`--api-key` bayrakları, `password=`/`token=`/`api_key:` atamaları, URL içi `kullanıcı:parola@` ve uzun `belirteç@`, `curl -u`/`--user`, `mysql -p…`, `sshpass -p`, `redis-cli -a`, `sk-ant-…`/`sk-proj-…`, `ghp_…`/`github_pat_…`, `npm_…`, `hf_…`, `AIza…`, `sk_live_…`, AWS anahtar kimlikleri, Slack/GitLab belirteçleri, Slack webhook adresleri, özel anahtar blokları ve JWT'ler `*****` olur (yalnızca değer; komutun kalanı okunur kalır). Bu **kalıp eşlemesidir, garanti değildir**: tanınmayan biçimdeki ya da adı belli olmayan bir sır maskelenmeyebilir. Ekran paylaşırken ya da hassas işlerde izin düğmelerini (`claude-permission-buttons`) ve Claude bildirimlerini (`claude-notify`; proje adını gösterir) kapalı tut.
 
 Eklenti `eval` ya da gizlenmiş kod içermez; alt süreç olarak yalnızca Ayarlar uygulamasını (`gnome-control-center`) açar.
 
@@ -278,7 +278,7 @@ Açılan bölüm tek bakışta okunur, yukarıdan aşağı:
 
 Tahmin de yerel kayıtlardan hesaplanan bir **tahmindir**; hız birkaç dakikada çok değişebilir.
 
-Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Program ve dosya adları ekranda göründüğü için ekran paylaşırken kapatmak istersen: `damla-config set claude-agents-panel false` ya da Ayarlar → Özellikler. Dosya içerikleri ve araç çıktıları hiçbir zaman gösterilmez.
+Her şey yerel oturum kayıtlarından (`~/.claude/projects`, kota için zaten okunan dosyalar) okunur; hiçbir şey dışarı gönderilmez. **Bu bir tahmindir:** Claude Code hangi terminallerin hâlâ açık olduğunu bildirmez; kapatılmış bir oturum son hareketinden 30 dakika sonrasına kadar "boşta" görünür. Bu panelde yalnızca oturum sayıları görünür; proje, komut ve dosya adları, dosya içerikleri ve araç çıktıları gösterilmez. Kapatmak istersen: `damla-config set claude-agents-panel false` ya da Ayarlar → Claude.
 
 **Kalibrasyon (yerel tahmin için):** Claude Code'da `/usage`'ın gösterdiği oturum yüzdesini bir kez gir; limit, yerelde sayılan tokenlarla o yüzde eşleşecek şekilde ayarlanır:
 
@@ -307,14 +307,14 @@ Claude Code **bir işi bitirince** ya da **senden izin/yanıt beklerken** orta i
 
 Claude'a bir mesaj gönderdiğinde panel hapında **küçük turuncu bir dalga + proje adı** belirir (birden çok oturum varsa `proje +1`); Claude bitince dalga kaybolur ve bildirim açılır.
 
-Bir kez kurulum (Claude Code'un kendi hook özelliğini kullanır, `~/.claude/settings.json`'a üç girdi ekler, önce yedek alır):
+Bir kez kurulum (Claude Code'un kendi hook özelliğini kullanır, `~/.claude/settings.json`'a dört girdi ekler, önce yedek alır):
 
 ```bash
 ln -sfn "$PWD/tools/damla-claude-hook" ~/.local/bin/damla-claude-hook   # install.sh bunu zaten yapar
 damla-config claude-hooks install    # kaldırmak: damla-config claude-hooks remove · durum: status
 ```
 
-Akış: Claude Code → `tools/damla-claude-hook` → yerel D-Bus (`/org/gnome/Shell/Extensions/Damla`) → island. İnternete hiçbir şey gitmez; betik her koşulda anında çıkar, Claude'u bekletmez. Kapatmak için ayar: `claude-notify`.
+Akış: Claude Code → `tools/damla-claude-hook` → yerel D-Bus (`/org/gnome/Shell/Extensions/Damla`) → island. İnternete hiçbir şey gitmez. Bildirimlerde betik Claude'u bekletmez. Yalnızca bir izin isteği island'da gösterilirse (izin düğmeleri açıkken) cevabını en fazla 50 saniye bekler; cevap gelmezse Claude Code normal izin penceresini açar. Kapatmak için ayar: `claude-notify`.
 
 ### Claude kota uyarısı
 
@@ -328,7 +328,7 @@ Güvenlik tasarımı:
 - Ayar **varsayılan kapalı** (`claude-permission-buttons`); `damla-config claude-hooks install` ek olarak bu hook'u da kurar.
 - **Hiçbir şey kendiliğinden onaylanmaz.** İzin yalnızca düğmeye fare tıklamasıyla verilir (Enter/klavye yok). Cevap vermezsen, island kapanırsa, zaman aşımına uğrarsa, eklenti kapalıysa ya da hata olursa hook hiçbir şey yazmaz ve Claude Code **normal izin penceresini** gösterir (test: `tests/claudepermission.test.py`).
 - Claude'un penceresine zaten bakıyorsan ya da Rahatsız Etme açıksa düğmeler çıkmaz; normal pencere gelir.
-- **Göremediğin şeye izin verilmez.** Island'da düğmeler yalnızca isteğin tamamı gösterilebiliyorsa çıkar: Bash komutu 120 karakterden uzunsa, birden çok satırsa, art arda boşluk, sekme ya da görünmeyen/yön değiştiren karakter içeriyorsa, içinde maskelenen bir sır varsa (maske `$(…)` gibi çalışan bir parçayı gizleyebilir), sandbox kapatılarak çalışacaksa ya da araç özetlenemiyorsa (MCP araçları, Task, Glob…) island'a hiç sorulmaz, karar Claude Code'un kendi penceresinde verilir ("Claude seni bekliyor" bildirimi yine gelir). Gösterilen komut tek satıra kısaltılmaz, satırlara sarılarak tamamı görünür.
+- **Göremediğin şeye izin verilmez.** Island'da düğmeler yalnızca isteğin tamamı gösterilebiliyorsa çıkar: Bash komutu 120 karakterden uzunsa, birden çok satırsa, art arda boşluk, sekme ya da görünmeyen/yön değiştiren karakter içeriyorsa, içinde maskelenen bir sır varsa (maske `$(…)` gibi çalışan bir parçayı gizleyebilir), sandbox kapatılarak çalışacaksa ya da araç özetlenemiyorsa (MCP araçları, Task, Glob…) island'a hiç sorulmaz, karar Claude Code'un kendi penceresinde verilir ("Claude izin istiyor" bildirimi yine gelir). Gösterilen komut tek satıra kısaltılmaz, satırlara sarılarak tamamı görünür.
 - Edit / Write gibi dosyaya yazan araçlar island'da sorulmaz: içerik oraya sığmaz, karar Claude Code'un penceresinde verilir.
 - Birden çok istek sırayla gösterilir; ekrandakinin arkasında en fazla 8 istek bekler, fazlası Claude Code'un penceresine gider.
 - Başka bir yerel süreç D-Bus'a sahte istek gönderebilir ama **izin veremez**: onay yalnızca bekleyen hook çağrısına, tıklamayla döner.

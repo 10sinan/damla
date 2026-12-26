@@ -317,7 +317,7 @@ export default class DamlaPrefs extends ExtensionPreferences {
         this._switch(s, feat, 'claude-permission-buttons', _('Claude: allow / deny permissions from the island'),
             _('Mouse click only. If you do not answer, Claude Code asks as usual'));
         this._switch(s, feat, 'claude-agents-panel', _('Claude: session details and agents on hover'),
-            _('Hover the Claude card to see the session pace, when the limit runs out at this pace, and which sessions are active and what they do (commands and file names appear on screen)'));
+            _('Hover the Claude card to see whether the limit lasts at this pace and how many sessions are working or waiting. Read from the local session logs; no project, command or file names are shown'));
         this._spin(s, feat, 'claude-token-limit', _('Claude token limit (K per 5 h)'),
             _('0 = just show the tokens used; set your own limit to see how much is left'), 1000);
         // calibration: type the session % that Claude Code's /usage shows
