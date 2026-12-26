@@ -633,7 +633,10 @@ echo "   events=[wifi] -> thermal ignored: $(ev "$EXT._features.find(f => f.cons
 dreset events; sleep 1
 
 echo "== Super+A (GNOME's Quick Settings shortcut) opens the right island"
-MODAL0="$(ev "Main.modalCount")"   # the headless shell may start with its own modal grab
+# an open overview holds a modal grab of its own, and opening the search closes it: hide it
+# first, or the baseline is one too high for every check after that
+ev "Main.overview.hide(); true" >/dev/null; sleep 1
+MODAL0="$(ev "Main.modalCount")"
 echo "   baseline modalCount=$MODAL0"
 echo "   toggleQuickSettings replaced: $(ev "Object.prototype.hasOwnProperty.call(Main.panel, 'toggleQuickSettings')")"
 ev "Main.panel.toggleQuickSettings(); true" >/dev/null; sleep 0.9
