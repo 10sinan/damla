@@ -15,7 +15,8 @@ depo sahibine görünür. Ne olduğunu, nasıl yeniden üretileceğini ve etkile
 - **Giriş anahtarını okuyan kod:** `damla@10sinan.github.io/lib/claudeFetch.js`, `damla@10sinan.github.io/lib/claudeRealQuota.js`. İsteğe bağlı gerçek kota açıksa
   `~/.claude/.credentials.json` okunur ve anahtar yalnızca `api.anthropic.com`'a gönderilir (yönlendirme izlenmez).
 - **D-Bus köprüsü:** `damla@10sinan.github.io/lib/claudeBridge.js`, oturum veri yolundaki `/org/gnome/Shell/Extensions/Damla`.
-  Aynı kullanıcının her süreci çağırabilir. İstekler hız sınırlıdır, izin düğmeleri kendiliğinden onay vermez.
+  Aynı kullanıcının her süreci çağırabilir. Bildirimler hız sınırlıdır; izin isteklerinde hız sınırı yoktur,
+  ekrandakinin arkasında en fazla 8 istek bekler. İzin düğmeleri kendiliğinden onay vermez.
 - **Hook'ta sır maskeleme:** `tools/damla-claude-hook`, komut ve mesajlardaki sırları island'a göndermeden önce
   maskeler. Bu **en iyi çabadır, garanti değildir**: kalıplarla eşleşmeyen bir sır maskelenmeyebilir.
 - **Müzik kapağı indirme:** `damla@10sinan.github.io/lib/artFetch.js`. Adres oynatıcıdan (tarayıcıda web sayfasından) gelir. Yerel ağa

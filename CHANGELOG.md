@@ -4,6 +4,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Düzeltmeler
+
+- **Gizlilik ve güvenlik metinleri kodla eşleşiyor** (davranış değişmedi). Kılavuz pano geçmişini "varsayılan açık" gösteriyordu, kapalı. Ajan paneli kılavuzda, ayarlar penceresinde, `damla-config`'te ve şemada komut ve dosya adlarını gösteriyor diye anlatılıyordu; yalnızca oturum sayılarını gösteriyor. İzin isteklerinde hız sınırı olmadığı (en fazla 8 istek bekler), hook'un izin isteğinde 50 saniyeye kadar beklediği, dört hook girdisi eklendiği ve giriş anahtarını `lib/claudeFetch.js`'in okuduğu yazıldı. `damla-config`'te ajan paneli ayarının İngilizcesi artık çıkıyor. Kontrol: metinler kodla karşılaştırıldı, `tests/ci.sh`.
+- **Fare hızlı ayarların simge şeridindeyken oturum kapanınca günlüğe kritik hatalar düşmüyor.** İpucu yazısı yeni gösterildiyse, bekleyen yerleşimi yok edilmiş etiketi ölçmeye çalışıyordu. Kontrol: headless'ta fare şeritteyken kapatma, önce 5'te 3, düzeltmeden sonra 10'da 0 hata; `tests/headless-smoke.sh` "strip: tooltip".
+
 ## 0.5.0 - 2026-12-26
 
 ### Güvenlik
