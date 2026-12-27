@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Eklenenler
+
+- **Claude damlaları: her Claude Code oturumu orta hapın yanında bir damla.** Mesaj gönderince haptan bir damla uzayıp kopuyor ve proje adı 3 saniye görünüyor; Claude seni beklerken damla turuncu olup sarkıyor; iş bitince hapa geri akıyor ve "Claude bitti" açılıyor. En fazla 5 damla, fazlası `+N`; bekleyenler öncelikli. Hapın içindeki dalganın yerine geçti (oradaki proje adı bir hata yüzünden hiç görünmüyordu). Bildirim, damla hapa ulaşsın diye yaklaşık 0,3 sn sonra açılıyor. Dururken hiçbir şey çizilmiyor. Yeni ayar yok, `claude-notify` yönetiyor. Kontrol: `tests/drops.test.js`, `BODY=tests/drops-body.sh tests/headless-smoke.sh 1`, `tests/headless-smoke.sh` "Claude Code notifications". Gerçek oturumda henüz denenmedi.
+
 ### Düzeltmeler
 
 - **GNOME'da animasyonlar kapalıyken müzik kartı bozulmuyor, island takılmıyor.** Ekolayzır çubukları bitince kendini yeniden başlatıyor; animasyon kapalıysa hareket anında bittiği için bu sonsuz döngüye giriyor ve günlüğe "too much recursion" yazıyordu: ilk şarkının kapağı ve albüm rengi gelmiyor, duraklatıp devam edince düğme "oynat"ta kalıyor, island her açılışta yaklaşık 150 ms donuyordu. Artık çubuklar farklı boylarda sabit duruyor. Kontrol: headless GNOME Shell 50.1'de animasyon açık ve kapalıyken denendi; `tests/smoke-body.sh` "music with animations off".

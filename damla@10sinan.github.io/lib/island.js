@@ -8,6 +8,7 @@
 //   hitbox  St.Widget (hover only, no click), tracked chrome. Resized only when a morph starts/ends,
 //   │       so the shell recomputes the input region once, not every frame.
 //   └ root  St.Widget (fixed layout, fills the hitbox)
+//     ├ drops    Claude sessions next to the closed pill (lib/dropLayer.js), only while there are any
 //     ├ bg       childless St.Widget: the black pill. Only this is animated
 //     │          (x / y / width / height); radius follows its height.
 //     └ content  St.Widget, clipped to bg's rectangle every frame (paint only)
@@ -30,6 +31,8 @@ import * as C from './constants.js';
 import {Disposer} from './disposer.js';
 import {PanelSlot} from './panelSlot.js';
 import {LiquidGlass} from './glass.js';
+import {DropLayer} from './dropLayer.js';
+import {dropsWidth} from './drops.js';
 import {History} from './history.js';
 import {hexToRgb, mix} from './color.js';
 import {SpringGroup} from './spring.js';
@@ -107,6 +110,8 @@ export class Island {
         this._expandedActors = new Map();   // module -> its expanded actor (focus mode)
         this._compactModules = [];         // modules visible in the pill (ticked while compact)
         this._compactW = 0;
+        this._drops = null;                // DropLayer, only while there are drops
+        this._dropsW = 0;                  // panel space they take on each side of the pill
         this._radius = null;               // [top-left, top-right, bottom-right, bottom-left] px
         this._rects = null;
         this._hb = null;
@@ -457,6 +462,56 @@ export class Island {
         this._outline?.destroy();
         this._outline = null;
         this._outlineFx = null;
+    }
+
+    // ------------------------------------------------------------ Claude drops
+
+    /**
+     * Small drops to the right of the closed pill (centre island only).
+     * @param {Array<{key, state: 'working'|'waiting'}>} list  first = next to the pill; [] removes them
+     * @param {number} extra  sessions beyond the list, shown as +N
+     * @param {boolean} animate
+     * @returns {number} ms until a removed drop has flowed back into the pill (0: nothing moves)
+     */
+    setDrops(list, extra = 0, animate = true) {
+        if (this._destroyed || this._actorGone || (!this._drops && !list.length))
+            return 0;
+        if (!this._drops) {
+            this._drops = new DropLayer(() => this._onDropsRest());
+            // below the pill: an opening island grows over them
+            this._root.insert_child_below(this._drops.actor, this._bg);
+            this._placeDrops();
+            this._syncDrops();
+        }
+        // make room before a drop comes out, give it back once one has flowed in
+        this._dropsTarget = dropsWidth(list.length, extra);
+        this._dropsW = Math.max(this._dropsW, this._dropsTarget);
+        this._reserveSlot();
+        return this._drops.set(list, extra, animate);
+    }
+
+    _onDropsRest() {
+        if (this._destroyed || this._actorGone)
+            return;
+        this._dropsW = this._dropsTarget;
+        this._reserveSlot();
+        // Not while the island is being hidden: this runs from the layer's own unmap then, and
+        // Clutter still walks its siblings. An empty layer draws nothing and is used again.
+        if (this._drops && !this._drops.count && this._drops.actor?.mapped) {
+            this._drops.destroy();
+            this._drops = null;
+        }
+    }
+
+    /** They keep the place of the closed pill, also while the island opens over them. */
+    _placeDrops() {
+        const r = this._rects?.compact;
+        if (this._drops && r && this._hb)
+            this._drops.setPill(r.x + r.w - this._hb.x, r.y - this._hb.y, r.h);
+    }
+
+    _syncDrops() {
+        this._drops?.setShown(this._mode === 'compact' && this._phase !== 'closing');
     }
 
     /**
@@ -875,8 +930,8 @@ export class Island {
     }
 
     /**
-     * An extra widget at the end of the pill in the panel (Claude "working"
-     * indicator). null removes it. The pill re-measures its width.
+     * An extra widget at the end of the pill in the panel (the project of a
+     * Claude session that just started). null removes it. The pill re-measures its width.
      */
     setCompactAccessory(actor) {
         if (this._destroyed)
@@ -1055,20 +1110,19 @@ export class Island {
 
     /** Updates the compact width (and the panel slot); returns true if it changed. */
     _syncCompactWidth() {
-        // Music + Claude side by side crowd the pill: tell the accessory to go slim.
-        if (this._accessory?._setCrowded) {
-            const others = this._compactRow.get_children().some(c =>
-                c !== this._accessory && c !== this._placeholder && c.visible);
-            this._accessory._setCrowded(others);
-        }
         const [, natural] = this._compactRow.get_preferred_width(-1);
         let w = Math.max(C.COMPACT_MIN_W, Math.ceil((natural + C.BORDER) / 2) * 2);
         if (this._growOnly)
             w = Math.max(w, this._compactW);
         const changed = w !== this._compactW;
         this._compactW = w;
-        this._slot?.reserve(w + C.SLOT_MARGIN);
+        this._reserveSlot();
         return changed;
+    }
+
+    /** Room for the pill, and for the drops on BOTH sides: the clock stays in the middle. */
+    _reserveSlot() {
+        this._slot?.reserve(this._compactW + C.SLOT_MARGIN + 2 * this._dropsW);
     }
 
     _frame() {
@@ -1172,6 +1226,7 @@ export class Island {
             box.set_size(r.w, r.h - pad);
         }
         this._updateGlassGeometry();   // the pill's place on the stage moved with the hit box
+        this._placeDrops();
     }
 
     /** Snap to the current mode's geometry (no animation). */
@@ -1239,6 +1294,7 @@ export class Island {
         else
             this._phase = 'closed';   // activity
         this._syncGlass();
+        this._syncDrops();
 
         // Cross-fade the content boxes (each already at its final place).
         for (const m of ['compact', 'expanded', 'activity']) {
@@ -1438,6 +1494,7 @@ export class Island {
         if (!this._destroyed && !this._actorGone) {
             this._settle();
             this._syncGlass();   // a finished close hands back to the CSS body
+            this._syncDrops();
             this._blendGlass();  // the spring rested: the share follows the final height
         }
     }
@@ -1510,7 +1567,7 @@ export class Island {
      */
     showActivity(key, spec, data) {
         const {build, update, duration, priority = 0, onClick, onEnd, leaveMs} = spec;
-        if (this._destroyed || !this.actor.visible || this._slot.menuOpen)
+        if (this._destroyed || this._actorGone || !this.actor.visible || this._slot.menuOpen)
             return false;
         const cur = this._activity;
         if (cur && cur.key === key) {
@@ -1963,6 +2020,8 @@ export class Island {
 
         this._stopSpring();
         this._removeOutline();
+        this._drops?.destroy();
+        this._drops = null;
         this._glass?.destroy();
         this._glass = null;
         this._bg.remove_all_transitions();

@@ -305,7 +305,13 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 Claude Code **bir işi bitirince** ya da **senden izin/yanıt beklerken** orta island bildirim gibi büyür; kenarında **turuncu, dalgalı, hareketli bir çizgi** döner (beklerken daha hızlı). Claude'un çalıştığı pencere (VS Code / terminal) zaten öndeyse ya da Rahatsız Etme açıksa gösterilmez. Tıklayınca o pencere öne gelir, sağ tık kapatır.
 
-Claude'a bir mesaj gönderdiğinde panel hapında **küçük turuncu bir dalga + proje adı** belirir (birden çok oturum varsa `proje +1`); Claude bitince dalga kaybolur ve bildirim açılır.
+**Claude damlaları:** Claude'a bir mesaj gönderdiğinde orta haptan bir **damla** uzayıp kopar ve hapın sağında durur; her oturum bir damladır. Yeni oturumun proje adı 3 saniye hapta görünür.
+
+- **Soluk damla:** çalışıyor. **Turuncu, sarkan damla:** seni bekliyor. İzni island'dan verince (ya da reddedince), Claude'un penceresine geçince veya yeni mesaj gönderince yine soluklaşır.
+- **Bitince** damla hapa geri akar, ardından "Claude bitti" bildirimi açılır.
+- En yeni oturum hapa en yakındır. En fazla 5 damla çizilir, fazlası `+2` diye yazılır; bekleyenler önceliklidir. Island açıkken damlalar gizlenir.
+- GNOME'da animasyonlar kapalıysa damlalar yerinde belirir ve kaybolur.
+- **Sınır:** Claude Code terminalde verdiğin izni bildirmez. Claude'un penceresi bulunamazsa (ya da aynı terminalin birden çok penceresi varsa ve hiçbirinin başlığında proje adı yoksa) damla, iş bitene ya da yeni mesaj gönderene kadar turuncu kalır. 30 dakika haber gelmeyen oturumun damlası silinir. Bir ayar değişince island yeniden kurulur ve damlalar sıfırlanır.
 
 Bir kez kurulum (Claude Code'un kendi hook özelliğini kullanır, `~/.claude/settings.json`'a dört girdi ekler, önce yedek alır):
 
@@ -368,7 +374,7 @@ Animasyon sırasında hiçbir içerik yeniden yerleşmez:
 - **Veri yenileme:** Kapalıyken yalnızca panelde görünen modüller yenilenir. Açılınca veri yenilemesi animasyon bitince yapılır.
 - **Hover histerezisi (titreme önleme):** İmleç adanın üstünde en az 60 ms durmalı (üstünden geçip gitmek hiçbir şey açmaz). Kapanma başladıktan sonra küçülen menü alanına geri girmek adayı yeniden açmaz; yalnızca hapın kendisine yeni bir giriş açar (o zaman beklemeden). Açık ada kenarının 8 px dışına kadar hover sayılır (görünmez bir pay). Yeni açılan ada 250 ms'den önce kapanmaz; kenarda titreyen el (kısa sürede tekrar çıkış) kapanma bekleyişini en çok 3 katına uzatır. Senaryolar: `tests/headless-hover.sh`.
 - **Animasyon tablosu:** Tüm süreler ve easing'ler `lib/constants.js` içindeki tek tabloda (belirme, kaybolma, kayma, pop, süzülme, renk...); aynı türdeki animasyonlar aynı değeri kullanır.
-- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer ve Claude dalgası durur (dalganın zaman çizgisi artık gizliyken duraklatılır).
+- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer durur. Claude damlaları yalnızca hareket ederken çizilir, dururken zaman çizgisi yoktur.
 
 ### Ayar değişince
 
@@ -397,6 +403,7 @@ damla@10sinan.github.io/
 │   ├── powerPolicy.js powerProfiles.js  # otomatik güç tasarrufu, güç modları
 │   ├── claudeUsage.js claudeAgents.js claudeScan.js  # yerel oturum kayıtlarından kullanım ve ajanlar
 │   ├── claudeBridge.js claudeNotifier.js  # hook'un D-Bus nesnesi, bildirimler ve izin düğmeleri
+│   ├── drops.js dropLayer.js  # Claude damlaları: oturumlar, sıra, hareket (saf mantık) ve Cairo çizimi
 │   ├── claudeRealQuota.js # gerçek Claude kotası: tek yalıtılmış servis (kapanma kuralları)
 │   ├── claudeFetch.js claudeQuota.js claudeQuotaWatch.js  # kota isteği, yanıtı ayrıştırma, %80/%95 uyarısı
 │   ├── qsPages.js qsTabs.js qsGrow.js  # sağ island sayfaları: hangisi açık, başlıklar, büyüme hesabı
@@ -432,6 +439,7 @@ tests/
 ├── claudeRealQuota.test.js  # gerçek kota servisinin kendini kapatma kuralları (gjs)
 ├── claudebridge.test.js   # hook köprüsü testleri (gjs)
 ├── wave.test.js           # dalgalı çizgi geometrisi testleri (gjs)
+├── drops.test.js          # Claude damlaları: oturum durumları, sıra, hareket (gjs)
 ├── poster.test.js         # müzik kartının zemini ve kapağı (gjs)
 ├── qstabs.test.js         # sağ island sayfaları: başlıklar, pil süresi, büyüme (gjs)
 ├── artfetch.test.js       # kapak adresi kontrolleri + boyut sınırı (gjs)
@@ -446,6 +454,7 @@ tests/
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
 ├── qs-grow-body.sh        # hızlı ayarlar sayfalarının karttan büyümesi (BODY=tests/qs-grow-body.sh)
+├── drops-body.sh          # Claude damlaları: doğma, bekleme, bitiş, izin, müzik, cam (BODY=tests/drops-body.sh)
 └── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
 

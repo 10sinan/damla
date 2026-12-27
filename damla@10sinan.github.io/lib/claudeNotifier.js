@@ -2,8 +2,9 @@
 // waits for you (permission / input), the island grows like a notification
 // preview with a wavy orange outline. Not shown while Claude's own window
 // (VS Code / terminal) is focused, or while Do Not Disturb is on.
+// While Claude works, its session is a drop next to the pill (lib/drops.js);
+// the drop turns orange and hangs while Claude waits for you.
 // Colour only: no Claude logo is drawn.
-import Cairo from 'gi://cairo';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -14,42 +15,79 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClaudeBridge} from './claudeBridge.js';
 import {Timer} from './disposer.js';
+import {Sessions, pickDrops} from './drops.js';
 import {_, _f} from './i18n.js';
 import * as C from './constants.js';
 
 const ORANGE = [217, 119, 87];
 const LIGHT = [255, 186, 150];
-const WAVE_FRAME_MS = 32;
-const MAX_WORKING = 32;   // sessions shown as "working" at once
+const NAME_MS = 3000;     // the project's name in the pill when a session starts
 export const MAX_QUEUED_PERMISSIONS = 8;   // waiting behind the one on screen
+
+const nowMs = () => GLib.get_monotonic_time() / 1000;
 
 export class ClaudeNotifier {
     constructor(island, config = {}) {
         this._island = island;
         this._config = config;
         this._notif = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
-        this._working = new Map();   // session -> {project, since}
+        this._sessions = new Sessions();
+        this._clickWin = null;            // the window a click on the notification opens
+        this._name = null;                // label in the pill while a new session's name shows
+        this._nameTimer = new Timer();
+        this._done = new Map();           // session -> {timer, ev}: "Claude is done" waits for its drop to flow back
         this._perm = [];   // queued permission requests [{req, reply, win}]
         this._permShown = null;
         this._nextTimer = new Timer();   // pause before the next queued permission request
         this._bridge = new ClaudeBridge(ev => this._onEvent(ev), (req, reply) => this._onPermission(req, reply));
+        // last: nobody disconnects it if the bridge above throws
+        this._focusId = global.display.connect('notify::focus-window', () => this._onFocus());
     }
 
     _onEvent(ev) {
         const key = ev.session || ev.project;
         if (ev.kind === 'working') {
-            // bounded: the session id comes from whoever called the bridge
-            if (!this._working.has(key) && this._working.size >= MAX_WORKING) {
-                const oldest = [...this._working].sort((a, b) => a[1].since - b[1].since)[0];
-                this._working.delete(oldest[0]);
-            }
-            this._working.set(key, {project: ev.project, since: GLib.get_monotonic_time()});
-            this._syncWorking();
+            this._cancelDone(key);   // it already runs again
+            const born = this._sessions.working(key, {project: ev.project, pids: ev.pids}, nowMs());
+            this._syncDrops();
+            if (born)
+                this._showName(ev.project);
             return;
         }
-        this._working.delete(key);
-        this._syncWorking();
-        this._show(ev);
+        if (ev.kind === 'waiting') {
+            this._markWaiting(key, ev);
+            // both use the same activity: a "done" from before must not replace this one later
+            this._flushDone();
+            this._show(ev);
+            return;
+        }
+        this._cancelDone(key);
+        // The notification hides the drops: let this one flow back into the pill first.
+        // One timer per session: two may finish together.
+        const ms = this._sessions.done(key) ? this._syncDrops() : 0;
+        if (!ms) {
+            this._show(ev);
+            return;
+        }
+        const timer = new Timer();
+        this._done.set(key, {timer, ev});
+        timer.schedule(ms, () => {
+            this._done.delete(key);
+            this._show(ev);
+        });
+    }
+
+    _cancelDone(key) {
+        this._done.get(key)?.timer.clear();
+        this._done.delete(key);
+    }
+
+    /** Show the waiting "Claude is done" notifications now, in the order they came. */
+    _flushDone() {
+        for (const [key, {ev}] of [...this._done]) {
+            this._cancelDone(key);
+            this._show(ev);
+        }
     }
 
     // ------------------------------------------------------------ permission buttons
@@ -68,9 +106,10 @@ export class ClaudeNotifier {
             reply('ask');
             return;
         }
+        const key = req.session || req.project;
+        this._markWaiting(key, req);
         const win = this._windowFor({pids: req.pids, project: req.project});
-        if (win && win === global.display.focus_window &&
-            win.located_on_workspace(global.workspace_manager.get_active_workspace())) {
+        if (this._isFocused(win)) {
             reply('ask');
             return;
         }
@@ -81,7 +120,7 @@ export class ClaudeNotifier {
             reply('ask');
             return;
         }
-        this._perm.push({req, reply, win});
+        this._perm.push({req, reply, win, key});
         this._nextPermission();
     }
 
@@ -97,6 +136,11 @@ export class ClaudeNotifier {
             answered = true;
             item.reply(decision);
             this._permShown = null;
+            // 'ask': Claude Code's own dialog is open now, it still waits for you. So does a
+            // session with another request in the queue.
+            if (decision !== 'ask' && !this._perm.some(p => p.key === item.key) &&
+                this._sessions.resume(item.key))
+                this._syncDrops();
             this._island?.endActivity('claude-permission');
             // the next waiting request, after the island has settled
             this._nextTimer.schedule(450, () => this._nextPermission());
@@ -165,139 +209,81 @@ export class ClaudeNotifier {
         return box;
     }
 
-    // ------------------------------------------------------------ "Claude is working" in the pill
+    // ------------------------------------------------------------ the drops next to the pill
 
-    _syncWorking() {
-        // a session that never reported back (closed terminal) is dropped after 30 min
-        const now = GLib.get_monotonic_time();
-        for (const [k, v] of this._working) {
-            if (now - v.since > 30 * 60 * 1e6)
-                this._working.delete(k);
-        }
+    /** @returns {number} ms until a finished session's drop has flowed back (0: nothing moves) */
+    _syncDrops() {
         if (!this._island)
+            return 0;
+        this._sessions.prune(nowMs());
+        // safety net for sessions that never report back
+        if (!this._staleTimer && this._sessions.size) {
+            this._staleTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
+                this._staleTimer = 0;
+                this._syncDrops();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        const {drops, extra} = pickDrops(this._sessions.list());
+        return this._island.setDrops(drops, extra);
+    }
+
+    /** Its drop calls you, unless you are surely looking at that window (a guess is not enough). */
+    _markWaiting(key, {pids, project}) {
+        if (!this._isFocused(this._windowFor({pids, project}, true)) && this._sessions.waiting(key, nowMs()))
+            this._syncDrops();
+    }
+
+    /** You are looking at Claude's window now: its drop no longer has to call you. */
+    _onFocus() {
+        const focus = global.display.focus_window;
+        if (!focus)
             return;
-        if (!this._working.size) {
-            if (this._pill) {
-                const pill = this._pill;
-                this._pill = null;
-                this._stopWave();
-                pill.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE,
-                    onComplete: () => this._island?.setCompactAccessory(null)});
-            }
+        let changed = false;
+        for (const s of this._sessions.list()) {
+            if (s.state === 'waiting' && this._windowFor(s, true) === focus)
+                changed = this._sessions.resume(s.key) || changed;
+        }
+        if (changed)
+            this._syncDrops();
+    }
+
+    /** The project of a session that just started, in the pill for a moment. */
+    _showName(project) {
+        if (!this._island || !project)
             return;
+        let label = this._name;
+        if (!label) {
+            label = this._name = new St.Label({style_class: 'di-claude-name', opacity: 0,
+                y_align: Clutter.ActorAlign.CENTER});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            label.connect('destroy', () => {
+                if (this._name === label)
+                    this._name = null;
+            });
         }
-        const latest = [...this._working.values()].sort((a, b) => b.since - a.since)[0];
-        const text = this._working.size > 1 ? `${latest.project} +${this._working.size - 1}` : latest.project;
-        if (!this._pill) {
-            this._pill = this._buildPill();
-            this._pill.opacity = 0;
-            this._island.setCompactAccessory(this._pill);
-            this._pill.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
-        }
-        if (this._pillLabel.text !== text) {
-            this._pillLabel.text = text;
-            this._island.setCompactAccessory(this._pill);   // re-measure the pill width
-        }
-        // safety net for stale sessions
-        this._staleTimer ||= GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
-            this._staleTimer = 0;
-            this._syncWorking();
-            return GLib.SOURCE_REMOVE;
-        });
+        label.text = project;
+        this._island.setCompactAccessory(label);   // also re-measures the pill
+        label.ease({opacity: 255, duration: C.FADE_IN_MS, mode: C.EASE_FADE});
+        this._nameTimer.schedule(NAME_MS, () => this._hideName());
     }
 
-    _buildPill() {
-        const box = new St.BoxLayout({style_class: 'di-claude-working', y_align: Clutter.ActorAlign.CENTER});
-        this._wave = new St.DrawingArea({style_class: 'di-claude-wave', width: 22, height: 12,
-            y_align: Clutter.ActorAlign.CENTER});
-        this._wavePhase = 0;
-        this._wave.connect('repaint', () => this._paintWave());
-        this._pillLabel = new St.Label({style_class: 'di-claude-working-label', y_align: Clutter.ActorAlign.CENTER});
-        this._pillLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        // thin divider + wave only when another widget (music) shares the pill
-        const sep = new St.Widget({style_class: 'di-claude-sep', y_align: Clutter.ActorAlign.CENTER,
-            visible: false});
-        box.add_child(sep);
-        box.add_child(this._wave);
-        box.add_child(this._pillLabel);
-        box._setCrowded = crowded => {
-            sep.visible = crowded;
-            if (this._pillLabel)
-                this._pillLabel.visible = !crowded;
-        };
-        let last = 0, painted = 0;
-        this._waveTl = new Clutter.Timeline({actor: this._wave, duration: 60000, repeat_count: -1});
-        this._waveTl.connect('new-frame', (_t, ms) => {
-            const dt = Math.max(0, Math.min(100, ms - last)) / 1000;
-            last = ms > last ? ms : 0;
-            this._wavePhase += dt * 2 * Math.PI / 0.9;
-            // ~30 fps is plenty for a 22 x 12 px wave; a repaint every frame
-            // keeps the compositor busy for as long as Claude works (measured
-            // headless: ~3.8x the idle CPU)
-            if (ms - painted >= WAVE_FRAME_MS || ms < painted) {
-                painted = ms;
-                this._wave?.queue_repaint();
-            }
-        });
-        this._waveTl.start();
-        // An actor-bound Timeline keeps running (and keeps the frame clock busy) while its
-        // actor is hidden - the island being expanded hides the pill: pause it then.
-        this._wave.connect('notify::mapped', () => {
-            if (!this._wave || !this._waveTl)
-                return;
-            if (this._wave.mapped)
-                this._waveTl.start();
-            else
-                this._waveTl.pause();
-        });
-        if (!this._wave.mapped)
-            this._waveTl.pause();
-        // A pill still fading out is destroyed AFTER its successor was built (setCompactAccessory):
-        // only clear the references if they still belong to this one.
-        const wave = this._wave;
-        box.connect('destroy', () => {
-            if (this._wave !== wave)
-                return;
-            this._stopWave();
-            this._wave = this._pillLabel = null;
-        });
-        return box;
+    _hideName() {
+        const label = this._name;
+        this._name = null;
+        // a name that came meanwhile has replaced (and destroyed) this label
+        label?.ease({opacity: 0, duration: C.FADE_OUT_MS, mode: C.EASE_FADE, onComplete: () => {
+            if (!this._name)
+                this._island?.setCompactAccessory(null);
+        }});
     }
 
-    _stopWave() {
-        this._waveTl?.stop();
-        this._waveTl = null;
-    }
-
-    /** A small travelling sine wave in Claude orange (original drawing). */
-    _paintWave() {
-        const cr = this._wave.get_context();
-        try {
-            const [w, h] = this._wave.get_surface_size();
-            const mid = h / 2, amp = h * 0.32;
-            cr.setLineWidth(1.8);
-            cr.setLineCap(Cairo.LineCap.ROUND);
-            cr.setLineJoin(Cairo.LineJoin.ROUND);
-            const g = new Cairo.LinearGradient(0, 0, w, 0);
-            g.addColorStopRGBA(0, ORANGE[0] / 255, ORANGE[1] / 255, ORANGE[2] / 255, 0.35);
-            g.addColorStopRGBA(0.5, LIGHT[0] / 255, LIGHT[1] / 255, LIGHT[2] / 255, 1);
-            g.addColorStopRGBA(1, ORANGE[0] / 255, ORANGE[1] / 255, ORANGE[2] / 255, 0.35);
-            cr.setSource(g);
-            for (let x = 1; x <= w - 1; x += 0.5) {
-                const y = mid + amp * Math.sin(x / w * 2.2 * Math.PI * 2 - this._wavePhase);
-                if (x === 1)
-                    cr.moveTo(x, y);
-                else
-                    cr.lineTo(x, y);
-            }
-            cr.stroke();
-        } finally {
-            cr.$dispose();
-        }
-    }
-
-    /** The window Claude runs in: one whose process is an ancestor of the hook. */
-    _windowFor(ev) {
+    /**
+     * The window Claude runs in: one whose process is an ancestor of the hook.
+     * @param {boolean} [sure]  null instead of a guess when one process has several windows
+     *   and no title names the project
+     */
+    _windowFor(ev, sure = false) {
         const pids = new Set(ev.pids);
         if (!pids.size)
             return null;
@@ -305,7 +291,13 @@ export class ClaudeNotifier {
         if (wins.length <= 1)
             return wins[0] ?? null;
         const p = ev.project.toLowerCase();
-        return wins.find(w => (w.get_title() ?? '').toLowerCase().includes(p)) ?? wins[0];
+        return wins.find(w => (w.get_title() ?? '').toLowerCase().includes(p)) ?? (sure ? null : wins[0]);
+    }
+
+    /** Is this window in front of you right now? */
+    _isFocused(win) {
+        return !!win && win === global.display.focus_window &&
+            win.located_on_workspace(global.workspace_manager.get_active_workspace());
     }
 
     _show(ev) {
@@ -314,7 +306,7 @@ export class ClaudeNotifier {
         if (!this._notif.get_boolean('show-banners'))
             return;   // Do Not Disturb (also during meeting mode)
         const win = this._windowFor(ev);
-        if (win && win === global.display.focus_window && win.located_on_workspace(global.workspace_manager.get_active_workspace()))
+        if (this._isFocused(win))
             return;   // you are already looking at Claude
         const permission = /permission/i.test(ev.message);
         const view = {
@@ -323,14 +315,17 @@ export class ClaudeNotifier {
                 : permission ? _('Claude needs permission') : _('Claude is waiting for you'),
             sub: [ev.project, this._translate(ev.message)].filter(Boolean).join(' · '),
         };
+        // not in the closure below: a second event updates the same activity, whose onClick stays
+        this._clickWin = win;
         const shown = this._island.showActivity('claude', {
             priority: 2,
             duration: ev.kind === 'done' ? 6000 : 15000,
             build: () => this._build(),
             update: v => this._update(v),
             onClick: () => {
-                if (win && !win.is_override_redirect?.())
-                    Main.activateWindow(win);
+                const w = this._clickWin;
+                if (w && !w.is_override_redirect?.())
+                    Main.activateWindow(w);
             },
             onEnd: () => this._island?.setOutlineEffect(null),
         }, view);
@@ -394,11 +389,18 @@ export class ClaudeNotifier {
             GLib.source_remove(this._staleTimer);
             this._staleTimer = 0;
         }
-        this._working?.clear();
-        this._stopWave();
-        if (this._pill)
+        if (this._focusId) {
+            global.display.disconnect(this._focusId);
+            this._focusId = 0;
+        }
+        for (const key of [...this._done.keys()])
+            this._cancelDone(key);
+        this._nameTimer.clear();
+        this._sessions.clear();
+        this._island?.setDrops([], 0, false);
+        if (this._name)
             this._island?.setCompactAccessory(null);
-        this._pill = null;
+        this._name = this._clickWin = null;
         this._bridge?.destroy();
         this._bridge = null;
         if (this._island?.activityKey === 'claude')
