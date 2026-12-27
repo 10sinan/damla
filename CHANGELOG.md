@@ -4,6 +4,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ## Yayımlanmamış
 
+### Düzeltmeler
+
+- **GNOME'da animasyonlar kapalıyken müzik kartı bozulmuyor, island takılmıyor.** Ekolayzır çubukları bitince kendini yeniden başlatıyor; animasyon kapalıysa hareket anında bittiği için bu sonsuz döngüye giriyor ve günlüğe "too much recursion" yazıyordu: ilk şarkının kapağı ve albüm rengi gelmiyor, duraklatıp devam edince düğme "oynat"ta kalıyor, island her açılışta yaklaşık 150 ms donuyordu. Artık çubuklar farklı boylarda sabit duruyor. Kontrol: headless GNOME Shell 50.1'de animasyon açık ve kapalıyken denendi; `tests/smoke-body.sh` "music with animations off".
+
 ## 0.5.0 - 2026-12-26
 
 ### Güvenlik
