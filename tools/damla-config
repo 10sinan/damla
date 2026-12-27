@@ -81,9 +81,9 @@ EN = {
     "Güç tasarrufu pil seviyesi": "Power saver battery level",
     "Pil bu yüzdenin altına düşünce (şarjda değilken) Güç Tasarrufu istenir.":
         "Power Saver is requested when the battery falls below this percentage (not charging).",
-    "Super+A sağ island'ı açsın": "Super+A opens the right island",
-    "GNOME'un Quick Settings kısayolu (Super+A) GNOME menüsü yerine sağ island'ı açar; tekrar basınca ya da Esc ile kapanır.":
-        "GNOME's Quick Settings shortcut (Super+A) opens the right island instead; press again or Esc to close.",
+    "Super+S sağ island'ı açsın": "Super+S opens the right island",
+    "GNOME'un Quick Settings kısayolu (Super+S) GNOME menüsü yerine sağ island'ı açar; tekrar basınca ya da Esc ile kapanır.":
+        "GNOME's Quick Settings shortcut (Super+S) opens the right island instead; press again or Esc to close.",
     "Sağ island (Quick Settings)": "Right island (Quick Settings)",
     "Sağ üstteki durum ikonlarını siyah hapın içine alır.": "Puts the top-right status icons in the black pill.",
     "Üstüne gelince aç": "Open on hover",
@@ -292,8 +292,8 @@ TABS = [
              help="Pil aşağıdaki seviyeye inince güç profili 'Güç Tasarrufu' olur, şarja takınca eskisine döner."),
         dict(key="auto-power-saver-level", kind="int", step=5, unit="%", label="Güç tasarrufu pil seviyesi",
              help="Pil bu yüzdenin altına düşünce (şarjda değilken) Güç Tasarrufu istenir."),
-        dict(key="shortcut-qs", kind="bool", label="Super+A sağ island'ı açsın",
-             help="GNOME'un Quick Settings kısayolu (Super+A) GNOME menüsü yerine sağ island'ı açar; tekrar basınca ya da Esc ile kapanır."),
+        dict(key="shortcut-qs", kind="bool", label="Super+S sağ island'ı açsın",
+             help="GNOME'un Quick Settings kısayolu (Super+S) GNOME menüsü yerine sağ island'ı açar; tekrar basınca ya da Esc ile kapanır."),
         dict(key="qs-enabled", kind="bool", label="Sağ island (Quick Settings)",
              help="Sağ üstteki durum ikonlarını siyah hapın içine alır."),
         dict(key="expand-on-hover", kind="bool", label="Üstüne gelince aç",

@@ -115,7 +115,7 @@ export default class DamlaExtension extends Extension {
     }
 
     /**
-     * GNOME's own shortcut for Quick Settings (Super+A by default, whatever
+     * GNOME's own shortcut for Quick Settings (Super+S by default, whatever
      * the user set in Settings -> Keyboard) simply calls
      * Main.panel.toggleQuickSettings(). Replace that one method so the same
      * shortcut opens the right island (kept open until pressed again or
