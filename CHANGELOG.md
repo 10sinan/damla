@@ -6,7 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 ### Eklenenler
 
-- **Claude damlaları: her Claude Code oturumu orta hapın yanında bir damla.** Mesaj gönderince haptan bir damla uzayıp kopuyor ve proje adı 3 saniye görünüyor; Claude seni beklerken damla turuncu olup sarkıyor; iş bitince hapa geri akıyor ve "Claude bitti" açılıyor. En fazla 5 damla, fazlası `+N`; bekleyenler öncelikli. Hapın içindeki dalganın yerine geçti (oradaki proje adı bir hata yüzünden hiç görünmüyordu). Bildirim, damla hapa ulaşsın diye yaklaşık 0,3 sn sonra açılıyor. Dururken hiçbir şey çizilmiyor. Yeni ayar yok, `claude-notify` yönetiyor. Kontrol: `tests/drops.test.js`, `BODY=tests/drops-body.sh tests/headless-smoke.sh 1`, `tests/headless-smoke.sh` "Claude Code notifications". Gerçek oturumda henüz denenmedi.
+- **Claude damlaları: her Claude Code oturumu orta hapın yanında bir damla.** Mesaj gönderince haptan bir damla uzayıp kopuyor ve proje adı 3 saniye görünüyor (hap bu ada göre yumuşakça genişleyip daralıyor, saat ve damlalar kenarlarla birlikte kayıyor); Claude seni beklerken damla turuncu olup sarkıyor; iş bitince hapa geri akıyor ve "Claude bitti" açılıyor. En fazla 5 damla, fazlası `+N`; bekleyenler öncelikli. Hapın içindeki dalganın yerine geçti (oradaki proje adı bir hata yüzünden hiç görünmüyordu). Bildirim, damla hapa ulaşsın diye yaklaşık 0,3 sn sonra açılıyor. Dururken hiçbir şey çizilmiyor. Yeni ayar yok, `claude-notify` yönetiyor. Kontrol: `tests/drops.test.js`, `BODY=tests/drops-body.sh tests/headless-smoke.sh 1`, `tests/headless-smoke.sh` "Claude Code notifications". Gerçek oturumda ilk sürümü denendi; hapın yumuşak genişleyip daralması henüz denenmedi.
 
 ### Düzeltmeler
 

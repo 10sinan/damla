@@ -57,6 +57,19 @@ expect "name gone after 3 s, drop stays" "$(ev "String($NF._name) + ':' + String
 expect "the pill stays in the middle (1 drop)" "$(centre)" "$MID"
 shot drops-1
 
+echo "== the pill glides to its new width (name in, name out)"
+# every frame: left and right edge of the pill, the clock, the first drop (stage px)
+ev "globalThis.__f = []; const CC = $C; const clock = CC._compactRow.get_children().find(c => c.style_class?.includes('di-clock-box')); globalThis.__fid = global.stage.connect('after-paint', () => { const l = CC.actor.x + CC._bg.x; __f.push([l, l + CC._bg.width, clock.get_transformed_position()[0], CC._drops ? CC.actor.x + CC._drops.actor.x + 20 : -1]); }); true" >/dev/null
+hook UserPromptSubmit n1 uzunproje; sleep 4.6
+ev "global.stage.disconnect(__fid); globalThis.__step = i => Math.round(Math.max(...__f.map((f, n) => n && f[i] >= 0 && __f[n - 1][i] >= 0 ? Math.abs(f[i] - __f[n - 1][i]) : 0))); true" >/dev/null
+echo "     widths: $(ev "__f.map(f => Math.round(f[1] - f[0])).filter((w, i, a) => w !== a[i - 1]).join(' ')")"
+expect "grows and shrinks over several widths" "$(ev "new Set(__f.map(f => Math.round(f[1] - f[0]))).size >= 8")" 'true'
+expect "clock stays at the left edge (±1.5)" "$(ev "(o => Math.max(...o) - Math.min(...o) <= 1.5)(__f.map(f => f[2] - f[0]))")" 'true'
+expect "drops stay at the right edge (±1.5)" "$(ev "__f.filter(f => f[3] >= 0).every(f => Math.abs(f[3] - f[1]) <= 1.5)")" 'true'
+echo "     biggest step per frame (px): left $(ev "__step(0)") right $(ev "__step(1)") clock $(ev "__step(2)")"
+expect "nothing left over" "$(ev "[$C._resizing, $C._compactBox.translation_x, $C._phase].join(':')")" 'false:0:closed'
+hook Stop n1; sleep 0.9; quiet
+
 echo "== it waits for you"
 hook UserPromptSubmit s2 other; sleep 0.8
 hook Notification s1 damla; sleep 0.8

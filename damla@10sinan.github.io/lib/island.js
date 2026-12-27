@@ -111,6 +111,8 @@ export class Island {
         this._compactModules = [];         // modules visible in the pill (ticked while compact)
         this._compactW = 0;
         this._drops = null;                // DropLayer, only while there are drops
+        this._resizeSoft = false;          // the next width change of the closed pill is animated
+        this._resizing = false;            // ... and is running now
         this._dropsW = 0;                  // panel space they take on each side of the pill
         this._radius = null;               // [top-left, top-right, bottom-right, bottom-left] px
         this._rects = null;
@@ -370,6 +372,8 @@ export class Island {
         }
         this._updateGlassGeometry();
         this._blendGlass();
+        if (this._resizing)
+            this._followResize();
         if (this._outline) {
             const m = OUTLINE_MARGIN;
             this._outline.set_position(bg.x - m, bg.y - m);
@@ -506,8 +510,10 @@ export class Island {
     /** They keep the place of the closed pill, also while the island opens over them. */
     _placeDrops() {
         const r = this._rects?.compact;
-        if (this._drops && r && this._hb)
-            this._drops.setPill(r.x + r.w - this._hb.x, r.y - this._hb.y, r.h);
+        if (!this._drops || !r || !this._hb)
+            return;
+        const right = this._resizing ? this._bg.x + this._bg.width : r.x + r.w - this._hb.x;
+        this._drops.setPill(right, r.y - this._hb.y, r.h);
     }
 
     _syncDrops() {
@@ -946,7 +952,14 @@ export class Island {
             this._accessory = actor;
             this._compactRow.add_child(actor);
         }
-        this._requestRelayout(true);
+        this._resizeSoft = true;
+        // In this same frame: the row is centred, so waiting would show it shifted in the old width.
+        if (!this._actorGone) {
+            this._compactW = 0;
+            if (this._syncCompactWidth())
+                this._place();
+        }
+        this._requestRelayout(true);   // again, once everything is allocated
     }
 
     /** A module of this island by id (e.g. 'search'), or null. */
@@ -1086,7 +1099,45 @@ export class Island {
             this._refineSpringTarget();   // steer the running morph instead
             return;
         }
+        if (this._resizeSoft && this._resizeCompact())
+            return;
         this._settle();
+    }
+
+    /** Glide the closed pill to its new width. False if there is nothing to animate. */
+    _resizeCompact() {
+        const f = this._frame();
+        if (!f || !this._hb || this._mode !== 'compact' || this._phase !== 'closed')
+            return false;
+        const from = {x: this._hb.x + this._bg.x, y: this._hb.y + this._bg.y, w: this._bg.width, h: this._bg.height};
+        const rects = this._computeRects(f), to = rects.compact;
+        if (from.w === to.w)
+            return false;   // not measured yet: keep waiting for the change
+        this._resizeSoft = false;
+        if (!this.actor.mapped || !St.Settings.get().enable_animations)
+            return false;
+        this._rects = rects;
+        this._resizing = true;
+        this._setHitbox(this._hitboxFor([from, to], f));
+        this._bg.set_position(from.x - this._hb.x, from.y - this._hb.y);
+        this._followResize();
+        this._springTo(from, to, false, C.COLLAPSE_MS, 'compact', true);
+        return true;
+    }
+
+    /** The clock keeps its place at the pill's left edge, the drops at its right edge. */
+    _followResize() {
+        const r = this._rects?.compact;
+        if (this._resizing && r && this._hb)
+            this._compactBox.translation_x = this._bg.x - (r.x - this._hb.x);
+        this._placeDrops();
+    }
+
+    _endResize() {
+        if (!this._resizing)
+            return;
+        this._resizing = false;
+        this._compactBox.translation_x = 0;
     }
 
     _requestExpandedRelayout() {
@@ -1261,6 +1312,7 @@ export class Island {
         if (!f)
             return;
         this._mode = mode;
+        this._endResize();
         if (mode !== 'compact')
             this._staleHover = false;
 
@@ -1478,6 +1530,8 @@ export class Island {
         // for a frame while opening.
         const hb = this._hb;
         this._bg.set_position(v.x - hb.x, v.y - hb.y);
+        if (this._resizing)
+            this._followResize();   // the content box moved: hold the clock in this same frame
         this._updateGlassGeometry();
         g.retarget(to, true);
         return true;
@@ -1487,6 +1541,8 @@ export class Island {
         if (!this._springTl)
             return;
         this._stopSpring();
+        if (!this._destroyed && !this._actorGone)
+            this._endResize();
         if (this._phase === 'opening')
             this._phase = 'open';
         else if (this._phase === 'closing')
