@@ -904,7 +904,7 @@ export class Island {
     }
 
     /**
-     * Keyboard-opened (Super+A): expand and stay open until the shortcut is
+     * Keyboard-opened (Super+S): expand and stay open until the shortcut is
      * pressed again, Escape is pressed, or something outside is clicked —
      * the way GNOME's own popup menus behave. A modal grab is needed for
      * that: on Wayland a focused window would otherwise swallow Escape.
@@ -1903,7 +1903,7 @@ export class Island {
                 : [...new Set([...this._compactModules, ...this._modules.filter(m => m.constructor.background)])];
             if (this.actor.visible && targets.length) {
                 const results = await Promise.allSettled(targets.map(m => m.tick()));
-                if (this._destroyed)
+                if (this._destroyed || this._actorGone)   // the shell may have stopped meanwhile
                     return;
                 results.forEach((r, i) => {
                     const id = targets[i]?.constructor.id;

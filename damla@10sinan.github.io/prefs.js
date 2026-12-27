@@ -246,7 +246,7 @@ export default class DamlaPrefs extends ExtensionPreferences {
         this._switch(s, islands, 'stats-enabled', _('Left island'), _('Statistics; replaces the Activities button'));
         this._switch(s, islands, 'qs-enabled', _('Right island'), _('Quick Settings'));
         this._switch(s, islands, 'expand-on-hover', _('Open on hover'));
-        this._switch(s, islands, 'shortcut-qs', _('Super+A opens the right island'));
+        this._switch(s, islands, 'shortcut-qs', _('Super+S opens the right island'));
         page.add(islands);
 
         const look = new Adw.PreferencesGroup({title: _('Look')});

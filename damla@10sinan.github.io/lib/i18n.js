@@ -120,7 +120,7 @@ const TR = {
     'Center island': 'Orta island', 'Replaces the panel clock': 'Paneldeki saatin yerine geçer',
     'Left island': 'Sol island', 'Statistics; replaces the Activities button': 'İstatistik; Activities düğmesinin yerine geçer',
     'Right island': 'Sağ island', 'Quick Settings': 'Hızlı Ayarlar', 'Open on hover': 'Üstüne gelince aç',
-    'Super+A opens the right island': 'Super+A sağ island\'ı açsın', 'Look': 'Görünüm', 'Color theme': 'Renk teması',
+    'Super+S opens the right island': 'Super+S sağ island\'ı açsın', 'Look': 'Görünüm', 'Color theme': 'Renk teması',
     'Accent color (#rrggbb, empty = theme color)': 'Vurgu rengi (#rrggbb, boş = tema rengi)',
     'Show seconds on the clock': 'Saatte saniye göster', 'Features': 'Özellikler', 'Clipboard history': 'Pano geçmişi',
     'Last 10 copies, memory only, never written to disk. Off by default: it reads everything you copy (password manager copies are skipped)':

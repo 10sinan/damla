@@ -22,7 +22,7 @@
     </key>
     <key name="shortcut-qs" type="b">
       <default>true</default>
-      <summary>GNOME's Quick Settings shortcut (Super+A) opens the right island instead of the GNOME menu</summary>
+      <summary>GNOME's Quick Settings shortcut (Super+S) opens the right island instead of the GNOME menu</summary>
     </key>
     <key name="qs-enabled" type="b">
       <default>true</default>

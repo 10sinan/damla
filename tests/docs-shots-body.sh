@@ -6,7 +6,8 @@
 # GNOME's Amber wallpaper (dark), liquid glass with the Frosted preset, a fake music player
 # and two fake Claude sessions. Every network name NetworkManager knows (saved connections,
 # visible Wi-Fi) is replaced in the islands' labels before anything is captured: the
-# headless shell uses this machine's NetworkManager, and these pictures are published.
+# headless shell uses this machine's NetworkManager, and these pictures are published. The
+# same goes for the names of the running programs in the left island.
 set -u
 ev() {
     gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
@@ -48,15 +49,22 @@ sleep 1.5
 # the distro's welcome dialog, notifications from the test helper
 ev "Main.layoutManager.modalDialogGroup.get_children().forEach(c => c.hide()); Main.messageTray.getSources().forEach(s => s.destroy()); true" >/dev/null
 
+# ensure_ascii=False: gdbus rejects the \ud83d\ude00 escapes json writes for an emoji in a name
 NAMES_JSON="$( { nmcli -t -f NAME connection show 2>/dev/null; nmcli -t -f SSID dev wifi 2>/dev/null; } |
-    python3 -c 'import json,sys; print(json.dumps(sorted({l.strip() for l in sys.stdin if len(l.strip()) >= 3}, key=len, reverse=True)))')"
+    python3 -c 'import json,sys; print(json.dumps(sorted({l.strip() for l in sys.stdin if len(l.strip()) >= 3}, key=len, reverse=True), ensure_ascii=False))')"
 mask() {   # replace network names in every label, also when a label is set again later
     ev "const St = imports.gi.St; globalThis.__diNames = $NAMES_JSON; globalThis.__diMask = a => { let t = a.text ?? ''; for (const n of __diNames) if (t.includes(n)) t = t.split(n).join('Ev ağı'); if (t !== a.text) a.text = t; }; const w = a => { if (a instanceof St.Label) { __diMask(a); if (!a.__diMasked) { a.__diMasked = true; a.connect('notify::text', l => __diMask(l)); } } a.get_children?.().forEach(w); }; $EXT._islands.forEach(i => w(i.actor)); true" >/dev/null
 }
 leaks() {   # labels that still show a network name
     ev "const St = imports.gi.St; const names = $NAMES_JSON; let k = 0; const w = a => { if (a instanceof St.Label && a.text && names.some(n => a.text.includes(n))) k++; a.get_children?.().forEach(w); }; $EXT._islands.forEach(i => w(i.actor)); k"
 }
+# the top-programs lists: this machine's numbers under made-up names (on the prototype, so
+# a rebuilt island keeps them)
+PR="$L._modules.find(m => m.constructor.id === 'procs')"
+ev "const P = Object.getPrototypeOf($PR); const fill = P._fill; P._fill = function (col, items, f) { const names = col === this._cpu ? ['gnome-shell', 'firefox', 'code'] : ['firefox', 'code', 'gnome-shell']; return fill.call(this, col, items.slice(0, 3).map((it, i) => ({...it, name: names[i]})), f); }; true" >/dev/null
+programs_masked() { ev "[...$PR._cpu.rows, ...$PR._mem.rows].every(r => ['', 'gnome-shell', 'firefox', 'code'].includes(r.name.text ?? ''))"; }
 check() {
+    [ "$(programs_masked)" = true ] || { echo "program name visible before '$1': stopping" >&2; kill $SHELL_PID; exit 1; }
     local k; k="$(leaks)"
     [ "$k" = 0 ] || { echo "network name visible before '$1' ($k labels): stopping" >&2; kill $SHELL_PID; exit 1; }
 }
@@ -114,6 +122,6 @@ mask
 X=0;   grab 1; ev "$L.actor.hover = true; true" >/dev/null; grab 5; ev "$L.actor.hover = false; true" >/dev/null; grab 3
 X=360; ev "$C.actor.hover = true; true" >/dev/null; grab 5; ev "$C.actor.hover = false; true" >/dev/null; grab 3
 X=720; mask; ev "$R.actor.hover = true; true" >/dev/null; mask; grab 5; ev "$R.actor.hover = false; true" >/dev/null; grab 3
-echo "gif frames=$n network names left=$(leaks)"
+echo "gif frames=$n network names left=$(leaks) program names masked=$(programs_masked)"
 kill $FAKE_PID 2>/dev/null
 kill $SHELL_PID 2>/dev/null

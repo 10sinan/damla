@@ -16,7 +16,7 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 | **Orta** (saatin yerine) | saat, bildirim noktası, **müzik (kapak + equalizer)** | en üstte **büyük saat + tarih** · **müzik kartı** · **takvim** (ay görünümü, ‹ › ile ay değiştir, başlığa tıkla = bugün) · **bildirim listesi** (tıkla = aç, × = kapat, Temizle) |
 | **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | sekme yok; açıkken köşeye yapışır. Ses + parlaklık kaydırıcıları, Wi-Fi ve Bluetooth kartları, simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu), pil + ekran görüntüsü, ayarlar, kilit, güç |
 
-- **Super+A:** GNOME'un Quick Settings kısayolu (varsayılan `Super+A`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+A`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
+- **Super+S:** GNOME'un Quick Settings kısayolu (varsayılan `Super+S`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+S`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
 - **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `damla-config`'ten sol island'ı kapat: `stats-enabled=false`.
 - **Wi-Fi ›:** island içinde yakındaki ağları listeler. Bir ağa tıklayınca bağlanır; şifreli yeni ağlarda şifreyi GNOME'un kendi penceresi sorar.
 - **Bluetooth ›:** eşleşmiş cihazları listeler. Tıklayınca bağlanır ya da bağlantıyı keser.
@@ -29,9 +29,9 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** destekleyen her oynatıcıyla çalışır:
 
 - **Panelde:** Çalarken küçük kapak ve hareketli equalizer görünür. Müzik durunca ya da oynatıcı kapanınca kaybolur ve pill eski genişliğine döner.
-- **Üstüne gelince:** Saatin altında kart açılır. Kapakta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
-- **Şarkıya göre renk:** Albüm kapağından **iki ayrı renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur). Kart arka planı, ilerleme çubuğu, equalizer ve oynat düğmesi bu renklerle boyanır. Şarkı değişince renkler yumuşakça geçer, kapak çapraz solarak değişir.
-- **Hareket:** Kart açıkken ve müzik çalarken arka plandaki renkler yavaşça akar, kapağın arkasındaki parıltı ve kapak hafifçe nabız atar, equalizer çubukları (5 adet, iki renkli) oynar. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), kenarı albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner. Duraklayınca her şey durur; kart kapalıyken hiçbir animasyon çalışmaz.
+- **Üstüne gelince:** Saatin altında kart açılır. Kartta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
+- **Şarkıya göre renk:** Kartın zemini kapağın bulanık, koyulaştırılmış halidir; kapak kartın sol kenarını kaplar ve sağa doğru zemine erir. Kapaktan ayrıca **iki renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur); equalizer ve island'ın gövdesi bu renkleri alır. Oynat düğmesi ve ilerleme çubuğu beyazdır. Şarkı değişince zemin çapraz solarak değişir.
+- **Hareket:** Çalarken equalizer çubukları (kartta 5 adet, iki renkli) oynar; GNOME'da animasyonlar kapalıysa farklı boylarda sabit durur. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), kenarı albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner.
 - **Şarkı değişince:** Island kısa süre (4 sn) kapak, başlık ve sanatçıyla açılır. `music-popup` ile kapatılabilir.
 - Birden çok oynatıcı varsa çalan, yoksa en son çalan gösterilir.
 - Kapaklar `file://` (yalnızca normal dosya) ya da `https://` adresinden alınır, en fazla 8 MB. `https` için yalnızca oynatıcının bildirdiği kapak adresi istenir, başka bir şey gönderilmez. Kapak adresini oynatıcı (tarayıcıda web sayfası) belirlediği için `http://`, yönlendirmeler ve yerel ağ adresleri (`localhost`, `192.168.x.x`, `10.x.x.x`, `.local` …) reddedilir; bunlarda kapak görünmez.
@@ -132,7 +132,7 @@ damla-config            # etkileşimli terminal arayüzü
 | `←` `→` (`+` `−`) | sayıyı / seçimi değiştir |
 | `Space` | aç/kapa, modülü göster/gizle |
 | `Enter` | (renkte) `#rrggbb` gir |
-| `Tab`, `1`–`5` | sekme: Genel · Zamanlama · Görünüm · Orta modüller · QS modülleri |
+| `Tab`, `1`–`7` | sekme: Genel · Zamanlama · Görünüm · Orta · Sol · Sağ · Olaylar |
 | `J` / `K` | modülü aşağı / yukarı taşı |
 | `p` | (orta modüller) panelde de göster |
 | `r` / `R` | seçili ayarı / hepsini varsayılana döndür |
@@ -159,9 +159,9 @@ damla-config reset                                       # hepsini varsayılana 
 | `auto-collapse` | 5000 ms | imleç yokken kendiliğinden kapanma (0 = asla) |
 | `animation-duration` / `spring` | 420 ms / açık | açılma animasyonu, yaylanma |
 | `poll-compact` / `poll-expanded` | 2000 / 1000 ms | veri yenileme aralığı |
-| `center-modules` | music, calendar, notifications | orta island içeriği (müzik kartı saatin altında, takvim/bildirimler yanyana) |
+| `center-modules` | music, calendar, notifications, claude | orta island içeriği (müzik kartı saatin altında, takvim/bildirimler yanyana) |
 | `center-compact-modules` | music | saatin yanında panelde görünenler |
-| `stats-modules` | cpu, ram, temp, net, battery, gpu, disk, graph, procs | sol island içeriği |
+| `stats-modules` | workspaces, cpu, ram, temp, net, battery, gpu, disk, graph, procs | sol island içeriği |
 | `stats-compact-modules` | cpu, ram, disk | sol pill'de panelde görünenler |
 | `events` | power, battery-low, wifi, bluetooth, privacy, thermal, memory, disk, lockkey, layout, meeting, powersaver | island'ı kısa süre açan olaylar |
 | `language` | tr | arayüz dili: `tr` (Türkçe) ya da `en` (English). Cihazın diline **bağlı değildir**; yalnızca buradan değişir |
@@ -170,10 +170,10 @@ damla-config reset                                       # hepsini varsayılana 
 | `clipboard-history` | kapalı | son 10 kopyayı bellekte tut, sağ island'da göster |
 | `meeting-mode` | açık | mikrofon/kamera kullanılırken Rahatsız Etme |
 | `auto-power-saver` / `auto-power-saver-level` | açık / 20 | düşük pilde Güç Tasarrufu / pil yüzdesi eşiği |
-| `shortcut-qs` | açık | Super+A (GNOME'un Quick Settings kısayolu) sağ island'ı açar |
+| `shortcut-qs` | açık | Super+S (GNOME'un Quick Settings kısayolu) sağ island'ı açar |
 | `screenshot-preview` | açık | ekran görüntüsü küçük resmi (bildirim önizlemeye bağlı) |
-| `layout-version` | 2 | iç kullanım: eski kayıtlı listelerin otomatik taşınması |
-| `qs-modules` | sliders, toggles, clipboard, system | sağ island'da hangi bölümlerin ve sayfaların görüneceği (sıra sabit) |
+| `layout-version` | 7 | iç kullanım: eski kayıtlı listelerin otomatik taşınması |
+| `qs-modules` | sliders, toggles, clipboard, system | sağ island'da hangi bölümlerin ve sayfaların görüneceği ve Genel'deki sıraları |
 | `show-seconds` | kapalı | island saatinde saniye |
 | `osd-enabled` | açık | ses/parlaklık göstergesi island'da |
 | `music-popup` | açık | şarkı değişince kısa önizleme |
@@ -243,7 +243,7 @@ Pil %20'nin (ayarlanabilir) altına düşünce ve şarjda değilken `power-profi
 
 ### Disk hızı göstergesi
 
-Diskte iki ölçüm üst üste yüksek okuma+yazma (≥50 MB/s) görünce sol pill'de küçük bir disk simgesi ve toplam hız (`190 MB/s`) belirir ve island `Büyük dosya işlemi · ↓ 100 MB/s ↑ 90 MB/s` diye kısa süre açılır. Hız 20 MB/s'nin altına inince `Dosya işlemi bitti · 12.4 GB aktarıldı` der. Açık island'ın DISK karosunda da canlı hız görünür. **Yüzde ve kalan süre yoktur:** işletim sistemi işlemin toplam boyutunu bildirmez (Nautilus 50 ilerlemeyi yalnızca kendi penceresinde gösterir, dışarıya sunmaz). USB bellek, SD kart ve NVMe/SATA diskler sayılır; bölümler ve sanal cihazlar (loop, dm, zram) hariç.
+Diskte yaklaşık 10 sn boyunca (art arda 5 ölçüm) 150 MB/s üstü okuma+yazma görünce sol pill'de küçük bir disk simgesi ve toplam hız (`190 MB/s`) belirir ve island `Büyük dosya işlemi · ↓ 100 MB/s ↑ 90 MB/s` diye kısa süre açılır. Hız 40 MB/s'nin altına inince `Dosya işlemi bitti · 12.4 GB aktarıldı` der. Açık island'ın DISK karosunda da canlı hız görünür. **Yüzde ve kalan süre yoktur:** işletim sistemi işlemin toplam boyutunu bildirmez (Nautilus 50 ilerlemeyi yalnızca kendi penceresinde gösterir, dışarıya sunmaz). USB bellek, SD kart ve NVMe/SATA diskler sayılır; bölümler ve sanal cihazlar (loop, dm, zram) hariç.
 
 ### Dil (Türkçe / English)
 
@@ -299,7 +299,7 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 - **Ses:** ses kaydırıcısı, ses çıkışı seçimi ve uygulama başına ses.
 - **Sistem:** güç modu (Tasarruf / Dengeli / Performans; power-profiles-daemon yoksa gizli), uyanık tut süresi (Kapalı / 30 dk / 1 sa / 3 sa / Sürekli), pil (yüzde, durum, dolmasına ya da bitmesine kalan süre) ve Uyku / Yeniden başlat / Kapat / Oturumu kapat.
 
-`qs-modules` ayarı hangi bölümlerin ve sayfaların görüneceğini belirler, sıralarını değil: `toggles` Genel'deki kartları, Wi-Fi ve Bluetooth sayfalarını, `sliders` kaydırıcıları ve Ses sayfasını, `system` alt satırı ve Sistem sayfasını getirir.
+`qs-modules` ayarı hangi bölümlerin ve sayfaların görüneceğini ve Genel'deki sıralarını belirler: `toggles` Genel'deki kartları, Wi-Fi ve Bluetooth sayfalarını, `sliders` kaydırıcıları ve Ses sayfasını, `system` alt satırı ve Sistem sayfasını getirir.
 
 ### Claude Code bildirimleri
 
@@ -349,7 +349,7 @@ Bilgisayar prizdeyken pil simgesi yeşil ve şimşekli olur — şarj sınırı 
 
 ### Eski ayarların taşınması
 
-Daha önce `damla-config` ile kaydedilmiş `center-modules` / `center-compact-modules` listeleri varsayılanı ezdiği için, eklenti ilk açılışında `cpu, ram, temp, net, battery` kimliklerini bu listelerden **sol island'ın listelerine taşır** (sıran ve seçimlerin korunur), sonra `layout-version=2` yazar. Yeni modüller (GPU, disk, grafik, süreçler) sol island'a eklenir.
+Daha önce `damla-config` ile kaydedilmiş `center-modules` / `center-compact-modules` listeleri varsayılanı ezdiği için, eklenti ilk açılışında `cpu, ram, temp, net, battery` kimliklerini bu listelerden **sol island'ın listelerine taşır** (sıran ve seçimlerin korunur), sonra `layout-version`'ı günceller. Yeni modüller (GPU, disk, grafik, süreçler) sol island'a eklenir.
 
 ### Grafikler
 
@@ -387,16 +387,26 @@ damla@10sinan.github.io/
 ├── schemas/               # GSettings şeması (install.sh derler)
 ├── lib/
 │   ├── island.js          # bir island: aktörler, konum, morph animasyonu, etkinlikler, hover/tık, polling
+│   ├── panelSlot.js       # panel düğmesini gizler, yerini ayırır, menüsüne erişim
+│   ├── glass.js           # liquid glass: canlı kopya + GLSL shader
+│   ├── spring.js themes.js color.js  # yay fiziği, renk temaları, kapaktan renk çıkarma
 │   ├── osd.js             # ses/parlaklık OSD'sini island'a yönlendirir
 │   ├── notifications.js   # bildirim önizleme (GNOME balonu ekran dışına alınır)
 │   ├── events.js          # olay göstergeleri (şarj, pil, Wi-Fi, Bluetooth, mikrofon/kamera)
+│   ├── meeting.js caffeine.js        # toplantı modu, uyanık tut
+│   ├── powerPolicy.js powerProfiles.js  # otomatik güç tasarrufu, güç modları
+│   ├── claudeUsage.js claudeAgents.js claudeScan.js  # yerel oturum kayıtlarından kullanım ve ajanlar
+│   ├── claudeBridge.js claudeNotifier.js  # hook'un D-Bus nesnesi, bildirimler ve izin düğmeleri
 │   ├── claudeRealQuota.js # gerçek Claude kotası: tek yalıtılmış servis (kapanma kuralları)
-│   ├── history.js graph.js# canlı grafikler için örnek tamponu + Cairo çizimi
+│   ├── claudeFetch.js claudeQuota.js claudeQuotaWatch.js  # kota isteği, yanıtı ayrıştırma, %80/%95 uyarısı
+│   ├── qsPages.js qsTabs.js qsGrow.js  # sağ island sayfaları: hangisi açık, başlıklar, büyüme hesabı
+│   ├── artFetch.js poster.js  # kapak adresi kontrolleri, müzik kartının zemini ve kapağı
+│   ├── history.js graph.js diskio.js  # canlı grafikler için örnek tamponu + Cairo çizimi, disk hızı
 │   ├── clipboardStore.js  # pano geçmişi (bellekte), clipList.js: liste mantığı
 │   ├── glyphs.js          # sağ ikon satırının Cairo ile çizilmiş ikonları (glyphLogic.js: seviye/renk kararları)
-│   ├── color.js           # albüm kapağından renk çıkarma (saf fonksiyonlar)
-│   ├── panelSlot.js       # panel düğmesini gizler, yerini ayırır, menüsüne erişim
+│   ├── wave.js            # Claude bildirimindeki dalgalı çizginin geometrisi
 │   ├── settings.js        # GSettings → config
+│   ├── i18n.js            # arayüz metinleri (Türkçe sözlük)
 │   ├── disposer.js        # sinyal / timeout / cancellable temizliği
 │   ├── proc.js            # async dosya okuma + parser'lar
 │   ├── widgets.js         # Meter / LevelBar
@@ -404,9 +414,9 @@ damla@10sinan.github.io/
 └── modules/
     ├── base.js            # IslandModule sözleşmesi
     ├── index.js           # kayıtlar: CENTER_MODULES, QS_MODULES
-    ├── clock.js music.js calendar.js notificationList.js cpu.js ram.js temp.js net.js battery.js
-    ├── stats/ graph.js gpu.js disk.js procs.js
-    └── qs/ status.js sliders.js toggles.js system.js
+    ├── clock.js music.js calendar.js notificationList.js claude.js search.js cpu.js ram.js temp.js net.js battery.js
+    ├── stats/ workspaces.js graph.js gpu.js disk.js procs.js
+    └── qs/ status.js sliders.js toggles.js system.js audio.js mixer.js clipboard.js tabs.js
 tests/
 ├── proc.test.js           # parser + canlı /proc okuma (gjs)
 ├── color.test.js          # renk çıkarma + palet testleri (gjs)
@@ -419,16 +429,23 @@ tests/
 ├── claudeusage.test.js    # Claude kullanım hesabı testleri (gjs)
 ├── claudeagents.test.js   # açık ajanlar: kayıt satırı ayrıştırma, durum, sıralama (gjs)
 ├── claudequota.test.js    # Anthropic kota yanıtı ayrıştırma testleri (gjs)
+├── claudeRealQuota.test.js  # gerçek kota servisinin kendini kapatma kuralları (gjs)
+├── claudebridge.test.js   # hook köprüsü testleri (gjs)
 ├── wave.test.js           # dalgalı çizgi geometrisi testleri (gjs)
+├── poster.test.js         # müzik kartının zemini ve kapağı (gjs)
+├── qstabs.test.js         # sağ island sayfaları: başlıklar, pil süresi, büyüme (gjs)
 ├── artfetch.test.js       # kapak adresi kontrolleri + boyut sınırı (gjs)
 ├── claudehook.test.py     # Claude Code hook betiği testleri
 ├── claudepermission.test.py  # izin hook'u: allow/deny/ask yolları
 ├── diconfig.test.py       # claude-hooks: settings.json izinlerinin korunması
 ├── fake-player.py         # testlerde kullanılan sahte MPRIS oynatıcı
 ├── tui.test.py            # damla-config'i sahte terminalde tuşlarla sürer
+├── ci.sh                  # hızlı testlerin hepsi (şema, gjs, Python); CI da bunu çalıştırır
+├── check.sh               # headless gövdelerinin kullandığı expect / fail yardımcıları
 ├── headless-smoke.sh      # izole headless shell başlatır
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
+├── qs-grow-body.sh        # hızlı ayarlar sayfalarının karttan büyümesi (BODY=tests/qs-grow-body.sh)
 └── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
 
@@ -474,25 +491,7 @@ export default class FooModule extends IslandModule {
 ## Test
 
 ```bash
-gjs -m tests/proc.test.js
-gjs -m tests/color.test.js
-gjs -m tests/history.test.js
-gjs -m tests/diskio.test.js
-gjs -m tests/glyphs.test.js
-gjs -m tests/cliplist.test.js
-gjs -m tests/i18n.test.js
-gjs -m tests/spring.test.js
-gjs -m tests/claudeusage.test.js
-gjs -m tests/claudeagents.test.js
-gjs -m tests/claudequota.test.js
-gjs -m tests/claudeRealQuota.test.js
-gjs -m tests/claudebridge.test.js
-gjs -m tests/wave.test.js
-gjs -m tests/artfetch.test.js
-python3 tests/claudehook.test.py
-python3 tests/claudepermission.test.py
-python3 tests/diconfig.test.py
-XDG_CONFIG_HOME=$(mktemp -d) dbus-run-session -- python3 -I tests/tui.test.py
+tests/ci.sh                       # hızlı testlerin hepsi; tek tek: gjs -m tests/proc.test.js
 tests/headless-smoke.sh 10 /tmp/di-shots
 tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendini kapatır
 ```
@@ -510,7 +509,7 @@ tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendin
 - üç island'ın yuvalara oturması (Activities dahil), eski ayarların taşınması, sol island grafikleri / süreç listesi / GPU / disk
 - sağ ikon satırı (aynı boyutlu ikonlar), olay göstergeleri (şarj, pil, Wi-Fi, Bluetooth, mikrofon/kamera), aynı olayın birleştirilmesi
 - OSD ve bildirimin arka arkaya iki kez doğru görünmesi
-- kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+A ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
+- kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+S ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
 - müzik: oynatıcının bulunması, kapaktan renk, Next / PlayPause / konum atlama, şarkı değişince önizleme, oynatıcı kapanınca pill'in eski haline dönmesi (sahte MPRIS oynatıcıyla)
 - tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sayfalar (Wi-Fi, Bluetooth, Ses, Sistem, Pano; ‹ Geri), beyaz açık kartlar, köşeye yapışma, simge şeridi, kaydırıcılar
 - kaydırıcı sürüklenirken island'ın açık kalması
@@ -532,7 +531,7 @@ BODY=tests/docs-shots-body.sh tests/headless-smoke.sh 1 /tmp/shots
 tools/docs-gif.sh /tmp/shots          # docs/img/demo.gif
 ```
 
-Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, kayıtlı ve görünen bütün ağ adlarını görüntü almadan önce "Ev ağı" ile değiştirir. Bir ağ adı görünür kalırsa durur.
+Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, kayıtlı ve görünen bütün ağ adlarını görüntü almadan önce "Ev ağı" ile değiştirir. Sol island'daki program adları da sabit, uydurma adlarla değiştirilir. Gerçek bir ağ ya da program adı görünür kalırsa durur.
 
 ## Loglar
 
@@ -551,7 +550,7 @@ Satırlar `[damla] [center]` ya da `[damla] [qs]` önekiyle gelir.
 - **Vitals** (sol) ve **netspeedsimplified** panel göstergeleridir. Yuvalar island genişliğinde ayrıldığı için
   island'ların altına girmezler.
 - **appindicator** ikonları Quick Settings'in solunda durur. Sağ island'ın içine alınmazlar, yanında kalırlar.
-- **dynamic-music-pill** dock'ta durur. Island'da müzik modülü bu yüzden yok.
+- **dynamic-music-pill** dock'ta durur. Island'ın müzik kartıyla birbirini etkilemez.
 
 ## GNOME 50 notları
 

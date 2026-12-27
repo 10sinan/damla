@@ -642,7 +642,7 @@ dset events "['wifi']"; sleep 1
 echo "   events=[wifi] -> thermal ignored: $(ev "$EXT._features.find(f => f.constructor.name === 'EventHub').trigger('thermal', {c: 99})")"
 dreset events; sleep 1
 
-echo "== Super+A (GNOME's Quick Settings shortcut) opens the right island"
+echo "== Super+S (GNOME's Quick Settings shortcut) opens the right island"
 # an open overview holds a modal grab of its own, and opening the search closes it: hide it
 # first, or the baseline is one too high for every check after that
 ev "Main.overview.hide(); true" >/dev/null; sleep 1
@@ -1075,5 +1075,14 @@ echo "   chrome: $(ev "JSON.stringify({uiGroup: Main.layoutManager.uiGroup.get_n
 echo "   slots restored: $(ev "$SLOTS")"
 echo "   osd restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.osdWindowManager, 'showAll')") tray restored=$(ev "Main.messageTray.translation_y === 0 && Main.messageTray.opacity === 255") shortcut restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.panel, 'toggleQuickSettings')") modal released=$(ev "Main.modalCount === $MODAL0")"
 shot disabled 560 0 1360 60
+
+echo "== the shell stops while a poll is running (the actors go first, disable() is not called)"
+gnome-extensions enable "$UUID"; sleep 1.5
+ev "globalThis.__isl = $C; globalThis.__poll = new Promise(r => { globalThis.__pollDone = r; }); __isl._modules.forEach(m => { m.tick = () => __poll; }); true" >/dev/null; sleep 3
+expect "a poll is waiting" "$(ev "__isl._ticking")" 'true'
+DISPOSED0=$(grep -c "already disposed" "$SANDBOX/shell.log")
+ev "__isl.actor.destroy(); __pollDone(); true" >/dev/null; sleep 0.5
+expect "poll ends after the actors: finished, not scheduled again" "$(ev "[__isl._ticking, __isl._pollTimer.active].join(':')")" 'false:false'
+expect "poll ends after the actors: no disposed actor touched" "$(( $(grep -c "already disposed" "$SANDBOX/shell.log") - DISPOSED0 ))" 0
 
 finish_shell "$SHELL_PID"
