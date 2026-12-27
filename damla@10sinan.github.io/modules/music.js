@@ -15,6 +15,8 @@ import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import {adjustAnimationTime} from 'resource:///org/gnome/shell/misc/animationUtils.js';
+
 import {IslandModule} from './base.js';
 import {MAX_ART_BYTES, artSocketGuard, assertArtSize, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
 import {pressFeedback} from '../lib/widgets.js';
@@ -248,6 +250,13 @@ class Equalizer {
             target = 0.2 + Math.random() * 0.2;
         if (Math.abs(target - cur) < 0.12)
             target = cur > 0.6 ? target - 0.3 : target + 0.3;
+        // Animations off (reduced motion, VMs, remote desktop): ease() finishes at once and calls
+        // onComplete before it returns, so the loop would recurse until it throws. The bars
+        // stand still at uneven heights instead.
+        if (!adjustAnimationTime(1)) {
+            bar.scale_y = Math.max(EQ_FLAT, Math.min(1, target));
+            return;
+        }
         bar.ease({
             scale_y: Math.max(EQ_FLAT, Math.min(1, target)),
             duration: 110 + Math.random() * 230,

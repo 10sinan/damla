@@ -488,6 +488,16 @@ expect "poster has no square behind its faded part" "$(ev "$MU._poster.get_theme
 E1=$(ev "JSON.stringify($MU._cardEq._bars.map(b => b.scale_y.toFixed(2)))"); sleep 0.45
 E2=$(ev "JSON.stringify($MU._cardEq._bars.map(b => b.scale_y.toFixed(2)))")
 echo "   card equalizer moves (started while the card was hidden): $E1 -> $E2 changed=$([ "$E1" != "$E2" ] && echo true || echo false)"
+echo "   music with animations off (reduced motion, VMs, remote desktop)"
+REC0=$(grep -c "too much recursion" "$SANDBOX/shell.log")
+ANIM="$(ev "imports.gi.St.Settings.get().enable_animations")"
+ev "imports.gi.St.Settings.get().inhibit_animations(); $MU._call('PlayPause'); true" >/dev/null; sleep 1
+expect "animations off, paused: button shows play" "$(ev "$MU._playIcon.icon_name")" media-playback-start-symbolic
+ev "$MU._call('PlayPause'); true" >/dev/null; sleep 1
+expect "animations off, resumed: button shows pause" "$(ev "$MU._playIcon.icon_name")" media-playback-pause-symbolic
+expect "animations off: no endless equalizer loop" "$(($(grep -c "too much recursion" "$SANDBOX/shell.log") - REC0))" 0
+ev "imports.gi.St.Settings.get().uninhibit_animations(); true" >/dev/null
+expect "animations setting back" "$(ev "imports.gi.St.Settings.get().enable_animations")" "$ANIM"
 CL="$C._modules.find(m => m.constructor.id === 'claude')"
 sleep 4
 echo "   claude tile (reads the real ~/.claude logs, local only): value=$(ev "$CL._value?.text") unit=$(ev "$CL._unit?.text") ring=$(ev "$CL._ringText?.text") sub=$(ev "$CL._sub?.text") entries=$(ev "$CL._entries.size") files=$(ev "$CL._files.size")"
