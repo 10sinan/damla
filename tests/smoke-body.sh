@@ -293,7 +293,7 @@ expect "off: strip chip bubble is not white" "$(ev "$WHITE($TG._toggles.night.bu
 ev "const [h, n] = global._diChk; delete global._diChk; if (h) $TG._toggles.wifi.actor.add_style_pseudo_class('checked'); if (n) $TG._toggles.night.actor.add_style_pseudo_class('checked'); true" >/dev/null; sleep 0.2
 # strip chips have no visible name: hovering shows a tooltip (with the keep-awake time)
 ev "$TG._toggles.awake.actor.hover = true; true" >/dev/null; sleep 0.9
-expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tip?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
+expect_re "strip: tooltip on hover" "$(ev "($TG._tip?.visible ?? false) + ':' + ($TG._tipLabel?.text ?? '')")" 'true:(Uyanık tut|Keep awake).*'
 ev "$TG._toggles.awake.actor.hover = false; true" >/dev/null; sleep 0.4
 expect "strip: tooltip gone after hover" "$(ev "$TG._tip?.visible ?? false")" 'false'
 # a machine with no Wi-Fi device and no Bluetooth adapter: no such pages (faked, nothing written)

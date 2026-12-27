@@ -141,7 +141,7 @@ export default class TogglesModule extends IslandModule {
             this._registered.clear();
             this._hideTip();
             this._tip?.destroy();
-            this._tip = null;
+            this._tip = this._tipLabel = null;
             this._root = this._strip = this._heroRow = this._toggles = this._heroes = null;
             this._heroMore = {};
         });
@@ -234,7 +234,7 @@ export default class TogglesModule extends IslandModule {
                 paint(on);
                 button.accessible_name = subtitle ? `${title}: ${subtitle}` : title;
                 if (button.hover && this._tip?.visible)
-                    this._tip.text = button.accessible_name;
+                    this._tipLabel.text = button.accessible_name;
                 if (name && icon.icon_name !== name)
                     icon.icon_name = name;
             },
@@ -244,10 +244,14 @@ export default class TogglesModule extends IslandModule {
     /** The strip has no visible names: hovering a chip shows "Name: state" under it. */
     _showTip(actor, text) {
         if (!this._tip) {
-            this._tip = new St.Label({style_class: 'di-qs-tip', visible: false});
+            // in a plain actor: when the shell stops right after the tip was shown, its pending
+            // layout still measures the destroyed actor, and an St widget logs criticals then
+            this._tip = new Clutter.Actor({visible: false, layout_manager: new Clutter.BinLayout()});
+            this._tipLabel = new St.Label({style_class: 'di-qs-tip'});
+            this._tip.add_child(this._tipLabel);
             Main.layoutManager.uiGroup.add_child(this._tip);
         }
-        this._tip.text = text;
+        this._tipLabel.text = text;
         const [x, y] = actor.get_transformed_position();
         const [w, h] = actor.get_transformed_size();
         const [, tw] = this._tip.get_preferred_width(-1);
@@ -648,7 +652,7 @@ export default class TogglesModule extends IslandModule {
 
     destroy() {
         this._tip?.destroy();
-        this._tip = null;
+        this._tip = this._tipLabel = null;
         this._connectTimer?.clear();
         this._unsubCaffeine?.();
         this._unsubCaffeine = this._caffeine = null;

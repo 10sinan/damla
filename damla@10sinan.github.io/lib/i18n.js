@@ -205,8 +205,8 @@ const TR = {
     'Mouse click only. If you do not answer, Claude Code asks as usual': 'Yalnızca fare tıklamasıyla. Yanıt vermezsen Claude Code her zamanki gibi sorar',
     // claude agents panel
     'Claude: session details and agents on hover': 'Claude: üstüne gelince oturum ayrıntıları ve ajanlar',
-    'Hover the Claude card to see the session pace, when the limit runs out at this pace, and which sessions are active and what they do (commands and file names appear on screen)':
-        'Claude kartının üstüne gelince oturumun hızını, bu hızla limitin ne zaman biteceğini, açık oturumları ve ne yaptıklarını gör (komut ve dosya adları ekranda görünür)',
+    'Hover the Claude card to see whether the limit lasts at this pace and how many sessions are working or waiting. Read from the local session logs; no project, command or file names are shown':
+        "Claude kartının üstüne gelince limitin bu hızla yetip yetmeyeceği ve kaç oturumun çalıştığı ya da beklediği görünür. Yerel oturum kayıtlarından okunur; proje, komut ve dosya adları gösterilmez",
     '1 agent': '1 ajan', '%s agents': '%s ajan', 'No Claude session in the last 30 min': 'Son 30 dakikada Claude oturumu yok',
     // claude usage
     'Claude Code usage': 'Claude Code kullanımı', 'Claude token limit (K per 5 h)': 'Claude token limiti (5 saatte, bin)',
