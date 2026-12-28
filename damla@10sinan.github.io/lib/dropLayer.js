@@ -2,20 +2,23 @@
 // and where: lib/drops.js). A drop leaves the pill on a neck that gets thinner
 // and breaks; when its session is done it flows back in.
 //
-// Frames are drawn only while something moves. At rest there is one painted
-// texture and no clock.
+// Frames are drawn only while something moves. At rest a working drop breathes (gets
+// paler and back) with a few repaints per second; a waiting one is one painted texture.
 import Cairo from 'gi://cairo';
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {adjustAnimationTime} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import * as C from './constants.js';
-import {DropField, dropsWidth, extraText, neckAt, slotX, DROP_R, MAX_DROPS, MERGE_MS} from './drops.js';
+import {Timer} from './disposer.js';
+import {breathAt, DropField, dropsWidth, extraText, neckAt, slotX, DROP_R, MAX_DROPS, MERGE_MS} from './drops.js';
 
 const WORKING = [240, 176, 150, 0.8];
 const WAITING = [255, 140, 60, 1];
 const INSIDE = 20;               // px of the layer behind the pill (at least its corner radius)
+const BREATH_STEP_MS = 80;       // a slow change of colour needs no 60 frames per second
 const NECK_ROOT = 8;             // half thickness of the neck where it leaves the pill
 const TIP = 3.5;                 // a waiting drop hangs: its tip is this much above the round part
 
@@ -25,6 +28,8 @@ export class DropLayer {
         this._field = new DropField();
         this._onRest = onRest;
         this._tl = null;
+        this._breathTimer = new Timer();
+        this._breathT0 = 0;              // when they started to breathe, 0 = they do not
         this._h = 0;
         this._shown = true;
         this.actor = new St.Widget({reactive: false});
@@ -37,9 +42,14 @@ export class DropLayer {
         this.actor.connect('notify::mapped', () => {
             if (this.actor && !this.actor.mapped)
                 this._finish();
+            this._syncBreath();
         });
+        const settings = St.Settings.get();
+        const animId = settings.connect('notify::enable-animations', () => this._syncBreath());
         // the shell destroys its actors before it disables extensions
         this.actor.connect('destroy', () => {
+            settings.disconnect(animId);
+            this._breathTimer.clear();
             this._tl?.stop();
             this._tl = null;
             this.actor = this._area = this._extra = null;
@@ -53,6 +63,11 @@ export class DropLayer {
     /** True while frames are being drawn (used by tests). */
     get moving() {
         return this._tl !== null;
+    }
+
+    /** True while a working drop breathes (used by tests). */
+    get breathing() {
+        return this._breathTimer.active;
     }
 
     /** The closed pill, in the parent's coordinates: its right edge, top and height. */
@@ -92,6 +107,7 @@ export class DropLayer {
             this._area.queue_repaint();
             this._onRest?.();
         }
+        this._syncBreath();
         return leaving ? MERGE_MS : 0;
     }
 
@@ -103,6 +119,7 @@ export class DropLayer {
         this.actor.remove_all_transitions();
         if (!shown)
             this._finish();
+        this._syncBreath();
         this.actor?.ease({
             opacity: shown ? 255 : 0,
             duration: shown ? C.FADE_IN_MS : C.FADE_OUT_MS,
@@ -130,6 +147,7 @@ export class DropLayer {
             this._area.queue_repaint();
             if (!moving) {
                 this._stop();
+                this._syncBreath();
                 this._onRest?.();
             }
         });
@@ -151,6 +169,32 @@ export class DropLayer {
         this._onRest?.();
     }
 
+    /** Start, go on with or stop breathing, whatever fits now. Also its own next step. */
+    _syncBreath() {
+        if (!this.actor) {
+            this._breathTimer.clear();
+            return;
+        }
+        // while a drop moves (flows back, turns orange) it goes on: no jump in brightness
+        if (!(adjustAnimationTime(1) > 0) || !(this._field.working || this._breathT0 && this._tl)) {
+            this._breathTimer.clear();
+            if (this._breathT0) {
+                this._breathT0 = 0;
+                this._area.queue_repaint();
+            }
+            return;
+        }
+        this._breathT0 ||= GLib.get_monotonic_time();
+        if (!this._shown || !this.actor.mapped) {
+            this._breathTimer.clear();   // nobody sees it
+            return;
+        }
+        if (this._breathTimer.active)
+            return;
+        this._area.queue_repaint();
+        this._breathTimer.schedule(BREATH_STEP_MS, () => this._syncBreath());
+    }
+
     _paint() {
         const cr = this._area.get_context();
         try {
@@ -170,17 +214,18 @@ export class DropLayer {
             cr.clip();
             cr.setFillRule(Cairo.FillRule.WINDING);
             cr.translate(INSIDE, 0);
+            const breath = this._breathT0 ? breathAt((GLib.get_monotonic_time() - this._breathT0) / 1000) : 1;
             for (const d of this._field.drops)
-                this._paintDrop(cr, d, mid);
+                this._paintDrop(cr, d, mid, breath);
         } finally {
             cr.$dispose();
         }
     }
 
     /** One path per drop (neck + body), so the translucent colour is laid down once. */
-    _paintDrop(cr, {x, sag}, mid) {
+    _paintDrop(cr, {x, sag}, mid, breath) {
         const [r, g, b, a] = WORKING.map((v, i) => v + (WAITING[i] - v) * sag);
-        cr.setSourceRGBA(r / 255, g / 255, b / 255, a);
+        cr.setSourceRGBA(r / 255, g / 255, b / 255, a * (breath + (1 - breath) * sag));   // a waiting one does not breathe
         const cy = mid + 1.5 * sag;
         const n = neckAt(x);
         if (n > 0 && x > 0) {

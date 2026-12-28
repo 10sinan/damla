@@ -13,12 +13,14 @@ export const DROP_R = 4;
 export const BIRTH_MS = 620;
 export const MERGE_MS = 340;
 export const SHIFT_MS = 300;     // making room, sagging
+export const BREATH_MS = 3200;   // a working drop: one time paler and back
 
 const FIRST_X = 13;              // centre of the drop next to the pill
 const PITCH = 13;                // centre to centre
 const TAIL = 4;                  // space after the last drop
 const DIGIT_W = 7;               // "+12" after the drops (9pt, bold)
 const INSIDE_X = -DROP_R - 2;    // hidden in the pill: where a birth starts and a merge ends
+const BREATH_LOW = 0.45;
 const NECK_X = 12;               // the neck breaks when the drop is this far out
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -50,6 +52,11 @@ export function dropsWidth(count, extra = 0) {
 /** Thickness of the neck between the pill and a drop at x: 1 (one body) .. 0 (broken). */
 export function neckAt(x) {
     return x <= 0 ? 1 : clamp01(1 - x / NECK_X) ** 0.6;
+}
+
+/** How bright a working drop is, ms after it started to breathe: 1 .. BREATH_LOW, starts at 1. */
+export function breathAt(ms) {
+    return 1 - (1 - BREATH_LOW) * (1 - Math.cos(2 * Math.PI * ms / BREATH_MS)) / 2;
 }
 
 /** The Claude Code sessions that run right now. Times are ms of any steady clock. */
@@ -112,12 +119,21 @@ export class Sessions {
         return this._map.delete(key);
     }
 
-    /** A session that never reported back (closed terminal) is dropped. */
+    /** It surely was at work then (lib/claudeWatch.js): the age limit counts from there. */
+    seen(key, t) {
+        const s = this._map.get(key);
+        if (s)
+            s.seen = Math.max(s.seen ?? t, t);
+    }
+
+    /** A session that was not heard of for too long is dropped. True if there was one. */
     prune(now) {
+        const before = this._map.size;
         for (const [k, s] of this._map) {
-            if (now - s.since > this._staleMs)
+            if (now - Math.max(s.since, s.seen ?? s.since) > this._staleMs)
                 this._map.delete(k);
         }
+        return this._map.size !== before;
     }
 
     clear() {
@@ -181,6 +197,11 @@ export class DropField {
     /** [{key, x, sag}]: x = centre from the pill edge, sag = 0 (round, pale) .. 1 (hanging, orange). */
     get drops() {
         return [...this._items.values()].map(d => ({key: d.key, x: d.x.v, sag: d.sag.v}));
+    }
+
+    /** Is there a drop of a working session (not one that waits or flows back)? */
+    get working() {
+        return [...this._items.values()].some(d => !d.leaving && d.sag.to === 0);
     }
 
     get moving() {

@@ -3,7 +3,8 @@
 // preview with a wavy orange outline. Not shown while Claude's own window
 // (VS Code / terminal) is focused, or while Do Not Disturb is on.
 // While Claude works, its session is a drop next to the pill (lib/drops.js);
-// the drop turns orange and hangs while Claude waits for you.
+// the drop turns orange and hangs while Claude waits for you. A session that was
+// stopped or closed says nothing: lib/claudeWatch.js finds out, its drop just goes.
 // Colour only: no Claude logo is drawn.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -14,6 +15,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClaudeBridge} from './claudeBridge.js';
+import {ClaudeWatch, POLL_MS} from './claudeWatch.js';
 import {Timer} from './disposer.js';
 import {Sessions, pickDrops} from './drops.js';
 import {_, _f} from './i18n.js';
@@ -32,6 +34,9 @@ export class ClaudeNotifier {
         this._config = config;
         this._notif = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         this._sessions = new Sessions();
+        this._watch = new ClaudeWatch();
+        this._pollTimer = new Timer();
+        this._polling = false;
         this._clickWin = null;            // the window a click on the notification opens
         this._name = null;                // label in the pill while a new session's name shows
         this._nameTimer = new Timer();
@@ -48,8 +53,10 @@ export class ClaudeNotifier {
         const key = ev.session || ev.project;
         if (ev.kind === 'working') {
             this._cancelDone(key);   // it already runs again
-            const born = this._sessions.working(key, {project: ev.project, pids: ev.pids}, nowMs());
+            const born = this._sessions.working(key,
+                {project: ev.project, pids: ev.pids, session: ev.session, promptAt: Date.now()}, nowMs());
             this._syncDrops();
+            this._pollTimer.schedule(100, () => this._poll());   // finds the process while it is surely there
             if (born)
                 this._showName(ev.project);
             return;
@@ -215,17 +222,40 @@ export class ClaudeNotifier {
     _syncDrops() {
         if (!this._island)
             return 0;
-        this._sessions.prune(nowMs());
-        // safety net for sessions that never report back
-        if (!this._staleTimer && this._sessions.size) {
-            this._staleTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
-                this._staleTimer = 0;
-                this._syncDrops();
-                return GLib.SOURCE_REMOVE;
-            });
-        }
         const {drops, extra} = pickDrops(this._sessions.list());
         return this._island.setDrops(drops, extra);
+    }
+
+    /** Sessions that ended without a word (Esc, closed terminal, API error) lose their drop. */
+    async _poll() {
+        if (this._polling)
+            return;   // the running one schedules the next
+        this._polling = true;
+        try {
+            let changed = false;
+            for (const s of this._sessions.list()) {
+                const {end, seenAt} = await this._watch.look(s);
+                if (!this._island)
+                    return;
+                if (this._sessions.get(s.key) !== s)
+                    continue;   // done, or a new prompt, while we looked
+                if (end)
+                    changed = this._sessions.done(s.key) || changed;
+                else if (seenAt)
+                    this._sessions.seen(s.key, nowMs() - (Date.now() - seenAt));
+            }
+            changed = this._sessions.prune(nowMs()) || changed;
+            if (changed)
+                this._syncDrops();
+        } catch (e) {
+            if (!this._island)
+                return;   // cancelled by destroy()
+            console.warn(`[damla] claude session check failed: ${e.message}`);
+        } finally {
+            this._polling = false;
+        }
+        if (this._sessions.size)
+            this._pollTimer.schedule(POLL_MS, () => this._poll(), true);
     }
 
     /** Its drop calls you, unless you are surely looking at that window (a guess is not enough). */
@@ -385,10 +415,8 @@ export class ClaudeNotifier {
         this._permShown?.answer?.('ask');   // schedules the next request ...
         this._permShown = null;
         this._nextTimer?.clear();           // ... which must not outlive us
-        if (this._staleTimer) {
-            GLib.source_remove(this._staleTimer);
-            this._staleTimer = 0;
-        }
+        this._pollTimer.clear();
+        this._watch.destroy();
         if (this._focusId) {
             global.display.disconnect(this._focusId);
             this._focusId = 0;

@@ -1,6 +1,6 @@
 // gjs -m tests/drops.test.js
-import {Sessions, pickDrops, slotX, dropsWidth, DropField, neckAt,
-    MAX_DROPS, DROP_R, BIRTH_MS, MERGE_MS} from '../damla@10sinan.github.io/lib/drops.js';
+import {Sessions, pickDrops, slotX, dropsWidth, DropField, neckAt, breathAt,
+    MAX_DROPS, DROP_R, BIRTH_MS, MERGE_MS, BREATH_MS} from '../damla@10sinan.github.io/lib/drops.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; print(`FAIL ${m}`); } };
@@ -30,6 +30,11 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSO
     s.working('b', {project: 'b'}, 90);
     s.prune(150);
     eq(s.list().map(x => x.key), ['b'], 'sessions that never reported back are dropped');
+    s.seen('b', 180);
+    s.seen('b', 120);
+    s.seen('gone', 180);
+    ok(s.prune(280) === false && s.size === 1, 'seen at work: the age counts from there, never backwards');
+    ok(s.prune(281) === true && s.size === 0, '... and ends from there');
 }
 
 // ---------------------------------------------------------------- which drops, which order
@@ -63,6 +68,20 @@ ok(neckAt(0) === 1 && neckAt(slotX(0)) === 0, 'neck: full at the pill, broken at
             mono = false;
     }
     ok(mono, 'the neck only gets thinner on the way out');
+}
+
+// ---------------------------------------------------------------- breath
+ok(breathAt(0) === 1 && Math.abs(breathAt(BREATH_MS) - 1) < 1e-9, 'breath: starts bright, no jump after a round');
+ok(breathAt(BREATH_MS / 2) < 0.5 && breathAt(BREATH_MS / 2) > 0.2, 'paler in the middle, never gone');
+{
+    const f = new DropField();
+    ok(f.working === false, 'no drops: nobody works');
+    f.set([{key: 'a', state: 'waiting'}], false);
+    ok(f.working === false, 'only a waiting one');
+    f.set([{key: 'a', state: 'waiting'}, {key: 'b', state: 'working'}], false);
+    ok(f.working === true, 'one works');
+    f.set([{key: 'a', state: 'waiting'}], true);
+    ok(f.working === false, 'the working one flows back');
 }
 
 // ---------------------------------------------------------------- movement

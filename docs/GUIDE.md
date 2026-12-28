@@ -201,6 +201,7 @@ Eklenti kendi makinende çalışır, telemetri ya da kullanım istatistiği gön
 | **Claude gerçek kotası** | `~/.claude/.credentials.json` içindeki giriş anahtarını okur, `https://api.anthropic.com/api/oauth/usage` adresine gönderir (başka hiçbir yere; yönlendirme izlenmez). **Bu adres belgelenmemiştir.** Anahtar kaydedilmez ve loglanmaz. Başarısız olursa özellik kendini kapatır (kurallar yukarıda). Kod iki dosyada yalıtılmıştır: anahtarı okuyup isteği gönderen `lib/claudeFetch.js` ve onu çalıştıran `lib/claudeRealQuota.js`. | **Kapalı**; açarken onay penceresi |
 | **Pano geçmişi** | Kopyaladığın metin/PNG'yi son 10 kayıt olarak yalnızca bellekte tutar, diske yazmaz. Parola yöneticisi işaretli kopyalar atlanır. | **Kapalı** |
 | **Claude kullanım kartı / ajan paneli** | `~/.claude/projects/**/*.jsonl` oturum kayıtlarını **yerelde** okur; hiçbir şey dışarı gitmez. Ajan panelinde yalnızca oturum sayıları görünür; proje, komut ve dosya adları gösterilmez. Ajan paneli: `claude-agents-panel`. | Açık |
+| **Claude damlaları** | Yalnızca damla varken, 5 saniyede bir o oturumun `~/.claude/projects` altındaki kaydının sonuna, `claude` işleminin `/proc` bilgisine ve Claude Code'un durum dosyasına (`~/.claude/sessions/<pid>.json`: meşgul mü, boşta mı; belgelenmemiştir, yoksa atlanır) bakar: Esc'e bastın mı, terminal kapandı mı? Yalnızca okur, hiçbir şey saklamaz ve göndermez. `claude-notify` ile kapanır. | Açık |
 | **Müzik kapağı** | Oynatıcının verdiği `file://` ya da `https://` adresinden kapak indirir (`modules/music.js`, adres kontrolleri `lib/artFetch.js`). https isteği yalnızca o adrese gider: kapak sunucusu IP adresini ve hangi kapağın istendiğini görür; çerez ya da hesap bilgisi gönderilmez. Ad önce çözülür ve yerel/özel ağa çıkan adresler reddedilir; yönlendirme izlenmez, 8 MB sınırı vardır. Yalnızca PNG, JPEG, GIF ve WebP açılır; boyut dosya başlığından okunur, yaklaşık 16,8 megapikselden (4096 × 4096) büyüğü açılmadan reddedilir. Ayrı bir ayarı yok: kapatmak için `music`'i `center-modules` ve `center-compact-modules`'ten çıkar. | **Açık** (oynatıcı bir kapak adresi verdiğinde) |
 | **Claude bildirim köprüsü** | `tools/damla-claude-hook` → yerel D-Bus nesnesi `/org/gnome/Shell/Extensions/Damla` → island. Aynı kullanıcının başka süreçleri de bu nesneyi çağırabilir: bildirimler hız sınırlıdır (20 patlama, saniyede 5); izin isteklerinde hız sınırı yoktur, ekrandakinin arkasında en fazla 8 istek bekler, fazlası Claude Code'un kendi penceresine düşer. İzin düğmeleri hiçbir şeyi kendiliğinden onaylamaz. | Bildirim açık, izin düğmeleri **kapalı** |
 
@@ -307,11 +308,12 @@ Claude Code **bir işi bitirince** ya da **senden izin/yanıt beklerken** orta i
 
 **Claude damlaları:** Claude'a bir mesaj gönderdiğinde orta haptan bir **damla** uzayıp kopar ve hapın sağında durur; her oturum bir damladır. Yeni oturumun proje adı 3 saniye hapta görünür.
 
-- **Soluk damla:** çalışıyor. **Turuncu, sarkan damla:** seni bekliyor. İzni island'dan verince (ya da reddedince), Claude'un penceresine geçince veya yeni mesaj gönderince yine soluklaşır.
+- **Soluk, nefes alan damla** (yavaşça parlayıp sönüyor): çalışıyor. **Turuncu, sarkan, sabit damla:** seni bekliyor. İzni island'dan verince (ya da reddedince), Claude'un penceresine geçince veya yeni mesaj gönderince yine soluklaşır.
 - **Bitince** damla hapa geri akar, ardından "Claude bitti" bildirimi açılır.
+- **Esc ile durdurursan**, terminali kapatırsan ya da Claude bir API hatasıyla durursa damla birkaç saniye içinde sessizce hapa döner; bildirim çıkmaz.
 - En yeni oturum hapa en yakındır. En fazla 5 damla çizilir, fazlası `+2` diye yazılır; bekleyenler önceliklidir. Island açıkken damlalar gizlenir.
-- GNOME'da animasyonlar kapalıysa damlalar yerinde belirir ve kaybolur.
-- **Sınır:** Claude Code terminalde verdiğin izni bildirmez. Claude'un penceresi bulunamazsa (ya da aynı terminalin birden çok penceresi varsa ve hiçbirinin başlığında proje adı yoksa) damla, iş bitene ya da yeni mesaj gönderene kadar turuncu kalır. 30 dakika haber gelmeyen oturumun damlası silinir. Bir ayar değişince island yeniden kurulur ve damlalar sıfırlanır.
+- GNOME'da animasyonlar kapalıysa damlalar yerinde belirir ve kaybolur, nefes almaz.
+- **Sınır:** Claude Code terminalde verdiğin izni bildirmez. Claude'un penceresi bulunamazsa (ya da aynı terminalin birden çok penceresi varsa ve hiçbirinin başlığında proje adı yoksa) damla, iş bitene ya da yeni mesaj gönderene kadar turuncu kalır. Claude'un işlemi ve kayıtları bulunamazsa durduğu anlaşılamaz; 30 dakika hareket görülmeyen oturumun damlası silinir (uzun süren bir komut hareket sayılır). Bir ayar değişince island yeniden kurulur ve damlalar sıfırlanır.
 
 Bir kez kurulum (Claude Code'un kendi hook özelliğini kullanır, `~/.claude/settings.json`'a dört girdi ekler, önce yedek alır):
 
@@ -374,7 +376,7 @@ Animasyon sırasında hiçbir içerik yeniden yerleşmez:
 - **Veri yenileme:** Kapalıyken yalnızca panelde görünen modüller yenilenir. Açılınca veri yenilemesi animasyon bitince yapılır.
 - **Hover histerezisi (titreme önleme):** İmleç adanın üstünde en az 60 ms durmalı (üstünden geçip gitmek hiçbir şey açmaz). Kapanma başladıktan sonra küçülen menü alanına geri girmek adayı yeniden açmaz; yalnızca hapın kendisine yeni bir giriş açar (o zaman beklemeden). Açık ada kenarının 8 px dışına kadar hover sayılır (görünmez bir pay). Yeni açılan ada 250 ms'den önce kapanmaz; kenarda titreyen el (kısa sürede tekrar çıkış) kapanma bekleyişini en çok 3 katına uzatır. Senaryolar: `tests/headless-hover.sh`.
 - **Animasyon tablosu:** Tüm süreler ve easing'ler `lib/constants.js` içindeki tek tabloda (belirme, kaybolma, kayma, pop, süzülme, renk...); aynı türdeki animasyonlar aynı değeri kullanır.
-- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer durur. Claude damlaları yalnızca hareket ederken çizilir, dururken zaman çizgisi yoktur.
+- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer durur. Claude damlaları hareket ederken her karede, çalışan damla dururken nefes alsın diye saniyede yaklaşık 12 kez çizilir; yalnızca bekleyen damla varsa, island açıkken ya da animasyonlar kapalıyken çizim yoktur.
 
 ### Ayar değişince
 
@@ -404,6 +406,7 @@ damla@10sinan.github.io/
 │   ├── claudeUsage.js claudeAgents.js claudeScan.js  # yerel oturum kayıtlarından kullanım ve ajanlar
 │   ├── claudeBridge.js claudeNotifier.js  # hook'un D-Bus nesnesi, bildirimler ve izin düğmeleri
 │   ├── drops.js dropLayer.js  # Claude damlaları: oturumlar, sıra, hareket (saf mantık) ve Cairo çizimi
+│   ├── claudeWatch.js      # damlası olan oturum hâlâ çalışıyor mu (işlem + kaydın sonu; Esc, kapanan terminal)
 │   ├── claudeRealQuota.js # gerçek Claude kotası: tek yalıtılmış servis (kapanma kuralları)
 │   ├── claudeFetch.js claudeQuota.js claudeQuotaWatch.js  # kota isteği, yanıtı ayrıştırma, %80/%95 uyarısı
 │   ├── qsPages.js qsTabs.js qsGrow.js  # sağ island sayfaları: hangisi açık, başlıklar, büyüme hesabı
@@ -438,6 +441,7 @@ tests/
 ├── claudequota.test.js    # Anthropic kota yanıtı ayrıştırma testleri (gjs)
 ├── claudeRealQuota.test.js  # gerçek kota servisinin kendini kapatma kuralları (gjs)
 ├── claudebridge.test.js   # hook köprüsü testleri (gjs)
+├── claudewatch.test.js    # damlası olan oturum çalışıyor mu: Esc, API hatası, kapanan işlem (gjs)
 ├── wave.test.js           # dalgalı çizgi geometrisi testleri (gjs)
 ├── drops.test.js          # Claude damlaları: oturum durumları, sıra, hareket (gjs)
 ├── poster.test.js         # müzik kartının zemini ve kapağı (gjs)
@@ -454,7 +458,7 @@ tests/
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
 ├── qs-grow-body.sh        # hızlı ayarlar sayfalarının karttan büyümesi (BODY=tests/qs-grow-body.sh)
-├── drops-body.sh          # Claude damlaları: doğma, bekleme, bitiş, izin, müzik, cam (BODY=tests/drops-body.sh)
+├── drops-body.sh          # Claude damlaları: doğma, bekleme, bitiş, Esc, nefes, izin, müzik, cam (BODY=tests/drops-body.sh)
 └── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
 

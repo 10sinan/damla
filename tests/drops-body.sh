@@ -173,6 +173,76 @@ expect "done: gone and announced at once" "$(drops) $(ev "$C.activityKey")" 's1:
 quiet
 gsettings reset org.gnome.desktop.interface enable-animations; sleep 0.3
 
+echo "== breathing"
+paints() { ev "globalThis.__n = 0; globalThis.__pid = $C._drops._area.connect('repaint', () => __n++); true" >/dev/null; sleep 1; ev "$C._drops._area.disconnect(__pid); __n"; }
+breath() { ev "$C._drops.breathing + ':' + $C._drops.moving"; }
+expect "a working drop breathes, nothing moves" "$(breath)" 'true:false'
+n="$(paints)"; expect "a few repaints per second ($n)" "$([ "$n" -ge 5 ] && [ "$n" -le 16 ] && echo yes)" 'yes'
+for i in 1 2 3; do sleep 0.7; shot "breath-$i"; done
+hook Notification s1; sleep 0.8; quiet
+expect "only a waiting drop: still" "$(breath) $(paints)" 'false:false 0'
+hook UserPromptSubmit s1; sleep 0.6
+expect "working again: breathes again" "$(breath)" 'true:false'
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 0.6
+expect "island open: still" "$(breath)" 'false:false'
+ev "$C._hold(false); $C._collapseAll(false); true" >/dev/null; sleep 0.8; quiet
+expect "closed: breathes" "$(breath)" 'true:false'
+ev "$C.actor.hide(); globalThis.__b = $C._drops.breathing; $C.actor.show(); true" >/dev/null; sleep 0.3
+expect "hidden: still, shown: breathes" "$(ev "__b") $(breath)" 'false true:false'
+gsettings set org.gnome.desktop.interface enable-animations false; sleep 0.4
+expect "animations off: still and bright" "$(breath) $(ev "$C._drops._breathT0")" 'false:false 0'
+gsettings reset org.gnome.desktop.interface enable-animations; sleep 0.4
+expect "animations on: breathes" "$(breath)" 'true:false'
+
+echo "== ended without a word"
+NF="$EXT._features.find(f => f._sessions)"
+LOGS="$SANDBOX/logs"; mkdir -p "$LOGS/projects/-p" "$LOGS/sessions"
+printf '#!/bin/bash\nmkfifo "$0.f"; exec 3<>"$0.f"; read -u 3\n' > "$SANDBOX/claude"; chmod +x "$SANDBOX/claude"
+"$SANDBOX/claude" & CLAUDE=$!
+sleep 0.3; expect "the stand-in is called claude" "$(cat /proc/$CLAUDE/comm)" 'claude'
+U1=11111111-1111-4111-8111-111111111111; U2=22222222-2222-4222-8222-222222222222
+# session, seconds from now, content, [more fields]: the last record of its log
+log() { printf '{"type":"%s","sessionId":"%s","cwd":"/p","isSidechain":false,"timestamp":"%s","message":{"content":[%s]}%s}\n' \
+    "$3" "$1" "$(date -u -d "$2 seconds" +%FT%T.000Z)" "$4" "${5:-}" >> "$LOGS/projects/-p/$1.jsonl"; }
+ESC='{"type":"text","text":"[Request interrupted by user]"}'
+start() { ev "$NF._onEvent({kind: 'working', session: '$1', project: 'p', message: '', pids: [$CLAUDE]}); true" >/dev/null; }
+back() { ev "$NF._sessions.get('$1').promptAt -= $2 * 1000; true" >/dev/null; }   # as if sent that long ago
+poll() { ev "$NF._poll(); true" >/dev/null; sleep 0.9; }
+here() { ev "[$NF._sessions.get('$U1'), $NF._sessions.get('$U2')].map(s => s?.state ?? '-').join(' ') + ' / ' + String($C.activityKey)"; }
+ev "$NF._watch._root = '$LOGS'; globalThis.__shown = 0; $NF._show = () => __shown++; true" >/dev/null
+log $U1 -90 user "$ESC"; start $U1; start $U2; sleep 0.8; poll
+expect "an old Esc does not end a new prompt" "$(here)" 'working working / null'
+back $U1 60; log $U1 -10 user "$ESC"; poll
+expect "Esc: its drop is gone, no news" "$(here) $(ev "__shown")" '- working / null 0'
+expect "one drop less on the screen" "$(ev "$C._drops._field.drops.some(d => d.key === '$U1')")" 'false'
+start $U1; sleep 0.5; expect "a new prompt brings it back" "$(here)" 'working working / null'
+back $U1 60; log $U1 -10 user "$ESC"; log $U1 -9 assistant '{"type":"text","text":"on"}'; poll
+expect "Claude went on after the Esc" "$(here)" 'working working / null'
+log $U1 -8 assistant '{"type":"text","text":"API Error"}' ',"isApiErrorMessage":true'; poll
+expect "API error: gone" "$(here)" '- working / null'
+ev "$NF._onEvent({kind: 'waiting', session: '$U2', project: 'p', message: '', pids: [$CLAUDE]}); true" >/dev/null
+back $U2 60; log $U2 -5 user "$ESC"; poll
+expect "Esc while it waits for you: gone" "$(here)" '- - / null'
+start $U1; start $U2; sleep 0.4
+log $U1 -7000 assistant '{"type":"tool_use","id":"t","name":"Bash","input":{}}'; log $U2 -7000 assistant '{"type":"text","text":"x"}'
+ev "for (const u of ['$U1', '$U2']) { $NF._sessions.get(u).since -= 3600e3; $NF._sessions.get(u).seen = undefined; } true" >/dev/null; poll
+expect "an hour old: stays with a running command, else goes" "$(here)" 'working - / null'
+start $U2; sleep 0.4; back $U2 60
+printf '{"sessionId":"%s","status":"idle","statusUpdatedAt":%s000}' $U2 "$(date -d '-10 seconds' +%s)" > "$LOGS/sessions/$CLAUDE.json"; poll
+expect "Esc before Claude wrote anything (idle): gone" "$(here)" 'working - / null'
+rm "$LOGS/sessions/$CLAUDE.json"
+# a new prompt while the check reads: the old answer must not end it
+ev "globalThis.__look = $NF._watch.look; $NF._watch.look = async function (s) { $NF._watch.look = __look; $NF._onEvent({kind: 'working', session: s.key, project: 'p', message: '', pids: []}); return {end: true, seenAt: 0}; }; true" >/dev/null
+ev "$NF._sessions.list().filter(s => s.key !== '$U1').forEach(s => $NF._sessions.done(s.key)); true" >/dev/null
+ev "$NF._poll(); true" >/dev/null; sleep 0.3
+expect "a new prompt during the check: stays" "$(here)" 'working - / null'
+start $U1; start $U2; sleep 0.5
+kill $CLAUDE; wait $CLAUDE 2>/dev/null; sleep 6
+expect "terminal closed: gone within the usual check (no call from the test)" "$(here)" '- - / null'
+expect "nobody left: no more checks, no layer" "$(ev "$NF._pollTimer.active + ':' + String($C._drops)")" 'false:null'
+ev "delete $NF._show; true" >/dev/null
+hook UserPromptSubmit s1; sleep 0.8
+
 echo "== with music, then with liquid glass"
 EDGE="Math.round($C._drops.actor.x + 20 - $C._bg.x - $C._bg.width)"
 mkdir -p "$SANDBOX/art"; python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" & FAKE=$!
