@@ -48,7 +48,7 @@ export function summarizeTool(name, input) {
 }
 
 /**
- * One JSONL line -> {session, cwd, t, sidechain, role, tool?, text?, prompt?, results?} or null.
+ * One JSONL line -> {session, cwd, t, sidechain, role, tool?, text?, prompt?, results?, failed?} or null.
  * Only user / assistant records matter; everything else (snapshots, titles,
  * request blobs) is skipped before parsing.
  */
@@ -69,6 +69,8 @@ export function parseActivity(line) {
     const ev = {session: String(o.sessionId), cwd: String(o.cwd ?? ''), t, sidechain: o.isSidechain === true,
         role: o.type};
     const content = o.message?.content;
+    if (o.isApiErrorMessage)
+        ev.failed = true;   // Claude gave up (rate limit, no network ...)
     if (o.type === 'assistant') {
         const blocks = Array.isArray(content) ? content : [];
         const use = [...blocks].reverse().find(b => b?.type === 'tool_use');

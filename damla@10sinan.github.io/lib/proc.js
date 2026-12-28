@@ -140,7 +140,8 @@ export function parseNetDev(text) {
 }
 
 /**
- * /proc/<pid>/stat -> {pid, comm, ticks (utime+stime), rssPages}.
+ * /proc/<pid>/stat -> {pid, comm, state, start, ticks (utime+stime), rssPages}.
+ * `start` (clock ticks since boot) tells a reused pid from the old process.
  * `comm` is in parentheses and may itself contain spaces and parentheses,
  * so split at the LAST ')'.
  */
@@ -153,7 +154,8 @@ export function parseProcStat(text) {
     const utime = Number(f[11]), stime = Number(f[12]), rss = Number(f[21]);
     if (![utime, stime, rss].every(Number.isFinite))
         return null;
-    return {pid: Number(text.slice(0, open)), comm: text.slice(open + 1, close), ticks: utime + stime, rssPages: rss};
+    return {pid: Number(text.slice(0, open)), comm: text.slice(open + 1, close), state: f[0],
+        start: Number(f[19]), ticks: utime + stime, rssPages: rss};
 }
 
 /** Group processes by name (a browser is dozens of processes) and rank them. */

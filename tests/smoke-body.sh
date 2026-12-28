@@ -883,26 +883,26 @@ echo
 
 echo "== Claude Code notifications (hook -> D-Bus -> island)"
 CT="$C._activityInner.get_child()"
-W0=$(ev "Math.round($C._bg.width)")
 echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/damla","session_id":"s1"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 1.2
-NF="$EXT._features.find(f => f._working)"
-WP1=$(ev "$NF._wavePhase.toFixed(2)"); sleep 0.3; WP2=$(ev "$NF._wavePhase.toFixed(2)")
-echo "   working: accessory in pill=$(ev "!!$C._accessory && $C._accessory.get_parent() === $C._compactRow") label=$(ev "$NF._pillLabel?.text") pill $W0 -> $(ev "Math.round($C._bg.width)") wave $WP1 -> $WP2"
+NF="$EXT._features.find(f => f._sessions)"
+# details of the drops: tests/drops-body.sh
+expect "working: one drop, the project's name in the pill" "$(ev "$C._drops?.count + ':' + $NF._name?.text + ':' + ($C._accessory?.get_parent() === $C._compactRow)")" '1:damla:true'
 shot claude-working 560 0 800 60
 echo '{"hook_event_name":"UserPromptSubmit","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.5
-echo "   two sessions: label=$(ev "$NF._pillLabel?.text")"
-echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.4
+expect "two sessions: two drops" "$(ev "$C._drops?.count")" '2'
+echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/other","session_id":"s2"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.8
 ev "$C.endActivity('claude'); true" >/dev/null; sleep 1
-echo "   one finished: label=$(ev "$NF._pillLabel?.text")"
-echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/damla","session_id":"s1"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.25
-echo "   Stop: activity=$(ev "$C.activityKey") mode=$(ev "$C.mode") title=$(ev "$CT?.get_child_at_index(1).get_child_at_index(0).text") sub=$(ev "$CT?.get_child_at_index(1).get_child_at_index(1).text")"
+expect "one finished: one drop" "$(ev "$C._drops?.count")" '1'
+echo '{"hook_event_name":"Stop","cwd":"/home/x/projects/damla","session_id":"s1"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.6   # the drop flows back first
+expect "Stop: the notification" "$(ev "$C.activityKey + ':' + $C.mode")" 'claude:activity'
+echo "   title=$(ev "$CT?.get_child_at_index(1).get_child_at_index(0).text") sub=$(ev "$CT?.get_child_at_index(1).get_child_at_index(1).text")"
 shot claude-grow 460 0 1000 120
 sleep 0.6
 P1=$(ev "$C._outlineFx?.phase.toFixed(2)"); sleep 0.3; P2=$(ev "$C._outlineFx?.phase.toFixed(2)")
 echo "   wavy outline: actor=$(ev "!!$C._outline") alpha=$(ev "$C._outlineFx?.alpha.toFixed(2)") phase $P1 -> $P2 moving=$([ "$P1" != "$P2" ] && echo true || echo false)"
 shot claude-done 460 0 1000 120
 sleep 6.5
-echo "   after 6 s: activity=$(ev "$C.activityKey") outline removed=$(ev "!$C._outline") working indicator gone=$(ev "!$C._accessory")"
+echo "   after 6 s: activity=$(ev "$C.activityKey") outline removed=$(ev "!$C._outline") drops gone=$(ev "!$C._drops") name gone=$(ev "!$C._accessory")"
 echo '{"hook_event_name":"Notification","cwd":"/p/app","message":"Claude needs your permission to use Bash"}' | python3 "$HERE/tools/damla-claude-hook"; sleep 0.8
 echo "   permission: title=$(ev "$CT?.get_child_at_index(1).get_child_at_index(0).text") sub=$(ev "$CT?.get_child_at_index(1).get_child_at_index(1).text") duration=$(ev "$C._activity?.duration")"
 shot claude-waiting 460 0 1000 120

@@ -1233,24 +1233,18 @@
     color: rgba(255, 255, 255, 0.85);
 }
 
-/* ---- "Claude is working" in the pill */
-.di-claude-working {
-    spacing: 6px;
-    padding-left: 4px;
-}
-
-.di-claude-sep {
-    width: 1px;
-    height: 12px;
-    margin-right: 2px;
-    background-color: rgba(255, 255, 255, 0.22);
-}
-
-.di-claude-working-label {
+/* ---- Claude sessions next to the pill: the new project's name, +N after the drops */
+.di-claude-name {
     font-size: 9pt;
     font-weight: 600;
     color: #f0b49e;
     max-width: 110px;
+}
+
+.di-drops-extra {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #f0b49e;
 }
 
 /* ---- Claude card: real quota table */
