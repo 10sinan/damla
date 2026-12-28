@@ -177,7 +177,7 @@ echo "== breathing"
 paints() { ev "globalThis.__n = 0; globalThis.__pid = $C._drops._area.connect('repaint', () => __n++); true" >/dev/null; sleep 1; ev "$C._drops._area.disconnect(__pid); __n"; }
 breath() { ev "$C._drops.breathing + ':' + $C._drops.moving"; }
 expect "a working drop breathes, nothing moves" "$(breath)" 'true:false'
-n="$(paints)"; expect "a few repaints per second ($n)" "$([ "$n" -ge 5 ] && [ "$n" -le 16 ] && echo yes)" 'yes'
+n="$(paints)"; expect "a few repaints per second ($n)" "$([ "$n" -ge 3 ] && [ "$n" -le 7 ] && echo yes)" 'yes'
 for i in 1 2 3; do sleep 0.7; shot "breath-$i"; done
 hook Notification s1; sleep 0.8; quiet
 expect "only a waiting drop: still" "$(breath) $(paints)" 'false:false 0'

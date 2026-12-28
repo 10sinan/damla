@@ -376,7 +376,7 @@ Animasyon sırasında hiçbir içerik yeniden yerleşmez:
 - **Veri yenileme:** Kapalıyken yalnızca panelde görünen modüller yenilenir. Açılınca veri yenilemesi animasyon bitince yapılır.
 - **Hover histerezisi (titreme önleme):** İmleç adanın üstünde en az 60 ms durmalı (üstünden geçip gitmek hiçbir şey açmaz). Kapanma başladıktan sonra küçülen menü alanına geri girmek adayı yeniden açmaz; yalnızca hapın kendisine yeni bir giriş açar (o zaman beklemeden). Açık ada kenarının 8 px dışına kadar hover sayılır (görünmez bir pay). Yeni açılan ada 250 ms'den önce kapanmaz; kenarda titreyen el (kısa sürede tekrar çıkış) kapanma bekleyişini en çok 3 katına uzatır. Senaryolar: `tests/headless-hover.sh`.
 - **Animasyon tablosu:** Tüm süreler ve easing'ler `lib/constants.js` içindeki tek tabloda (belirme, kaybolma, kayma, pop, süzülme, renk...); aynı türdeki animasyonlar aynı değeri kullanır.
-- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer durur. Claude damlaları hareket ederken her karede, çalışan damla dururken nefes alsın diye saniyede yaklaşık 12 kez çizilir; yalnızca bekleyen damla varsa, island açıkken ya da animasyonlar kapalıyken çizim yoktur.
+- **Görünmeyen çizilmez:** Gizli bir karodaki metin/çubuk güncellenmez (görününce en yeni değer yazılır); görünmeyen equalizer durur. Claude damlaları hareket ederken her karede, çalışan damla dururken nefes alsın diye saniyede yaklaşık 5 kez çizilir; yalnızca bekleyen damla varsa, island açıkken ya da animasyonlar kapalıyken çizim yoktur.
 
 ### Ayar değişince
 

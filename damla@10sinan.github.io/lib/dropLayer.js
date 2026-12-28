@@ -18,7 +18,7 @@ import {breathAt, DropField, dropsWidth, extraText, neckAt, slotX, DROP_R, MAX_D
 const WORKING = [240, 176, 150, 0.8];
 const WAITING = [255, 140, 60, 1];
 const INSIDE = 20;               // px of the layer behind the pill (at least its corner radius)
-const BREATH_STEP_MS = 80;       // a slow change of colour needs no 60 frames per second
+const BREATH_STEP_MS = 200;      // every repaint costs a frame of the whole shell: 80 ms took 1.3 % of a core
 const NECK_ROOT = 8;             // half thickness of the neck where it leaves the pill
 const TIP = 3.5;                 // a waiting drop hangs: its tip is this much above the round part
 
