@@ -1121,7 +1121,7 @@ export class Island {
         this._setHitbox(this._hitboxFor([from, to], f));
         this._bg.set_position(from.x - this._hb.x, from.y - this._hb.y);
         this._followResize();
-        this._springTo(from, to, false, C.COLLAPSE_MS, 'compact', true);
+        this._springTo(from, to, false, C.PILL_RESIZE_MS, 'compact', true);
         return true;
     }
 

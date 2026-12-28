@@ -24,6 +24,7 @@ export const HOVER_INTENT_MS = 60;     // the pointer must stay this long before
 export const MIN_OPEN_MS = 250;        // an island that just opened is not collapsed before this (no half-open twitch)
 export const LEAVE_STREAK_MS = 900;    // leaving again within this long of the last leave = hand jitter at the edge: wait longer
 export const COLLAPSE_MS = 260;                // island collapse (opening length is the user's `animation-duration`)
+export const PILL_RESIZE_MS = 400;             // the closed pill's glide to a new width (Claude project name)
 export const SPRING_DAMPING = 0.74;            // < 1: a small bounce when opening ('spring' setting)
 export const SPRING_DAMPING_COLLAPSE = 0.92;
 export const MORPH_BLUR = 14;                  // px, content blur at the start of a morph
