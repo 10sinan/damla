@@ -3,11 +3,12 @@
 # tests/headless-smoke.sh, then build the GIF with tools/docs-gif.sh:
 #   BODY=tests/docs-shots-body.sh tests/headless-smoke.sh 1 /some/shots
 #
-# GNOME's Amber wallpaper (dark), liquid glass with the Frosted preset, a fake music player
-# and two fake Claude sessions. Every network name NetworkManager knows (saved connections,
+# GNOME's Amber wallpaper (dark), the author's own look (LOOK below), a fake music player,
+# a made-up notification and two fake Claude sessions. claude-real-usage stays off: it would
+# publish the real quota of whoever runs this. Every network name NetworkManager knows (saved connections,
 # visible Wi-Fi) is replaced in the islands' labels before anything is captured: the
 # headless shell uses this machine's NetworkManager, and these pictures are published. The
-# same goes for the names of the running programs in the left island.
+# same goes for the names of the running programs in the left island and of Bluetooth devices.
 set -u
 ev() {
     gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
@@ -41,10 +42,18 @@ for i in $(seq 1 60); do
 done
 ev "Main.overview.hide()" >/dev/null; sleep 3
 
-# liquid glass, Frosted preset (prefs.js GLASS_PRESETS)
-dset liquid-glass true; dset liquid-glass-blur true; dset liquid-glass-blur-radius 12
-dset liquid-glass-refraction 45; dset liquid-glass-rim 22; dset liquid-glass-tint 30
-dset liquid-glass-highlight 45; dset liquid-glass-dispersion 25
+LOOK=(
+    "language en" "theme forest" "accent-color #007e14" "glass-strength 0"
+    "liquid-glass true" "liquid-glass-blur false" "liquid-glass-refraction 0" "liquid-glass-rim 48"
+    "liquid-glass-tint 100" "liquid-glass-highlight 65" "liquid-glass-dispersion 50"
+    "spring false" "animation-duration 300"
+    "center-compact-modules ['music']"
+    "center-modules ['calendar', 'notifications', 'claude', 'music']"
+    "stats-compact-modules ['temp', 'net', 'disk']"
+    "stats-modules ['cpu', 'ram', 'temp', 'disk', 'graph', 'procs']"
+)
+gsettings set org.gnome.desktop.interface clock-format 24h
+for l in "${LOOK[@]}"; do dset "${l%% *}" "${l#* }"; done
 sleep 1.5
 # the distro's welcome dialog, notifications from the test helper
 ev "Main.layoutManager.modalDialogGroup.get_children().forEach(c => c.hide()); Main.messageTray.getSources().forEach(s => s.destroy()); true" >/dev/null
@@ -53,7 +62,7 @@ ev "Main.layoutManager.modalDialogGroup.get_children().forEach(c => c.hide()); M
 NAMES_JSON="$( { nmcli -t -f NAME connection show 2>/dev/null; nmcli -t -f SSID dev wifi 2>/dev/null; } |
     python3 -c 'import json,sys; print(json.dumps(sorted({l.strip() for l in sys.stdin if len(l.strip()) >= 3}, key=len, reverse=True), ensure_ascii=False))')"
 mask() {   # replace network names in every label, also when a label is set again later
-    ev "const St = imports.gi.St; globalThis.__diNames = $NAMES_JSON; globalThis.__diMask = a => { let t = a.text ?? ''; for (const n of __diNames) if (t.includes(n)) t = t.split(n).join('Ev ağı'); if (t !== a.text) a.text = t; }; const w = a => { if (a instanceof St.Label) { __diMask(a); if (!a.__diMasked) { a.__diMasked = true; a.connect('notify::text', l => __diMask(l)); } } a.get_children?.().forEach(w); }; $EXT._islands.forEach(i => w(i.actor)); true" >/dev/null
+    ev "const St = imports.gi.St; globalThis.__diNames = $NAMES_JSON; globalThis.__diMask = a => { let t = a.text ?? ''; for (const n of __diNames) if (t.includes(n)) t = t.split(n).join('Home Wi-Fi'); if (t !== a.text) a.text = t; }; const w = a => { if (a instanceof St.Label) { __diMask(a); if (!a.__diMasked) { a.__diMasked = true; a.connect('notify::text', l => __diMask(l)); } } a.get_children?.().forEach(w); }; $EXT._islands.forEach(i => w(i.actor)); true" >/dev/null
 }
 leaks() {   # labels that still show a network name
     ev "const St = imports.gi.St; const names = $NAMES_JSON; let k = 0; const w = a => { if (a instanceof St.Label && a.text && names.some(n => a.text.includes(n))) k++; a.get_children?.().forEach(w); }; $EXT._islands.forEach(i => w(i.actor)); k"
@@ -62,6 +71,10 @@ leaks() {   # labels that still show a network name
 # a rebuilt island keeps them)
 PR="$L._modules.find(m => m.constructor.id === 'procs')"
 ev "const P = Object.getPrototypeOf($PR); const fill = P._fill; P._fill = function (col, items, f) { const names = col === this._cpu ? ['gnome-shell', 'firefox', 'code'] : ['firefox', 'code', 'gnome-shell']; return fill.call(this, col, items.slice(0, 3).map((it, i) => ({...it, name: names[i]})), f); }; true" >/dev/null
+# Bluetooth: no devices, the card says "On" (a device name can be too short to search for)
+BT="$R._modules.map(m => [m, ...Object.values(m)]).flat().find(o => typeof o?._btDevices === 'function')"
+ev "Object.getPrototypeOf($BT)._btDevices = () => []; true" >/dev/null
+[ "$(ev "$BT._btDevices().length")" = 0 ] || { echo "Bluetooth names not masked: stopping" >&2; kill $SHELL_PID; exit 1; }
 programs_masked() { ev "[...$PR._cpu.rows, ...$PR._mem.rows].every(r => ['', 'gnome-shell', 'firefox', 'code'].includes(r.name.text ?? ''))"; }
 check() {
     [ "$(programs_masked)" = true ] || { echo "program name visible before '$1': stopping" >&2; kill $SHELL_PID; exit 1; }
@@ -79,28 +92,47 @@ fake_agents() {
     $CL._agents.set('b', {session: 'b', cwd: '/h/notes', t: n - 7 * 60000, subT: 0, tool: {id: 't2', name: 'Edit', target: 'lib/x.js'}, text: '', prompt: '', pending: null}); \
     $CL._renderAgents(); true" >/dev/null
 }
-fake_agents
-open "$C"
-ev "$CL._showAgents(); true" >/dev/null; sleep 2
-check claude; shot claude 460 0 1000 540
-close "$C"
-
-# a theme on the glass
-dset theme midnight; sleep 1.5; fake_agents
-open "$C"; check theme; shot theme-midnight 460 0 1000 480
-close "$C"; gsettings --schemadir "$HERE/$UUID/schemas" reset "$SCHEMA" theme; sleep 1.5
-fake_agents
 
 # music: the card takes the cover's colours
 mkdir -p "$SANDBOX/art"
 FAKE_PRETTY=1 python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &   # drawn covers, not the flat test colours
 FAKE_PID=$!
 sleep 4
-open "$C"; check music; shot music-card 300 0 1320 330
+fake_agents
 
-# all three islands open at once
-open "$L"; open "$R"; check islands; shot islands 0 0 1920 600
-close "$L"; close "$C"; close "$R"
+# what the closed centre pill turns into for a moment
+notify() {   # app icon title body
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "$1" 0 "$2" "$3" "$4" '[]' '{}' -- -1 >/dev/null
+}
+NF="$EXT._features.find(f => f._sessions)"
+claude() { ev "$NF._onEvent({kind: '$1', session: '$2', project: '$2', message: '', pids: []}); true" >/dev/null; }
+quiet() { ev "$C.endActivity(); true" >/dev/null; sleep 1; }
+pill() { mask; check "$1"; shot "$1" 630 0 660 120; }
+ev "Main.osdWindowManager.showAll(imports.gi.Gio.ThemedIcon.new('audio-volume-medium-symbolic'), null, 0.6, 1); true" >/dev/null; sleep 0.8
+pill volume; quiet
+claude working notes; claude working damla; sleep 1; claude waiting notes; sleep 1; quiet; sleep 3
+pill drops
+claude 'done' damla; sleep 1.2; pill claude-done; quiet; claude 'done' notes; sleep 1; quiet
+notify Calendar x-office-calendar-symbolic "Team meeting" "Starts in 10 minutes"; sleep 1; quiet
+notify Messages mail-unread-symbolic "Elif" "Dinner at eight?"; sleep 1; pill notification; quiet
+
+# the three islands, one by one
+open "$L"; check stats; shot stats 0 0 660 640; close "$L"
+open "$C"; check center; shot center 630 0 660 640
+ev "$CL._showAgents(); true" >/dev/null; sleep 2
+check claude; shot claude 630 0 660 640; close "$C"
+open "$R"; check qs; shot qs 1260 0 660 640; close "$R"
+
+# other looks, on the left island: themes without glass and with their own accent, frosted glass
+look() { sleep 1.5; open "$L"; check "$1"; shot "$1" 0 0 660 340; close "$L"; }
+dset accent-color ''; dset liquid-glass false
+for t in ink midnight sunset; do dset theme "$t"; look "theme-$t"; done
+dset theme ink; dset liquid-glass true; dset liquid-glass-blur true; dset liquid-glass-blur-radius 12
+dset liquid-glass-refraction 45; dset liquid-glass-rim 22; dset liquid-glass-tint 30   # Frosted preset
+dset liquid-glass-highlight 45; dset liquid-glass-dispersion 25; look glass-frosted
+for l in "${LOOK[@]}"; do dset "${l%% *}" "${l#* }"; done; sleep 1.5
+fake_agents
 
 # GIF frames: the islands open in turn. Springs and eases run 5x slower so that the
 # screenshots (a few per second) catch every step; tools/docs-gif.sh plays them back at
@@ -110,12 +142,12 @@ ev "const P = Object.getPrototypeOf($C._springs); if (!P.__slow) { const o = P.s
 mkdir -p "$SHOTS/gif"
 n=0
 X=0
-grab() {   # $1 seconds of frames, 1200 x 560 from $X
+grab() {   # $1 seconds of frames, 1200 x 660 from $X
     local end=$(( $(date +%s%N) + $1 * 1000000000 ))
     while [ "$(date +%s%N)" -lt "$end" ]; do
         n=$((n+1))
         gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot \
-            --method org.gnome.Shell.Screenshot.ScreenshotArea "$X" 0 1200 560 false "$SHOTS/gif/$(printf f%04d $n).png" >/dev/null
+            --method org.gnome.Shell.Screenshot.ScreenshotArea "$X" 0 1200 660 false "$SHOTS/gif/$(printf f%04d $n).png" >/dev/null
     done
 }
 mask

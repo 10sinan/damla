@@ -538,14 +538,15 @@ Test, Wi-Fi, Bluetooth, güç modu ve ses gibi **gerçek sistem servislerini yal
 
 ### README görselleri
 
-`docs/img` altındaki görseller ve demo GIF'i tek komutla yeniden üretilir (GNOME'un Amber duvar kâğıdı, Buzlu cam ayarı, sahte müzik çalar ve iki sahte Claude oturumu):
+`docs/img` altındaki görseller ve demo GIF'i tek komutla yeniden üretilir (GNOME'un Amber duvar kâğıdı, betikteki `LOOK` görünümü, sahte müzik çalar, uydurma bildirimler ve iki sahte Claude oturumu):
 
 ```bash
 BODY=tests/docs-shots-body.sh tests/headless-smoke.sh 1 /tmp/shots
+cp /tmp/shots/*.png docs/img/
 tools/docs-gif.sh /tmp/shots          # docs/img/demo.gif
 ```
 
-Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, kayıtlı ve görünen bütün ağ adlarını görüntü almadan önce "Ev ağı" ile değiştirir. Sol island'daki program adları da sabit, uydurma adlarla değiştirilir. Gerçek bir ağ ya da program adı görünür kalırsa durur.
+Headless shell bu bilgisayarın NetworkManager'ını kullandığı için betik, kayıtlı ve görünen bütün ağ adlarını görüntü almadan önce "Home Wi-Fi" ile değiştirir. Sol island'daki program adları da sabit, uydurma adlarla değiştirilir; Bluetooth cihazları hiç gösterilmez. Gerçek bir ağ ya da program adı görünür kalırsa durur.
 
 ## Loglar
 

@@ -17,6 +17,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 - **Shell kapanırken ara sıra düşen "already disposed" hatası giderildi.** Veri yenilemesi sürerken Shell kapanırsa, yenileme bitince yok edilmiş hapın genişliği ölçülüyordu. Kontrol: `tests/headless-smoke.sh` "the shell stops while a poll is running" (düzeltmeden önce her seferinde hata veriyor, sonra vermiyor).
 - **Hızlı ayarlar kısayolunun adı düzeldi:** ayarlar penceresi, `damla-config` ve kılavuz Super+A diyordu; GNOME 50'nin varsayılanı **Super+S**. Davranış değişmedi: hangi tuş ayarlıysa o çalışıyor. Kontrol: `gsettings` varsayılanı, `tests/ci.sh`.
 - **Kılavuz kodla eşleşiyor:** müzik kartının görünümü, disk hızı eşikleri, `damla-config` sekmeleri, varsayılan modül listeleri, `qs-modules` sırası, dosya ağacı ve test komutları güncellendi. Kontrol: kodla karşılaştırıldı.
+- **README yeniden düzenlendi:** görseller önde, metin kısa, ayrıntılar açılır bölümlerde. Görseller yeni bir görünümle (Forest teması, cam) yeniden çekildi; bildirim, ses, Claude damlaları ve temalar eklendi. Bluetooth cihaz adları görsellere çıkmıyor. Kontrol: `tests/docs-shots-body.sh`, görsellere elle bakıldı.
 - **README görselleri yenilendi** (yeni hızlı ayarlar ve Claude kartı). Betik, çevrede adında emoji olan bir ağ varken duruyordu; düzeltildi. Sol island'daki gerçek program adları artık görsellere çıkmıyor. Kontrol: `tests/docs-shots-body.sh`, görsellere elle bakıldı.
 
 ## 0.5.0 - 2026-12-26
