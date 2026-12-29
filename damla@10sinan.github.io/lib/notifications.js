@@ -6,6 +6,8 @@
 //     the shell uses to decide on a banner) and show our own preview,
 //   * move the shell's banner layer off-screen so it is neither visible nor
 //     clickable (translation moves its input region too). Restored on disable.
+// In fullscreen the island is hidden, so GNOME's rules apply: the banners it shows even
+// then (critical ones) are its own, any other notification is previewed afterwards.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
@@ -37,8 +39,9 @@ export class NotificationPreview {
 
         // Hide the shell's own banners (state machine keeps running).
         this._saved = {translation_y: this._tray.translation_y, opacity: this._tray.opacity};
-        this._tray.translation_y = OFFSCREEN;
-        this._tray.opacity = 0;
+        this._hideBanners(true);
+        this._missed = null;         // arrived in fullscreen: previewed when that ends (the latest one)
+        this._fullscreenId = global.display.connect('in-fullscreen-changed', () => this._onFullscreen());
 
         for (const s of this._tray.getSources())
             this._watch(s);
@@ -46,6 +49,25 @@ export class NotificationPreview {
             this._tray.connect('source-added', (_t, s) => this._watch(s)),
             this._tray.connect('source-removed', (_t, s) => this._unwatch(s)),
         ];
+    }
+
+    _hideBanners(hide) {
+        this._tray.translation_y = hide ? OFFSCREEN : this._saved.translation_y;
+        this._tray.opacity = hide ? 0 : this._saved.opacity;
+    }
+
+    get _fullscreen() {
+        return !!Main.layoutManager.primaryMonitor?.inFullscreen;
+    }
+
+    _onFullscreen() {
+        if (this._fullscreen)
+            return;
+        this._hideBanners(true);
+        const n = this._missed;
+        this._missed = null;
+        if (n?.source?.notifications.includes(n) && this._allowed(n))
+            this._show(n);
     }
 
     _watch(source) {
@@ -77,8 +99,17 @@ export class NotificationPreview {
         this._fresh.delete(n);
         if (n.urgency === Urgency.LOW)
             return;
-        if (this._allowed(n))
+        if (!this._allowed(n))
+            return;
+        if (!this._fullscreen || this._island.visible) {   // visible: the overview over a fullscreen window
             this._show(n);
+            return;
+        }
+        // same condition as MessageTray._updateState
+        if (n.urgency === Urgency.CRITICAL || n.forFeedback)
+            this._hideBanners(false);
+        if (!n.forFeedback)
+            this._missed = n;
     }
 
     _allowed(n) {
@@ -247,10 +278,11 @@ export class NotificationPreview {
         this._sources.clear();
         for (const id of this._trayIds ?? [])
             this._tray.disconnect(id);
+        global.display.disconnect(this._fullscreenId);
+        this._missed = null;
         this._island?.endActivity('notification');
         this._island?.endActivity('screenshot');
-        this._tray.translation_y = this._saved.translation_y;
-        this._tray.opacity = this._saved.opacity;
+        this._hideBanners(false);
         this._island = null;
         this._dnd = null;
     }

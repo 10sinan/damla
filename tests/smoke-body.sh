@@ -150,6 +150,47 @@ expect "notification during an OSD: the OSD stays" "$(ev "$C.activityKey")" osd
 sleep 1.5
 expect "notification during an OSD: shown after it" "$(ev "$C.activityKey + ' ' + $C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" "notification Ucuncu"
 sleep 2
+
+echo "== notifications in fullscreen (the island is hidden)"
+FULL="Main.layoutManager.primaryMonitor.inFullscreen"
+TITLE="$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text"
+wait_full() { for _ in $(seq 1 40); do [ "$(ev "$FULL")" = "$1" ] && break; sleep 0.25; done; sleep 0.6; }
+notify() {   # title urgency (1 normal, 2 critical)
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify test 0 "" "$1" body '[]' "{'urgency': <byte $2>}" -- -1 >/dev/null
+}
+open_full() {
+    WAYLAND_DISPLAY=di-wl-test GDK_BACKEND=wayland python3 -c '
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+app = Gtk.Application()
+def show(a):
+    w = Gtk.ApplicationWindow(application=a)
+    w.fullscreen()
+    w.present()
+app.connect("activate", show)
+app.run([])' >/dev/null 2>&1 &
+    FULL_PID=$!
+    wait_full true
+}
+clear_all() {   # nobody moves the mouse here: GNOME would keep the banner it shows for ever
+    ev "Main.messageTray.getSources().forEach(s => s.destroy()); true" >/dev/null; sleep 0.8
+}
+clear_all
+open_full
+expect "fullscreen: island hidden" "$(ev "$FULL + ' ' + $C.actor.visible")" "true false"
+notify Dorduncu 1; sleep 0.6
+expect "fullscreen: a normal notification waits, GNOME's banner stays away" "$(ev "$C.activityKey + ' ' + Main.messageTray.opacity")" "null 0"
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: the notification is previewed" "$(ev "$C.activityKey + ' ' + $TITLE")" "notification Dorduncu"
+clear_all
+open_full
+notify Kritik 2; sleep 0.6
+expect "fullscreen: GNOME shows a critical one itself" "$(ev "Main.messageTray._notification?.title + ' ' + Main.messageTray.translation_y + ' ' + Main.messageTray.opacity")" "Kritik 0 255"
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: banners off-screen again, preview in the island" "$(ev "$C.activityKey + ' ' + $TITLE + ' ' + Main.messageTray.opacity")" "notification Kritik 0"
+clear_all
 dreset notification-duration; sleep 0.5
 
 echo "== screenshot preview (same notification GNOME creates: St.ImageContent icon)"
