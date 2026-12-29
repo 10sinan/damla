@@ -1,5 +1,7 @@
 # Damla — CLAUDE.md
 
+@AGENTS.md
+
 GNOME Shell 50 eklentisi (`damla@10sinan.github.io`). Üst paneldeki saat, Etkinlikler ve Hızlı Ayarlar
 yerine üzerine gelince açılan üç hap koyar: sol (sistem/grafikler), orta (saat, müzik, takvim, bildirimler,
 Claude Code kullanımı), sağ (hızlı ayarlar). İsteğe bağlı liquid glass görünümü var.
