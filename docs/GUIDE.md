@@ -74,6 +74,7 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 - **Bildirim önizleme:** yeni bildirim gelince island uygulama, başlık ve metinle açılır.
   - Önizlemenin kendisine tıklamak bildirimi açar; sağ tık önizlemeyi kapatır; üstüne gelince süre durur.
   - Rahatsız Etme ayarına uyar.
+  - Tam ekranda island gizlidir: kritik bildirimi GNOME'un kendi balonu gösterir, diğerlerinin sonuncusu tam ekrandan çıkınca island'da çıkar.
 - Caps Lock, klavye düzeni gibi diğer OSD'ler ve tam ekrandaki değişiklikler GNOME'un kendi göstergesinde kalır.
 
 - **Hover:** Üstüne gelince hemen, yaylanarak açılır. İmleç çekilince 150 ms sonra kapanır. İmleç yokken 5 sn sonra kendiliğinden kapanır.

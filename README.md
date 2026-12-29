@@ -37,7 +37,7 @@
 
 <img src="docs/img/claude.png" width="700" alt="Claude Code kullanımı ve açık ajanlar">
 
-<sub>Kullanım, kalan süre, çalışan ajanlar; bitince ya da onay beklerken bildirim.</sub>
+<sub>Kullanım, kalan süre, çalışan ajanlar; her oturum hapın yanında bir damla. Bitince ya da onay beklerken bildirim.</sub>
 
 ### 🫧 Liquid glass (deneysel) ve temalar
 
