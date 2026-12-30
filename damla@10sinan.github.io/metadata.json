@@ -7,6 +7,6 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.damla",
   "url": "https://github.com/10sinan/damla",
-  "version": 5,
-  "version-name": "0.5.0"
+  "version": 6,
+  "version-name": "0.6.0"
 }
