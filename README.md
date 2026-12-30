@@ -75,6 +75,7 @@ Ayarlar Uzantılar uygulamasında ya da terminalde `damla-config` ile. Her şeyi
 
 - **Bu sayfadaki görseller** varsayılan görünüm değil: Forest teması, yeşil vurgu, cam açık, arayüz İngilizce. Kurunca siyah ve Türkçe gelir.
 - **Tam ekranda haplar gizlenir.** Kritik bildirimi GNOME'un kendi balonu gösterir, diğerlerinin sonuncusu tam ekrandan çıkınca orta hapta çıkar.
+- **Kilit ekranı** ayrı bir eklenti: [Lokscrn](https://github.com/10sinan/lokscrn). Kilitleyince orta hap kilit ekranına dönüşür.
 - **Kısayollar:** <kbd>Super</kbd>+<kbd>R</kbd> arama, <kbd>Super</kbd>+<kbd>S</kbd> hızlı ayarlar.
 - **Klasörü silme ya da taşıma:** `install.sh` dosyaları kopyalamaz, bu klasöre bağlantı kurar.
 - **Güncellemek için** klasörde `git pull && ./install.sh`, sonra oturumu kapatıp tekrar aç. **Kapatmak için:** `gnome-extensions disable damla@10sinan.github.io`

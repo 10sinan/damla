@@ -81,6 +81,19 @@ export default class DamlaExtension extends Extension {
         this._settings = null;
     }
 
+    /**
+     * For Lokscrn (github.com/10sinan/lokscrn), which asks right before the screen is locked;
+     * GNOME turns Damla off while it is. Raise `version` if the meaning of a field changes.
+     * Lokscrn finds the centre island itself, by the style classes di-hitbox-center,
+     * di-island-center and di-clock.
+     */
+    lockScreenStyle() {
+        if (!this._settings)
+            return null;
+        const {accent, language} = readConfig(this._settings);
+        return {version: 1, accent, language};
+    }
+
     /** Super+R (setting `shortcut-search`): search from the centre island. */
     _addSearchShortcut() {
         try {
