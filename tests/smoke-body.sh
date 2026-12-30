@@ -191,6 +191,35 @@ expect "fullscreen: GNOME shows a critical one itself" "$(ev "Main.messageTray._
 kill "$FULL_PID"; wait_full false
 expect "fullscreen left: banners off-screen again, preview in the island" "$(ev "$C.activityKey + ' ' + $TITLE + ' ' + Main.messageTray.opacity")" "notification Kritik 0"
 clear_all
+# Claude Code's events: same rule, the latest one comes after fullscreen
+claude() {   # kind session [message]
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/Damla \
+        --method org.gnome.Shell.Extensions.Damla.ClaudeEvent "$1" "proj-$2" "${3:-}" "" "$2" >/dev/null
+}
+CTITLE="$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(0)?.text"
+claude working f1; claude working f2; sleep 4
+open_full
+claude done f1; sleep 0.6
+expect "fullscreen: Claude is done, nothing to see yet" "$(ev "$C.activityKey + ' ' + $C.actor.visible")" "null false"
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: Claude is done" "$(ev "$C.activityKey + ' ' + $CTITLE + ' ' + !!$C._outlineFx")" "claude Claude bitti true"
+ev "$C.endActivity(); true" >/dev/null; sleep 0.6
+open_full
+claude waiting f2 "Claude is waiting for your input"; notify Besinci 1; sleep 0.6
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: Claude first ..." "$(ev "$C.activityKey + ' ' + $CTITLE")" "claude Claude seni bekliyor"
+ev "$C.endActivity(); true" >/dev/null; sleep 0.6
+expect "... then the notification" "$(ev "$C.activityKey + ' ' + $TITLE")" "notification Besinci"
+clear_all
+open_full
+claude waiting f2 "Claude is waiting for your input"; claude working f2; sleep 0.6
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: a session that works again says nothing" "$(ev "$C.activityKey")" "null"
+open_full
+claude done f2; gsettings set org.gnome.desktop.notifications show-banners false; sleep 0.6
+kill "$FULL_PID"; wait_full false
+expect "fullscreen left: not during Do Not Disturb" "$(ev "$C.activityKey")" "null"
+gsettings set org.gnome.desktop.notifications show-banners true; sleep 0.6
 dreset notification-duration; sleep 0.5
 
 echo "== screenshot preview (same notification GNOME creates: St.ImageContent icon)"

@@ -1,7 +1,8 @@
 // Claude Code notifications in the centre island: when Claude finishes or
 // waits for you (permission / input), the island grows like a notification
 // preview with a wavy orange outline. Not shown while Claude's own window
-// (VS Code / terminal) is focused, or while Do Not Disturb is on.
+// (VS Code / terminal) is focused, or while Do Not Disturb is on. In fullscreen
+// the island is hidden: the latest notification is shown when that ends.
 // While Claude works, its session is a drop next to the pill (lib/drops.js);
 // the drop turns orange and hangs while Claude waits for you. A session that was
 // stopped or closed says nothing: lib/claudeWatch.js finds out, its drop just goes.
@@ -41,18 +42,21 @@ export class ClaudeNotifier {
         this._name = null;                // label in the pill while a new session's name shows
         this._nameTimer = new Timer();
         this._done = new Map();           // session -> {timer, ev}: "Claude is done" waits for its drop to flow back
+        this._missed = null;              // {key, ev} that came in fullscreen (the latest one)
         this._perm = [];   // queued permission requests [{req, reply, win}]
         this._permShown = null;
         this._nextTimer = new Timer();   // pause before the next queued permission request
         this._bridge = new ClaudeBridge(ev => this._onEvent(ev), (req, reply) => this._onPermission(req, reply));
         // last: nobody disconnects it if the bridge above throws
         this._focusId = global.display.connect('notify::focus-window', () => this._onFocus());
+        this._fullscreenId = global.display.connect('in-fullscreen-changed', () => this._onFullscreen());
     }
 
     _onEvent(ev) {
         const key = ev.session || ev.project;
         if (ev.kind === 'working') {
             this._cancelDone(key);   // it already runs again
+            this._forgetMissed(key);
             const born = this._sessions.working(key,
                 {project: ev.project, pids: ev.pids, session: ev.session, promptAt: Date.now()}, nowMs());
             this._syncDrops();
@@ -239,9 +243,10 @@ export class ClaudeNotifier {
                     return;
                 if (this._sessions.get(s.key) !== s)
                     continue;   // done, or a new prompt, while we looked
-                if (end)
+                if (end) {
                     changed = this._sessions.done(s.key) || changed;
-                else if (seenAt)
+                    this._forgetMissed(s.key);
+                } else if (seenAt)
                     this._sessions.seen(s.key, nowMs() - (Date.now() - seenAt));
             }
             changed = this._sessions.prune(nowMs()) || changed;
@@ -269,6 +274,8 @@ export class ClaudeNotifier {
         const focus = global.display.focus_window;
         if (!focus)
             return;
+        if (this._missed && this._windowFor(this._missed.ev, true) === focus)
+            this._missed = null;
         let changed = false;
         for (const s of this._sessions.list()) {
             if (s.state === 'waiting' && this._windowFor(s, true) === focus)
@@ -276,6 +283,20 @@ export class ClaudeNotifier {
         }
         if (changed)
             this._syncDrops();
+    }
+
+    /** Fullscreen ended: what came meanwhile, unless it is out of date (_forgetMissed, _onFocus). */
+    _onFullscreen() {
+        if (!this._missed || !this._island?.visible)
+            return;
+        const {ev} = this._missed;
+        this._missed = null;
+        this._show(ev);
+    }
+
+    _forgetMissed(key) {
+        if (this._missed?.key === key)
+            this._missed = null;
     }
 
     /** The project of a session that just started, in the pill for a moment. */
@@ -338,6 +359,10 @@ export class ClaudeNotifier {
         const win = this._windowFor(ev);
         if (this._isFocused(win))
             return;   // you are already looking at Claude
+        if (!this._island.visible) {
+            this._missed = {key: ev.session || ev.project, ev};
+            return;
+        }
         const permission = /permission/i.test(ev.message);
         const view = {
             kind: ev.kind,
@@ -421,6 +446,11 @@ export class ClaudeNotifier {
             global.display.disconnect(this._focusId);
             this._focusId = 0;
         }
+        if (this._fullscreenId) {
+            global.display.disconnect(this._fullscreenId);
+            this._fullscreenId = 0;
+        }
+        this._missed = null;
         for (const key of [...this._done.keys()])
             this._cancelDone(key);
         this._nameTimer.clear();

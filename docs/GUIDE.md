@@ -305,7 +305,7 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 ### Claude Code bildirimleri
 
-Claude Code **bir işi bitirince** ya da **senden izin/yanıt beklerken** orta island bildirim gibi büyür; kenarında **turuncu, dalgalı, hareketli bir çizgi** döner (beklerken daha hızlı). Claude'un çalıştığı pencere (VS Code / terminal) zaten öndeyse ya da Rahatsız Etme açıksa gösterilmez. Tıklayınca o pencere öne gelir, sağ tık kapatır.
+Claude Code **bir işi bitirince** ya da **senden izin/yanıt beklerken** orta island bildirim gibi büyür; kenarında **turuncu, dalgalı, hareketli bir çizgi** döner (beklerken daha hızlı). Claude'un çalıştığı pencere (VS Code / terminal) zaten öndeyse ya da Rahatsız Etme açıksa gösterilmez. Tam ekranda gelenlerin sonuncusu tam ekrandan çıkınca gösterilir. Tıklayınca o pencere öne gelir, sağ tık kapatır.
 
 **Claude damlaları:** Claude'a bir mesaj gönderdiğinde orta haptan bir **damla** uzayıp kopar ve hapın sağında durur; her oturum bir damladır. Yeni oturumun proje adı 3 saniye hapta görünür.
 
