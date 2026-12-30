@@ -350,12 +350,9 @@ export default class DamlaExtension extends Extension {
             // it GNOME's own OSD and banners are left alone.
             if (center && cfg.osdEnabled)
                 this._features.push(new OsdRouter(center, cfg));
-            if (center && cfg.notificationPreview)
-                this._features.push(new NotificationPreview(center, cfg));
-            // 80 % / 95 % warnings for the Claude plan quota (real data only)
-            if (center && this._quota && cfg.claudeQuotaAlerts)
-                this._features.push(new ClaudeQuotaWatch(center, this._quota));
-            // Claude Code hook -> D-Bus -> wavy orange notification
+            // Claude Code hook -> D-Bus -> wavy orange notification. Before the notification
+            // previews: when fullscreen ends both show what they kept, and a preview waits for
+            // Claude's (higher priority) but not the other way round.
             if (center && cfg.claudeNotify) {
                 try {
                     this._features.push(new ClaudeNotifier(center, cfg));
@@ -363,6 +360,11 @@ export default class DamlaExtension extends Extension {
                     console.warn(`${LOG_PREFIX} Claude notifications unavailable: ${e.message}`);
                 }
             }
+            if (center && cfg.notificationPreview)
+                this._features.push(new NotificationPreview(center, cfg));
+            // 80 % / 95 % warnings for the Claude plan quota (real data only)
+            if (center && this._quota && cfg.claudeQuotaAlerts)
+                this._features.push(new ClaudeQuotaWatch(center, this._quota));
             // event indicators use whichever island exists (centre preferred)
             const host = center ?? stats ?? qs;
             if (host) {
