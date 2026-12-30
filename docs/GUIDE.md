@@ -54,7 +54,7 @@ Orta island, makinede bir şey olunca kısa süre kendiliğinden açılır (siny
 
 | Olay | Gösterim |
 |---|---|
-| Şarj kablosu takıldı / çıkarıldı | `⚡ Şarj oluyor · %62` |
+| Şarj kablosu takıldı / çıkarıldı | `⚡ Şarj oluyor · %62`; takılınca hap pil yüzdesine kadar yeşil sıvıyla dolar |
 | Pil %20 ve %10'a düştü | `Pil düşük · %19 kaldı` (sarı / kırmızı) |
 | Wi-Fi bağlandı / koptu | `EvAğı · Bağlandı`, `Bağlantı koptu` |
 | Bluetooth cihazı bağlandı / ayrıldı | `Kulaklık · Bağlandı` (cihazın simgesiyle) |
@@ -70,7 +70,7 @@ Orta island, makinede bir şey olunca kısa süre kendiliğinden açılır (siny
 Sıcaklık, bellek ve disk 10 saniyede bir okunur. Her uyarı eşik aşılınca bir kez gösterilir ve değer tekrar düşünce (85°C, %85, %92) yeniden kurulur. Başlangıçta ilk değerler yalnızca kaydedilir, olay üretilmez. Island o sırada açıksa (sen kullanıyorsan) olay gösterilmez. Hangi olayların açık olduğunu `damla-config` → **Olaylar** sekmesinden seçersin.
 
 Orta island ayrıca kısa süreli **etkinlikler** gösterir:
-- **Ses / parlaklık:** tuşa basınca GNOME'un ortadaki kutusu yerine island `🔊 ▬▬▬▬── 64%` diye açılır. Tuş basılı tutulursa yeniden animasyon yapmadan yerinde güncellenir.
+- **Ses / parlaklık:** tuşa basınca GNOME'un ortadaki kutusu yerine island açılır ve içi soldan seviyeye kadar **sıvıyla dolar** (solda simge, sağda yüzde). Seviye değişince sıvı oraya akar, çalkalanır ve durulur; tuş basılı tutulursa island yeniden açılmadan yerinde güncellenir. Rengi vurgu renginin, beyaz yazı okunacak kadar koyulaştırılmış halidir; %100'ün üstündeki ses turuncudur. GNOME'da animasyonlar kapalıysa sıvı doğrudan seviyede ve düz durur.
 - **Bildirim önizleme:** yeni bildirim gelince island uygulama, başlık ve metinle açılır.
   - Önizlemenin kendisine tıklamak bildirimi açar; sağ tık önizlemeyi kapatır; üstüne gelince süre durur.
   - Rahatsız Etme ayarına uyar.
@@ -406,6 +406,7 @@ damla@10sinan.github.io/
 │   ├── powerPolicy.js powerProfiles.js  # otomatik güç tasarrufu, güç modları
 │   ├── claudeUsage.js claudeAgents.js claudeScan.js  # yerel oturum kayıtlarından kullanım ve ajanlar
 │   ├── claudeBridge.js claudeNotifier.js  # hook'un D-Bus nesnesi, bildirimler ve izin düğmeleri
+│   ├── liquid.js liquidLayer.js  # hapı dolduran sıvı: seviye ve çalkalanma (saf mantık) ve Cairo çizimi
 │   ├── drops.js dropLayer.js  # Claude damlaları: oturumlar, sıra, hareket (saf mantık) ve Cairo çizimi
 │   ├── claudeWatch.js      # damlası olan oturum hâlâ çalışıyor mu (işlem + kaydın sonu; Esc, kapanan terminal)
 │   ├── claudeRealQuota.js # gerçek Claude kotası: tek yalıtılmış servis (kapanma kuralları)
@@ -444,6 +445,7 @@ tests/
 ├── claudebridge.test.js   # hook köprüsü testleri (gjs)
 ├── claudewatch.test.js    # damlası olan oturum çalışıyor mu: Esc, API hatası, kapanan işlem (gjs)
 ├── wave.test.js           # dalgalı çizgi geometrisi testleri (gjs)
+├── liquid.test.js         # hapı dolduran sıvı: seviye, çalkalanma, durulma (gjs)
 ├── drops.test.js          # Claude damlaları: oturum durumları, sıra, hareket (gjs)
 ├── poster.test.js         # müzik kartının zemini ve kapağı (gjs)
 ├── qstabs.test.js         # sağ island sayfaları: başlıklar, pil süresi, büyüme (gjs)

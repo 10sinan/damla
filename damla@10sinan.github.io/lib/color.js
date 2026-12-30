@@ -136,6 +136,17 @@ export function palette(pixels, channels, rowstride, width, height) {
     return {primary, secondary: hslToRgb((h + 0.08) % 1, clamp(s, 0.4, 0.9), clamp(l > 0.5 ? l - 0.12 : l + 0.15, 0.2, 0.8))};
 }
 
+/** Same hue, only as much darker as white text on it needs (WCAG contrast 4.5:1). */
+export function readableUnderWhite(rgb) {
+    const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    const contrast = c => 1.05 / (0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b) + 0.05);
+    const {h, s, l} = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    let c = rgb;
+    for (let dark = l; contrast(c) < 4.5 && dark > 0; dark -= 0.01)
+        c = hslToRgb(h, s, dark);
+    return c;
+}
+
 /** Linear mix of two colours, t in [0, 1]. */
 export function mix(a, b, t) {
     return {r: Math.round(a.r + (b.r - a.r) * t), g: Math.round(a.g + (b.g - a.g) * t), b: Math.round(a.b + (b.b - a.b) * t)};

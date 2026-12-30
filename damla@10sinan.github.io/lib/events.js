@@ -18,6 +18,7 @@ import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keybo
 import * as C from './constants.js';
 import {findCpuTemp, parseMeminfo, readText, tryReadText} from './proc.js';
 import {_, _f, pct} from './i18n.js';
+import {hexToRgb, readableUnderWhite} from './color.js';
 
 const UPOWER = 'org.freedesktop.UPower';
 const DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
@@ -41,6 +42,8 @@ const WATCH_SECONDS = 10;
 Gio._promisify(Gio.File.prototype, 'query_filesystem_info_async', 'query_filesystem_info_finish');
 
 const TONES = {ok: '#ffffff', warn: '#f5b841', crit: '#ff6b5e', mic: '#ff9f0a', cam: '#30d158'};
+
+const CHARGE_COLOR = readableUnderWhite(hexToRgb('#35c768'));
 
 export class EventHub {
     /**
@@ -290,7 +293,8 @@ export class EventHub {
         case 'power': {
             const level = Math.min(100, Math.round(d.pct / 10) * 10);
             return d.charging
-                ? {icon: `battery-level-${level}-charging-symbolic`, title: _('Charging'), sub: pct(d.pct), tone: 'ok'}
+                ? {icon: `battery-level-${level}-charging-symbolic`, title: _('Charging'), sub: pct(d.pct), tone: 'ok',
+                    fill: d.pct / 100}
                 : {icon: `battery-level-${level}-symbolic`, title: _('Charger unplugged'), sub: pct(d.pct), tone: 'ok'};
         }
         case 'battery-low':
@@ -412,6 +416,10 @@ export class EventHub {
         }
         r.title.text = v.title;
         r.sub.text = v.sub;
+        const filled = v.fill !== undefined;
+        r.sub.set_style(filled ? 'color: #ffffff;' : null);   // grey is hard to read on the liquid
+        if (filled)
+            this._island.setFill({level: v.fill, color: CHARGE_COLOR, from: 0, bubbles: true});
         r.dot.visible = !!v.dot;
         if (v.dot)
             r.dot.set_style(`background-color: ${TONES[v.tone]};`);
