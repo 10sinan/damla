@@ -7,6 +7,11 @@ Owns org.mpris.MediaPlayer2.fakeplayer with two "tracks" whose covers are
 generated PNGs (vivid red and vivid blue, both with a white border so the
 colour extraction has to ignore the border). Next / Previous / PlayPause /
 SetPosition behave like a real player and emit PropertiesChanged.
+
+FAKE_GAP=empty:MS | drop:MS: Next / Previous leave a gap before the new track, as
+some players do: the metadata is empty, or the bus name is gone, for MS milliseconds.
+FAKE_GAP=chrome: no gap, but the order recorded from Chrome: the new title with the old
+cover and no album, 0.5 s later the new cover, 0.6 s later the same cover in another file.
 """
 import os
 import sys
@@ -118,6 +123,16 @@ if os.environ.get("FAKE_EXTRA"):
     ]
 
 
+GAP_KIND, _, GAP_MS = os.environ.get("FAKE_GAP", "").partition(":")
+NAME = "org.mpris.MediaPlayer2.fakeplayer"
+
+
+def bus_name(conn, method, *args):
+    conn.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", method,
+                   GLib.Variant("(su)" if args else "(s)", (NAME, *args)), None,
+                   Gio.DBusCallFlags.NONE, -1, None)
+
+
 class Player:
     def __init__(self, conn):
         self.conn = conn
@@ -125,6 +140,8 @@ class Player:
         self.status = "Playing"
         self.base = 12_000_000
         self.t0 = time.monotonic()
+        self.in_gap = False
+        self.no_album = False
         self.stale_art = None   # like real players: new title first, new cover a moment later
 
     def position(self):
@@ -133,6 +150,8 @@ class Player:
         return self.base + int((time.monotonic() - self.t0) * 1e6)
 
     def metadata(self):
+        if self.in_gap:
+            return GLib.Variant("a{sv}", {})
         t = TRACKS[self.idx]
         return GLib.Variant("a{sv}", {
             "mpris:trackid": GLib.Variant("o", f"/fake/track/{self.idx}"),
@@ -141,7 +160,7 @@ class Player:
                if self.stale_art or t["art"] else {}),
             "xesam:title": GLib.Variant("s", t["title"]),
             "xesam:artist": GLib.Variant("as", t["artist"]),
-            "xesam:album": GLib.Variant("s", t["album"]),
+            "xesam:album": GLib.Variant("s", "" if self.no_album else t["album"]),
         })
 
     def props(self):
@@ -161,11 +180,49 @@ class Player:
                               "PropertiesChanged",
                               GLib.Variant("(sa{sv}as)", (IFACE, {n: p[n] for n in names}, [])))
 
+    def chrome(self):
+        self.no_album = True
+        self.changed("Metadata")
+
+        def cover(name, size, no_album):
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_size(TRACKS[self.idx]["art"], size, size)
+            self.stale_art = os.path.join(ART_DIR, f"{self.idx}-{name}.png")
+            pb.savev(self.stale_art, "png", [], [])
+            self.no_album = no_album
+            self.changed("Metadata")
+            return False
+        GLib.timeout_add(500, cover, "small", 60, True)
+        GLib.timeout_add(1080, cover, "large", 96, False)
+
+    def gap(self):
+        if GAP_KIND == "chrome":
+            self.chrome()
+            return
+        self.stale_art = None
+        if GAP_KIND == "drop":
+            bus_name(self.conn, "ReleaseName")
+        else:
+            self.in_gap = True
+            self.changed("Metadata")
+
+        def new_track():
+            self.in_gap = False
+            if GAP_KIND == "drop":
+                bus_name(self.conn, "RequestName", 0)
+            else:
+                self.changed("Metadata")
+            return False
+        GLib.timeout_add(int(GAP_MS), new_track)
+
     def method(self, conn, sender, path, iface, name, params, invocation):
         if name in ("Next", "Previous"):
             self.stale_art = TRACKS[self.idx]["art"]
             self.idx = (self.idx + (1 if name == "Next" else -1)) % len(TRACKS)
             self.base, self.t0 = 0, time.monotonic()
+            if GAP_KIND:
+                self.gap()
+                invocation.return_value(None)
+                return
             self.changed("Metadata")
 
             def late_cover():
@@ -196,6 +253,6 @@ def on_bus(conn, name):
                          lambda conn, sender, path, iface, prop: ROOT_PROPS[prop], None)
 
 
-Gio.bus_own_name(Gio.BusType.SESSION, "org.mpris.MediaPlayer2.fakeplayer", Gio.BusNameOwnerFlags.NONE,
+Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE,
                  on_bus, None, None)
 GLib.MainLoop().run()
