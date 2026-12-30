@@ -125,6 +125,8 @@ echo "== OSD"
 VOL="imports.gi.Gio.ThemedIcon.new('audio-volume-medium-symbolic')"
 ev "Main.osdWindowManager.showAll($VOL, null, 0.5, 1); true" >/dev/null; sleep 0.6
 echo "   volume 50%: activity=$(ev "$C.activityKey") text=$(ev "$C._activityInner.get_child().get_child_at_index(2).text") gnomeOsdVisible=$(ev "Main.osdWindowManager._osdWindows[0].visible")"
+expect "OSD: liquid at the level" "$(ev "$C._fill?._liquid._spring.target + ' ' + $C._fill?.fading")" "50 false"
+expect "OSD: liquid covers the pill" "$(ev "['x', 'y', 'width', 'height'].every(k => Math.abs($C._fill.actor[k] - $C._bg[k]) < 0.5)")" true
 shot osd 560 0 800 80
 ev "Main.osdWindowManager.showAll($VOL, null, 0.6, 1); true" >/dev/null; sleep 0.1
 echo "   volume 60% (in place): text=$(ev "$C._activityInner.get_child().get_child_at_index(2).text") morphRunning=$(ev "!!$C._springTl")"
@@ -132,6 +134,18 @@ ev "Main.osdWindowManager.showAll(imports.gi.Gio.ThemedIcon.new('input-keyboard-
 echo "   caps-lock style OSD -> GNOME: gnomeOsdVisible=$(ev "Main.osdWindowManager._osdWindows[0].visible")"
 sleep 2
 echo "   after 2 s: mode=$(ev "$C.mode")"
+expect "OSD ended: no liquid left" "$(ev "$C._fill === null")" true
+ev "Main.osdWindowManager.showAll($VOL, null, 1.2, 1.5); true" >/dev/null; sleep 0.6
+expect "over 100 %: relative to max" "$(ev "Math.round($C._fill._liquid._spring.target)")" 80
+shot osd-over 560 0 800 80
+sleep 2.2
+gsettings set org.gnome.desktop.interface enable-animations false; sleep 0.5
+ev "Main.osdWindowManager.showAll($VOL, null, 0.4, 1); true" >/dev/null; sleep 0.2
+ev "Main.osdWindowManager.showAll($VOL, null, 0.8, 1); true" >/dev/null; sleep 0.1
+expect "OSD, animations off: at the level, still" "$(ev "$C._fill.level + ' ' + $C._fill.moving")" "0.8 false"
+sleep 2
+expect "OSD, animations off: no liquid left" "$(ev "$C._fill === null")" true
+gsettings reset org.gnome.desktop.interface enable-animations; sleep 0.5
 
 echo "== OSD twice, separated in time (the 2nd one must not be blank)"
 ev "Main.osdWindowManager.showAll($VOL, null, 0.3, 1); true" >/dev/null; sleep 2.2
@@ -154,6 +168,7 @@ echo "   1.5 s preview ended: mode=$(ev "$C.mode")"
 ev "Main.osdWindowManager.showAll($VOL, null, 0.4, 1); Main.notify('Ucuncu', 'OSD varken geldi'); true" >/dev/null; sleep 0.6
 expect "notification during an OSD: the OSD stays" "$(ev "$C.activityKey")" osd
 sleep 1.5
+expect "notification after an OSD: no liquid under it" "$(ev "!$C._fill || $C._fill.fading")" true
 expect "notification during an OSD: shown after it" "$(ev "$C.activityKey + ' ' + $C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" "notification Ucuncu"
 sleep 2
 
@@ -315,6 +330,13 @@ shot qs-row 1560 0 360 40
 
 echo "== event indicators"
 EH="$EXT._features.find(f => f.constructor.name === 'EventHub')"
+ev "$C.endActivity(); $EH.trigger('power', {charging: true, pct: 58}); true" >/dev/null; sleep 0.25
+expect "charging: the liquid rises" "$(ev "$C._fill.moving && $C._fill.level < 0.6")" true
+shot event-charging-rise 460 0 1000 90
+sleep 2.4
+expect "charging: at the level, no more frames" "$(ev "$C._fill.level + ' ' + $C._fill.moving")" "0.58 false"
+ev "$EH.trigger('wifi', {connected: true, name: 'Baska', wired: false}); true" >/dev/null; sleep 0.8
+expect "another event: no liquid" "$(ev "$C._fill === null")" true
 for ev_spec in "power|{charging: true, pct: 62}" "power|{charging: false, pct: 61}" "battery-low|{pct: 19, level: 20}" "wifi|{connected: true, name: 'EvAgi', wired: false}" "wifi|{connected: false}" "bluetooth|{connected: true, name: 'Kulaklik', icon: 'audio-headphones-symbolic'}" "privacy|{kind: 'mic', on: true}" "privacy|{kind: 'cam', on: true}"; do
     kind="${ev_spec%%|*}"; data="${ev_spec#*|}"
     ev "$C.endActivity(); true" >/dev/null; sleep 0.3

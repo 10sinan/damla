@@ -11,6 +11,7 @@
 //     ├ drops    Claude sessions next to the closed pill (lib/dropLayer.js), only while there are any
 //     ├ bg       childless St.Widget: the black pill. Only this is animated
 //     │          (x / y / width / height); radius follows its height.
+//     ├ fill     liquid up to a level (lib/liquidLayer.js), only during an activity that has one
 //     └ content  St.Widget, clipped to bg's rectangle every frame (paint only)
 //       ├ compactBox   pill content in the panel
 //       ├ expandedBox  big clock header, main row (calendar / controls), tiles
@@ -32,6 +33,7 @@ import {Disposer} from './disposer.js';
 import {PanelSlot} from './panelSlot.js';
 import {LiquidGlass} from './glass.js';
 import {DropLayer} from './dropLayer.js';
+import {LiquidLayer} from './liquidLayer.js';
 import {dropsWidth} from './drops.js';
 import {History} from './history.js';
 import {hexToRgb, mix} from './color.js';
@@ -110,6 +112,7 @@ export class Island {
         this._expandedActors = new Map();   // module -> its expanded actor (focus mode)
         this._compactModules = [];         // modules visible in the pill (ticked while compact)
         this._compactW = 0;
+        this._fill = null;                 // LiquidLayer, only during an activity with a level
         this._drops = null;                // DropLayer, only while there are drops
         this._resizeSoft = false;          // the next width change of the closed pill is animated
         this._resizing = false;            // ... and is running now
@@ -370,6 +373,7 @@ export class Island {
             this._shadow.set_position(bg.x - m, bg.y - m);
             this._shadow.set_size(Math.max(1, bg.width + 2 * m), Math.max(1, bg.height + 2 * m));
         }
+        this._placeFill();
         this._updateGlassGeometry();
         this._blendGlass();
         if (this._resizing)
@@ -466,6 +470,44 @@ export class Island {
         this._outline?.destroy();
         this._outline = null;
         this._outlineFx = null;
+    }
+
+    // ------------------------------------------------------------ liquid level
+
+    /**
+     * Liquid in the pill's body up to a level. It belongs to the current activity and goes
+     * with it (_finishActivity), so call it from the activity's update().
+     * @param {{level: number, color: {r, g, b}, from?: number, bubbles?: boolean}|null} fill
+     *   level 0..1; from: level a new liquid starts at; null fades it out
+     */
+    setFill(fill) {
+        if (this._destroyed || this._actorGone)
+            return;
+        const cur = this._fill;
+        if (!fill) {
+            if (cur && !cur.fading) {
+                cur.fadeOut(() => {
+                    if (this._fill === cur)
+                        this._fill = null;
+                    cur.destroy();
+                });
+            }
+            return;
+        }
+        if (cur && !cur.fading) {
+            cur.update(fill);
+            return;
+        }
+        cur?.destroy();
+        this._fill = new LiquidLayer(fill);
+        this._root.insert_child_above(this._fill.actor, this._bg);
+        this._placeFill();
+        this._fill.show();
+    }
+
+    _placeFill() {
+        const bg = this._bg;
+        this._fill?.setGeometry(bg.x, bg.y, bg.width, bg.height, this._radius ?? [0, 0, 0, 0]);
     }
 
     // ------------------------------------------------------------ Claude drops
@@ -1694,6 +1736,7 @@ export class Island {
         const a = this._activity;
         this._activity = null;
         this._activityTimer.clear();
+        this.setFill(null);
         try {
             a?.onEnd?.();
         } catch (e) {
@@ -2076,6 +2119,8 @@ export class Island {
 
         this._stopSpring();
         this._removeOutline();
+        this._fill?.destroy();
+        this._fill = null;
         this._drops?.destroy();
         this._drops = null;
         this._glass?.destroy();

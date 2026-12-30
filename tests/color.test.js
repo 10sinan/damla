@@ -1,5 +1,6 @@
 // Run: gjs -m tests/color.test.js
-import {accentFrom, dominantColor, hexToRgb, hslToRgb, mix, palette, rgbToHsl, roundedRgba, tintFrom, toHex} from '../damla@10sinan.github.io/lib/color.js';
+import {accentFrom, dominantColor, hexToRgb, hslToRgb, mix, palette, readableUnderWhite, rgbToHsl, roundedRgba, tintFrom, toHex} from '../damla@10sinan.github.io/lib/color.js';
+import {THEMES} from '../damla@10sinan.github.io/lib/themes.js';
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
@@ -87,6 +88,18 @@ check('grey image stays low-saturation', rgbToHsl(gp.primary.r, gp.primary.g, gp
 
 check('mix', JSON.stringify(mix({r: 0, g: 0, b: 0}, {r: 100, g: 200, b: 50}, 0.5)) === '{"r":50,"g":100,"b":25}');
 check('hexToRgb', JSON.stringify(hexToRgb('#e12d23')) === '{"r":225,"g":45,"b":35}' && hexToRgb('nope').g === 230);
+
+print('white text on a liquid');
+const lum = ({r, g, b}) => {
+    const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+for (const hex of [...Object.values(THEMES).map(th => th.accent), '#ffffff', '#ffff00', '#ff7a2b', '#35c768']) {
+    const c = readableUnderWhite(hexToRgb(hex));
+    const ratio = 1.05 / (lum(c) + 0.05);
+    check(`${hex} -> ${toHex(c)} has contrast ${ratio.toFixed(1)}`, ratio >= 4.5);
+}
+check('a colour that is dark enough is not changed', toHex(readableUnderWhite(hexToRgb('#123456'))) === '#123456');
 
 print('rounded corners');
 const px = 40, rad = 12;

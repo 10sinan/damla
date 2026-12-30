@@ -1,6 +1,6 @@
 // Volume / brightness OSD inside the centre island instead of GNOME's
-// on-screen box. The shell's OsdWindowManager instance methods are wrapped;
-// anything we don't handle (Caps Lock, keyboard layout, island hidden in
+// on-screen box: the pill fills with liquid up to the level. The shell's
+// OsdWindowManager instance methods are wrapped; anything we don't handle (Caps Lock, keyboard layout, island hidden in
 // fullscreen, ...) falls through to the original GNOME OSD.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -9,7 +9,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import * as C from './constants.js';
-import {LevelBar} from './widgets.js';
+import {hexToRgb, readableUnderWhite} from './color.js';
+
+const OVER_COLOR = '#ff7a2b';   // over-amplified volume
 
 const HANDLED = /^(audio-volume|audio-input|microphone|display-brightness|keyboard-brightness)/;
 
@@ -22,7 +24,8 @@ function iconName(icon) {
 export class OsdRouter {
     constructor(island, config) {
         this._island = island;
-        this._accent = config.accent;
+        this._color = readableUnderWhite(hexToRgb(config.accent));
+        this._overColor = readableUnderWhite(hexToRgb(OVER_COLOR));
         this._mgr = Main.osdWindowManager;
         this._patched = [];
         if (!this._mgr)
@@ -64,23 +67,22 @@ export class OsdRouter {
         const box = new St.BoxLayout({style_class: 'di-osd', y_align: Clutter.ActorAlign.CENTER});
         this._icon = new St.Icon({style_class: 'di-osd-icon', icon_size: 16,
             y_align: Clutter.ActorAlign.CENTER});
-        this._bar = new LevelBar(C.BAR_W_OSD, {accent: this._accent, animMs: C.LIVE_MS, height: 6});
         this._pct = new St.Label({style_class: 'di-osd-value', y_align: Clutter.ActorAlign.CENTER});
         box.add_child(this._icon);
-        box.add_child(this._bar.actor);
+        box.add_child(new St.Widget({width: C.BAR_W_OSD}));   // room for the liquid to be read
         box.add_child(this._pct);
         box.connect('destroy', () => {
-            this._icon = this._bar = this._pct = null;
+            this._icon = this._pct = null;
         });
         return box;
     }
 
     _update({icon, level, max}) {
-        if (!this._bar)
+        if (!this._pct)
             return;
         this._icon.gicon = icon;
-        // Over-amplified volume (max 1.5) shows up to 150 %, bar relative to max.
-        this._bar.set(level / max, level > 1 ? 'warn' : 'ok');
+        // Over-amplified volume (max 1.5) shows up to 150 %, the liquid is relative to max.
+        this._island.setFill({level: level / max, color: level > 1 ? this._overColor : this._color});
         const text = `${Math.round(level * 100)}%`;
         if (this._pct.text !== text)
             this._pct.text = text;
