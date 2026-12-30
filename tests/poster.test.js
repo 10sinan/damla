@@ -1,5 +1,5 @@
 // Run: gjs -m tests/poster.test.js
-import {backdropRgba, posterCoverRgba} from '../damla@10sinan.github.io/lib/poster.js';
+import {backdropRgba, posterCoverRgba, sameCover} from '../damla@10sinan.github.io/lib/poster.js';
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
@@ -19,6 +19,14 @@ function solid(rgb, size, ch = 3) {
     return px;
 }
 const at = (buf, w, x, y) => Array.from(buf.subarray((y * w + x) * 4, (y * w + x) * 4 + 4));
+
+print('sameCover');
+{
+    const tiny = (rgb, ch = 3) => ({pixels: solid(rgb, 16, ch), ch, stride: 16 * ch});
+    check('same picture, other file (alpha, slightly other levels)', sameCover(tiny([200, 40, 30]), tiny([203, 38, 33], 4)));
+    check('another picture', !sameCover(tiny([200, 40, 30]), tiny([30, 90, 230])));
+    check('no cover on one side', !sameCover(null, tiny([0, 0, 0])) && !sameCover(tiny([0, 0, 0]), undefined));
+}
 
 print('backdropRgba');
 {

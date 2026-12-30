@@ -10,6 +10,23 @@ function cornerAlpha(dx, dy, r) {
     return dx > 0 && dy > 0 ? clamp(r - Math.hypot(dx, dy) + 0.5, 0, 1) : 1;
 }
 
+/**
+ * Are two 16 x 16 covers ({pixels, ch, stride}) the same picture? Another file or size of
+ * one cover differs by a few levels per channel after scaling.
+ */
+export function sameCover(a, b) {
+    if (!a || !b)
+        return false;
+    let sum = 0;
+    for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+            for (let c = 0; c < 3; c++)
+                sum += Math.abs(a.pixels[y * a.stride + x * a.ch + c] - b.pixels[y * b.stride + x * b.ch + c]);
+        }
+    }
+    return sum / (16 * 16 * 3) < 6;
+}
+
 /** One box-blur pass (radius 1) along x then y on an n x n float RGB array, edges clamped. */
 function boxBlur(f, n) {
     const tmp = new Float32Array(f.length);
