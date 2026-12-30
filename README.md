@@ -25,7 +25,7 @@
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/img/notification.png" alt="Orta hap bir mesaj bildirimini gösteriyor"><br><sub>Bildirim gelir</sub></td>
-<td width="50%" align="center"><img src="docs/img/volume.png" alt="Orta hap ses düzeyini gösteriyor"><br><sub>Sesi değiştirirsin</sub></td>
+<td width="50%" align="center"><img src="docs/img/volume.png" alt="Orta hap ses düzeyine kadar yeşil sıvıyla dolu"><br><sub>Sesi değiştirirsin</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/img/drops.png" alt="Orta hapın yanında iki damla: biri soluk, biri turuncu"><br><sub>Claude Code çalışır: her oturum bir damla, turuncu olan seni bekliyor</sub></td>
