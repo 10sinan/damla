@@ -3,6 +3,7 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -11,6 +12,9 @@ import {THEMES} from './lib/themes.js';
 import {calibratedLimit, formatTokens} from './lib/claudeUsage.js';
 import {currentWindowSync} from './lib/claudeScan.js';
 
+Gio._promisify(Gio.DBusConnection.prototype, 'call', 'call_finish');
+
+const LOKSCRN = 'lokscrn@10sinan.github.io';
 const MODULES = {
     'center-modules': ['music', 'calendar', 'notifications', 'claude'],
     'stats-modules': ['workspaces', 'cpu', 'ram', 'temp', 'net', 'battery', 'gpu', 'disk', 'graph', 'procs'],
@@ -283,8 +287,35 @@ export default class DamlaPrefs extends ExtensionPreferences {
         this._switch(s, look, 'show-seconds', _('Show seconds on the clock'));
         page.add(look);
         page.add(this._liquidGlass(s, window));
+        page.add(this._lockScreen(window));
 
         return page;
+    }
+
+    /** The lock screen is a separate extension: open its settings, or its page if it is not installed. */
+    _lockScreen(window) {
+        const group = new Adw.PreferencesGroup({title: _('Lock screen')});
+        const row = new Adw.ActionRow({title: 'Lokscrn', activatable: true,
+            subtitle: _('The centre island on the lock screen; a separate extension')});
+        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        const call = (method, params) => Gio.DBus.session.call('org.gnome.Shell.Extensions', '/org/gnome/Shell/Extensions',
+            'org.gnome.Shell.Extensions', method, params, null, Gio.DBusCallFlags.NONE, -1, null);
+        row.connect('activated', async () => {
+            try {
+                const [info] = (await call('GetExtensionInfo', new GLib.Variant('(s)', [LOKSCRN]))).deepUnpack();
+                if (!info.uuid) {
+                    Gio.AppInfo.launch_default_for_uri('https://github.com/10sinan/lokscrn', null);
+                    return;
+                }
+                // GNOME shows one settings window at a time
+                window.close();
+                await call('OpenExtensionPrefs', new GLib.Variant('(ssa{sv})', [LOKSCRN, '', {}]));
+            } catch (e) {
+                console.warn(`Damla: cannot open the settings of Lokscrn: ${e.message}`);
+            }
+        });
+        group.add(row);
+        return group;
     }
 
     _features(s) {

@@ -73,7 +73,7 @@ export default class ClockModule extends IslandModule {
 
     buildCompact() {
         const box = new St.BoxLayout({style_class: 'di-clock-box', y_align: Clutter.ActorAlign.CENTER});
-        box.add_child(this._makeTime('di-clock'));
+        box.add_child(this._makeTime('di-clock'));   // Lokscrn looks for this name
         box.add_child(this._makeDot());
         this._watchDestroy(box);
         this._sync();

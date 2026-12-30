@@ -566,6 +566,10 @@ Satırlar `[damla] [center]` ya da `[damla] [qs]` önekiyle gelir.
   island'ların altına girmezler.
 - **appindicator** ikonları Quick Settings'in solunda durur. Sağ island'ın içine alınmazlar, yanında kalırlar.
 - **dynamic-music-pill** dock'ta durur. Island'ın müzik kartıyla birbirini etkilemez.
+- **[Lokscrn](https://github.com/10sinan/lokscrn)** kilit ekranıdır; orta island'dan başlar. Kilitlenmeden hemen önce Damla'nın
+  `extension.js` içindeki `lockScreenStyle()` metodundan vurgu rengini ve dili alır (Lokscrn 0.2.0 ve sonrası). Orta island'ı
+  `di-hitbox-center`, `di-island-center` ve `di-clock` stil sınıflarıyla bulur; bu adları değiştirme (`tests/smoke-body.sh`
+  denetler). Ayarlar → Genel → *Kilit ekranı* satırı Lokscrn'in ayarlarını, kurulu değilse GitHub sayfasını açar.
 
 ## GNOME 50 notları
 

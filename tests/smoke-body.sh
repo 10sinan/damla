@@ -69,6 +69,12 @@ echo "   stats-compact-modules=$(gsettings --schemadir "$HERE/$UUID/schemas" get
 echo "   layout-version=$(gsettings --schemadir "$HERE/$UUID/schemas" get "$SCHEMA" layout-version)"
 echo "   Activities replaced: opacity=$(ev "$ACT.container.opacity") stats pill x=$(ev "Math.round($ST._bg.x + $ST.actor.x)") (starts at the left edge)"
 
+echo "== what Lokscrn relies on (style, and the names it finds the island by)"
+dset accent-color "'#123456'"; dset language "'en'"; sleep 1.2
+expect "lockScreenStyle" "$(ev "JSON.stringify($EXT.lockScreenStyle())")" '{"version":1,"accent":"#123456","language":"en"}'
+expect "names" "$(ev "(() => { const all = a => [a, ...a.get_children().flatMap(all)]; const h = Main.layoutManager.uiGroup.get_children().filter(a => a.has_style_class_name?.('di-hitbox-center')); const has = n => h.length === 1 && all(h[0]).filter(a => a.mapped && a.has_style_class_name?.(n)).length; return [h.length, has('di-island-center'), has('di-clock')].join(':'); })()")" 1:1:1
+dreset accent-color; dreset language; sleep 1.2
+
 echo "== smoothness: relayouts + radius during one expand/collapse (T1, T8)"
 ev "global._di = {hb: 0, inner: 0, row: 0, frames: 0, bad: 0, radii: []};
     const c = $C;

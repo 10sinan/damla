@@ -157,6 +157,8 @@ const TR = {
     'Liquid glass': 'Liquid glass',
     'The open island becomes a piece of glass that bends what is behind its rim. Changes apply instantly.':
         'Açık island, kenarında arkasını büken bir cam parçasına dönüşür. Değişiklikler anında uygulanır.',
+    'Lock screen': 'Kilit ekranı',
+    'The centre island on the lock screen; a separate extension': 'Orta island\'ın kilit ekranı; ayrı bir eklenti',
     'Preview': 'Önizle', 'Keeps the centre island open while this window is open': 'Bu pencere açıkken orta island açık kalır',
     'Preset': 'Hazır ayar', 'Custom': 'Özel',
     'Clear glass': 'Berrak', 'Frosted': 'Buzlu', 'Strong': 'Güçlü', 'Subtle': 'Sade',

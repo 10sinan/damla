@@ -176,7 +176,7 @@ export class Island {
     _buildActors() {
         // Hover only: the island itself takes no clicks; controls inside it do.
         this.actor = new St.Widget({
-            style_class: `di-hitbox di-hitbox-${this._id}`,
+            style_class: `di-hitbox di-hitbox-${this._id}`,   // Lokscrn looks for this name
             reactive: true,
             track_hover: true,
             opacity: 0,
@@ -194,7 +194,7 @@ export class Island {
         this._root = new St.Widget({x_expand: true, y_expand: true});
         this.actor.add_child(this._root);
 
-        this._bg = new St.Widget({style_class: `di-island di-island-${this._id}`});
+        this._bg = new St.Widget({style_class: `di-island di-island-${this._id}`});   // and this one
         this._content = new St.Widget();
         this._rim = this._shadow = this._glass = null;
         if (this._cfg.liquidGlass) {
