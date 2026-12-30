@@ -683,7 +683,7 @@ echo "   popup: activity=$(ev "$C.activityKey") title=$(ev "$MU._popupTitle?.tex
 shot music-popup 460 0 1000 90
 sleep 4.5
 echo "   popup ended after ~4 s: mode=$(ev "$C.mode")"
-kill $FAKE_PID; wait $FAKE_PID 2>/dev/null; sleep 1.5
+kill $FAKE_PID; wait $FAKE_PID 2>/dev/null; sleep 3.5   # the card is held for 2 s (gap between songs)
 echo "   player quit: compact visible=$(ev "$MU._compact.visible") card visible=$(ev "$MU._card.visible") pill w=$(ev "Math.round($C._bg.width)") (back to $PRE_W)"
 
 echo "== resource alerts (thermal / memory / disk)"

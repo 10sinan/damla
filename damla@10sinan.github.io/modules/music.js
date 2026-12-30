@@ -21,7 +21,7 @@ import {IslandModule} from './base.js';
 import {MAX_ART_BYTES, artSocketGuard, assertArtSize, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
 import {pressFeedback} from '../lib/widgets.js';
 import {accentFrom, clamp, hexToRgb, mix, palette, roundedRgba, tintFrom, toHex} from '../lib/color.js';
-import {backdropRgba, posterCoverRgba} from '../lib/poster.js';
+import {backdropRgba, posterCoverRgba, sameCover} from '../lib/poster.js';
 import * as C from '../lib/constants.js';
 
 const MPRIS = 'org.mpris.MediaPlayer2.';
@@ -37,6 +37,7 @@ const BACKDROP_SETTLE_MS = 150;  // rebuild the backdrop once the card stops res
 const NO_ART_TINT = {r: 28, g: 28, b: 32};
 const ART_CACHE = 8;
 const ART_SETTLE_MS = 350;   // wait for a late cover URL after a track change
+const GAP_HOLD_MS = 2000;    // some players have no track (or leave the bus) for a moment between two songs
 const POPUP_MS = 4000;
 const EQ_FLAT = 0.22;
 
@@ -122,10 +123,17 @@ class Cover {
         });
     }
 
-    /** dir: -1 / 1 slides the new picture in from that side (a track skip); 0 = zoom only. */
-    set(pixbuf, dir = 0) {
+    /**
+     * dir: -1 / 1 slides the new picture in from that side (a track skip); 0 = zoom only.
+     * same: the picture already shown, from another file: swapped without an animation.
+     */
+    set(pixbuf, dir = 0, same = false) {
         if (this._dead)
             return;
+        if (same && pixbuf && this._bottom.gicon) {
+            (this._top.get_transition('opacity') ? this._top : this._bottom).gicon = pixbuf;
+            return;
+        }
         this._top.remove_all_transitions();
         this._top.translation_x = 0;
         if (!pixbuf) {
@@ -148,6 +156,16 @@ class Cover {
         const slide = dir * this._top.width * 0.45;
         this._top.translation_x = slide;
         this._bottom.translation_x = 0;
+        // The old cover first: while the cover is not on screen ease() finishes at once,
+        // and the new cover's onComplete must have the last word on _bottom.
+        this._bottom.ease({
+            scale_x: 0.9,
+            scale_y: 0.9,
+            translation_x: -slide * 0.5,
+            opacity: 120,
+            duration: C.COVER_FADE_MS,
+            mode: C.EASE_SLIDE,
+        });
         this._top.ease({
             opacity: 255,
             scale_x: 1,
@@ -158,20 +176,13 @@ class Cover {
             onComplete: () => {
                 if (this._dead)
                     return;
-                this._bottom.gicon = pixbuf;
+                this._bottom.remove_all_transitions();
+                this._bottom.gicon = this._top.gicon;
                 this._bottom.set_scale(1, 1);
                 this._bottom.translation_x = 0;
                 this._bottom.opacity = 255;
                 this._top.opacity = 0;
             },
-        });
-        this._bottom.ease({
-            scale_x: 0.9,
-            scale_y: 0.9,
-            translation_x: -slide * 0.5,
-            opacity: 120,
-            duration: C.COVER_FADE_MS,
-            mode: C.EASE_SLIDE,
         });
     }
 }
@@ -282,6 +293,7 @@ export default class MusicModule extends IslandModule {
         this._trackKey = null;
         this._art = null;              // current {poster, tiny, accent, tint, ...}
         this._artToken = 0;
+        this._gapTimer = 0;
         this._pos = 0;
         this._firstRefresh = true;
         this._bus = Gio.DBus.session;
@@ -396,11 +408,23 @@ export default class MusicModule extends IslandModule {
 
     // ------------------------------------------------------------ state -> UI
 
-    _refresh() {
+    _refresh(hold = true) {
         if (this._dead)
             return;
         const p = this._pick();
         const was = !!this._info;
+        if (!p && was && hold) {
+            // maybe only the gap between two songs: keep the last one on screen for now
+            if (!this._gapTimer) {
+                this._gapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, GAP_HOLD_MS, () => {
+                    this._gapTimer = 0;
+                    this._refresh(false);
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+            return;
+        }
+        this._clearGapTimer();
         if (!p) {
             this._info = null;
             this._trackKey = null;
@@ -642,6 +666,13 @@ export default class MusicModule extends IslandModule {
         return p;
     }
 
+    _clearGapTimer() {
+        if (this._gapTimer) {
+            GLib.source_remove(this._gapTimer);
+            this._gapTimer = 0;
+        }
+    }
+
     _clearArtTimer() {
         if (this._artTimer) {
             GLib.source_remove(this._artTimer);
@@ -662,23 +693,26 @@ export default class MusicModule extends IslandModule {
         const art = await this._artFor(url);
         if (this._dead || token !== this._artToken)
             return;   // a newer track arrived meanwhile
+        // Browsers send the old cover with the new title, then the new one in two files.
+        const same = sameCover(this._art?.tiny, art?.tiny);
         this._art = art;
-        this._applyArt(art);
+        this._applyArt(art, same);
         if (popup && this.ctx?.config?.musicPopup && !this.ctx.isExpanded?.())
             this._showPopup();
     }
 
-    _applyArt(art) {
+    _applyArt(art, same = false) {
         const accent = art?.accent ?? this.accent;
-        this._posterCover?.set(art?.poster ?? null, this._artDir ?? 0);
+        this._posterCover?.set(art?.poster ?? null, this._artDir ?? 0, same);
         if (art?.poster)
             this._poster?.remove_style_class_name('empty');
         else
             this._poster?.add_style_class_name('empty');
-        this._artDir = 0;
-        this._compactCover?.set(art?.thumb ?? null);
-        this._popupCover?.set(art?.popup ?? null);
-        this._buildBackdrop(true);
+        if (!same)
+            this._artDir = 0;
+        this._compactCover?.set(art?.thumb ?? null, 0, same);
+        this._popupCover?.set(art?.popup ?? null, 0, same);
+        this._buildBackdrop(!same);
         this._accentNow = accent;
         const target = {
             a: hexToRgb(accent),
@@ -1057,6 +1091,7 @@ export default class MusicModule extends IslandModule {
 
     destroy() {
         this._dead = true;
+        this._clearGapTimer();
         this._clearArtTimer();
         this._colorTl?.stop();
         this._colorTl = null;

@@ -251,7 +251,7 @@ W0="$(ev "Math.round($C._bg.width)")"
 expect "music in the pill: drop next to it, pill in the middle" "$(drops) $(ev "$EDGE") $(centre)" "s1:13:0 0 $MID"
 expect "music is really there" "$(ev "$C._modules.find(m => m.constructor.id === 'music')._compact.visible + ':' + ($W0 > 100)")" 'true:true'
 shot drops-music
-kill $FAKE; sleep 1.5
+kill $FAKE; sleep 3.5   # the card is held for 2 s (gap between songs)
 expect "music gone: drop follows the narrower pill" "$(ev "$EDGE + ':' + ($C._bg.width < $W0)")" '0:true'
 dset liquid-glass true; sleep 1.5
 NF="$EXT._features.find(f => f._sessions)"
