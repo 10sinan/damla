@@ -255,7 +255,7 @@ Arayüz dili cihazın diline göre **değil**, `language` ayarına göre belirle
 
 - **Çalışma alanları (sol island):** Her çalışma alanı bir kart; içindeki pencereler listelenir. Pencereye tıkla → o pencereye geçer, başlığa tıkla → o çalışma alanına geçer (Activities düğmesinin yerini tutar).
 - **Ses çıkışı (sağ island, Ses sayfası: ses satırındaki **›**):** Birden fazla çıkış varsa (hoparlör, kulaklık, Bluetooth, HDMI) listelenir; tıklayınca varsayılan çıkış olur.
-- **Uyanık tut (sağ island):** Ekranın kararmasını ve uykuya geçmeyi engeller. Genel'deki şerit düğmesi her tıkta 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı arasında döner; Sistem sayfasında süre doğrudan seçilir. Açıkken panelde küçük bir güneş simgesi görünür.
+- **Uyanık tut (sağ island):** Ekranın kararmasını ve uykuya geçmeyi engeller. Genel'deki şerit düğmesi her tıkta 30 dk → 1 sa → 3 sa → kapatana kadar → kapalı arasında döner; Sistem sayfasında süre doğrudan seçilir. Açıkken panelde küçük bir güneş simgesi görünür. Ekranı kilitlesen de sürer: ekran kararır ama bilgisayar kendiliğinden uykuya geçmez.
 - **Disk bildirimi:** "Büyük dosya işlemi" artık yalnızca yaklaşık 10 sn boyunca sürekli ~150 MB/s üstü disk kullanımında çıkar, 2 dakikada en fazla bir kez; biten işlem için de en az 2 GB taşınmış olmalıdır.
 
 ### Claude Code kullanımı (orta island)
@@ -454,6 +454,7 @@ tests/
 ├── claudepermission.test.py  # izin hook'u: allow/deny/ask yolları
 ├── diconfig.test.py       # claude-hooks: settings.json izinlerinin korunması
 ├── fake-player.py         # testlerde kullanılan sahte MPRIS oynatıcı
+├── fake-session-manager.py  # testlerde kullanılan sahte SessionManager (uyanık tut)
 ├── tui.test.py            # damla-config'i sahte terminalde tuşlarla sürer
 ├── ci.sh                  # hızlı testlerin hepsi (şema, gjs, Python); CI da bunu çalıştırır
 ├── check.sh               # headless gövdelerinin kullandığı expect / fail yardımcıları
@@ -462,6 +463,7 @@ tests/
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
 ├── qs-grow-body.sh        # hızlı ayarlar sayfalarının karttan büyümesi (BODY=tests/qs-grow-body.sh)
 ├── drops-body.sh          # Claude damlaları: doğma, bekleme, bitiş, Esc, nefes, izin, müzik, cam (BODY=tests/drops-body.sh)
+├── awake-lock-body.sh     # "uyanık tut" ekran kilidinde sürüyor (BODY=tests/awake-lock-body.sh)
 └── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
 
