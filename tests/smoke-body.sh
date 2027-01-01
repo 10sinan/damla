@@ -562,6 +562,7 @@ mkdir -p "$SANDBOX/art"
 FAKE_EXTRA=1 FAKE_IDENTITY="Text Editor" FAKE_DESKTOP_ENTRY="org.gnome.TextEditor" python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &
 FAKE_PID=$!
 sleep 3
+ev "$C.endActivity('music'); true" >/dev/null; sleep 1   # the preview of the first song: no pointer here to hold it, and its end would close the card
 echo "   player found: title=$(ev "$MU._info?.title") status=$(ev "$MU._info?.status") compact visible=$(ev "$MU._compact.visible")"
 echo "   art accent (red cover, white border): $(ev "$MU._art?.accent") tint=$(ev "JSON.stringify($MU._art?.tint)") eq animating=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') !== null")"
 echo "   pill grew: $PRE_W -> $(ev "Math.round($C._bg.width)")"
@@ -684,6 +685,15 @@ echo "   real quota: rows=$(ev "JSON.stringify(($CL._cells ?? []).map(c => [c.na
 shot claude-quota 600 0 720 660
 dreset claude-real-usage; sleep 2; ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1
 echo "   play button colour: $(ev "$MU._playButton.get_style()")  progress fill: $(ev "$MU._fill.get_style()")"
+# the skip icons swing their way (9 px out, back past the middle, at rest); no real track change in this part
+swing_path() {   # BUTTON CLICKS DIR: furthest out > 6 px and back past the middle, in direction DIR; then at rest at 0
+    ev "$MU._call = () => {}; $MU._sw = []; $MU._swIcon = $MU.$1.child; $MU._swId = $MU._swIcon.connect('notify::translation-x', a => $MU._sw.push(a.translation_x * $3)); for (let i = 0; i < $2; i++) $MU.$1.emit('clicked', 1); true" >/dev/null
+    sleep 1.2
+    ev "$MU._swIcon.disconnect($MU._swId); delete $MU._call; $MU._skipDir = 1; [Math.max(...$MU._sw) > 6 && Math.max(...$MU._sw) < 9.5, Math.min(...$MU._sw) < -2, $MU._swIcon.translation_x].join(' ')"
+}
+expect "next: the icon swings to the right and settles" "$(swing_path _next 1 1)" "true true 0"
+expect "previous: the icon swings to the left and settles" "$(swing_path _prev 1 -1)" "true true 0"
+expect "next clicked 5 times at once: still settles" "$(swing_path _next 5 1)" "true true 0"
 ev "$MU._next.emit('clicked', 1); true" >/dev/null; sleep 1.5
 echo "   Next clicked -> title=$(ev "$MU._info?.title") accent=$(ev "$MU._art?.accent") (blue cover => blue accent) progress reset: $(ev "$MU._elapsed.text")"
 shot music-card-blue 300 0 1320 330

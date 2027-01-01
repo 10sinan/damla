@@ -8,6 +8,21 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 - **Ses, parlaklık ve şarj: hap sıvıyla doluyor.** İnce çubuk yerine orta hapın içi soldan seviyeye kadar doluyor; seviye değişince sıvı oraya akıyor, çalkalanıp duruluyor. Şarj takılınca pil yüzdesine kadar yeşil dolup birkaç kabarcık çıkarıyor. Renk, vurgu renginin beyaz yazı okunacak kadar koyulaştırılmış hali; %100'ün üstündeki ses turuncu. Sıvı durulunca çizim bitiyor; animasyonlar kapalıyken doğrudan seviyede ve düz duruyor. Yeni ayar yok. Headless ölçümde ses tuşu basılıyken yük bir çekirdeğin yaklaşık %11'i, eski çubukta %9'du (yazılımla çizim, tek 6 sn'lik ölçüm). Kontrol: `tests/liquid.test.js`, `tests/color.test.js`, `tests/headless-smoke.sh` "OSD" ve "event indicators", `BODY=tests/glass-body.sh tests/headless-smoke.sh 1`; gerçek oturumda denendi.
 
+- **Şarkı değiştirme düğmelerine basınca ikon yaylanıyor.** Önceki/sonraki ikonu bastığın yöne fırlıyor, geri salınıp yerine oturuyor (yaklaşık yarım saniye). Kapağın ve yazıların kayması aynı. Yeni ayar yok. Kontrol: `tests/smoke-body.sh` "music" (iki yön, art arda tıklama); gerçek oturumda denenmedi.
+- **Şarkı değişince kapak kart gibi dönüyor.** Müzik kartındaki kapak bastığın yöne döner, arkasından yeni kapak çıkar (yaklaşık yarım saniye). Haptaki ve "şimdi çalıyor" önizlemesindeki küçük kapaklar eskisi gibi yumuşakça değişiyor. Yeni ayar yok. Kontrol: `tests/music-players-body.sh` "the cover turns over"; gerçek oturumda denenmedi.
+
+### Düzeltmeler
+
+- **Müzik kartı doğru oynatıcıda kalıyor.** Şarkıyı duraklatınca kart, arada kısa süre oynamış başka bir videoya geçmiyor; iki oynatıcı birden çalarken aralarında gidip gelmiyor; şarkı arasındaki boşlukta duraklatılmış başka bir oynatıcıya atlamıyor. Düğmeler de artık yanlış oynatıcıya gitmiyor.
+- **Kapak geçişleri:** hızlı atlarken iki önceki kapak ve zemin geri gelmiyor; geçişin ortasında silinen kapaktan sonraki soluk ve küçük kalmıyor; yeni oynatıcı, kapanmış olanın kapağıyla açılmıyor; 16:9 kapaklar (video görselleri) bulanık değil; şarkıyı başa saran "önceki"den sonra geçiş ters yönden gelmiyor.
+- **Takılan bir oynatıcı orta island'ı bekletmiyor** (önceden yaklaşık 25 saniye boş kalıyordu).
+- **Arama açıkken müzik kartı araya girmiyor**; arama sırasında başlayan ya da kapanan müzik, arama kapanınca doğru görünüyor.
+- **Oynatıcı island açıkken kapanınca hap daralıyor.**
+- **"Şimdi çalıyor" önizlemesi** ilk şarkıda ve kapak adresi yüklenirken değişince de çıkıyor.
+- **İlerleme çubuğu:** parça kimliği kurala uymayan oynatıcılarda da tıklanan yere atlıyor; sonu olmayan yayında saçma süre yerine gizleniyor.
+
+  Müzik düzeltmelerinin hepsi için kontrol: `BODY=tests/music-players-body.sh tests/headless-smoke.sh 1` (sahte oynatıcılarla; her biri düzeltmeden önce hata veriyordu), `tests/music-gap-body.sh`; gerçek oturumda denenmedi.
+
 ## 0.6.0 - 2026-12-30
 
 ### Eklenenler

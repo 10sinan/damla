@@ -30,7 +30,7 @@ Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** dest
 
 - **Panelde:** Çalarken küçük kapak ve hareketli equalizer görünür. Müzik durunca ya da oynatıcı kapanınca kaybolur ve pill eski genişliğine döner.
 - **Üstüne gelince:** Saatin altında kart açılır. Kartta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
-- **Şarkıya göre renk:** Kartın zemini kapağın bulanık, koyulaştırılmış halidir; kapak kartın sol kenarını kaplar ve sağa doğru zemine erir. Kapaktan ayrıca **iki renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur); equalizer ve island'ın gövdesi bu renkleri alır. Oynat düğmesi ve ilerleme çubuğu beyazdır. Şarkı değişince zemin çapraz solarak değişir.
+- **Şarkıya göre renk:** Kartın zemini kapağın bulanık, koyulaştırılmış halidir; kapak kartın sol kenarını kaplar ve sağa doğru zemine erir. Kapaktan ayrıca **iki renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur); equalizer ve island'ın gövdesi bu renkleri alır. Oynat düğmesi ve ilerleme çubuğu beyazdır. Şarkı değişince kapak bastığın yöne kart gibi döner, zemin çapraz solarak değişir.
 - **Hareket:** Çalarken equalizer çubukları (kartta 5 adet, iki renkli) oynar; GNOME'da animasyonlar kapalıysa farklı boylarda sabit durur. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), kenarı albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner.
 - **Şarkı değişince:** Island kısa süre (4 sn) kapak, başlık ve sanatçıyla açılır. `music-popup` ile kapatılabilir.
 - Birden çok oynatıcı varsa çalan, yoksa en son çalan gösterilir.
@@ -454,6 +454,8 @@ tests/
 ├── claudepermission.test.py  # izin hook'u: allow/deny/ask yolları
 ├── diconfig.test.py       # claude-hooks: settings.json izinlerinin korunması
 ├── fake-player.py         # testlerde kullanılan sahte MPRIS oynatıcı
+├── ctl-player.py          # testin komutla yönettiği sahte oynatıcı (birden çok çalışabilir)
+├── music-players-body.sh  # müzik kartı: birden çok, takılan ve kural dışı oynatıcı, hızlı atlama, dönen kapak (BODY=tests/music-players-body.sh)
 ├── tui.test.py            # damla-config'i sahte terminalde tuşlarla sürer
 ├── ci.sh                  # hızlı testlerin hepsi (şema, gjs, Python); CI da bunu çalıştırır
 ├── check.sh               # headless gövdelerinin kullandığı expect / fail yardımcıları
