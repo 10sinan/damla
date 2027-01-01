@@ -172,14 +172,30 @@ expect "notification after an OSD: no liquid under it" "$(ev "!$C._fill || $C._f
 expect "notification during an OSD: shown after it" "$(ev "$C.activityKey + ' ' + $C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text")" "notification Ucuncu"
 sleep 2
 
-echo "== notifications in fullscreen (the island is hidden)"
-FULL="Main.layoutManager.primaryMonitor.inFullscreen"
 TITLE="$C._activityInner.get_child()?.get_child_at_index(1)?.get_child_at_index(1)?.text"
-wait_full() { for _ in $(seq 1 40); do [ "$(ev "$FULL")" = "$1" ] && break; sleep 0.25; done; sleep 0.6; }
 notify() {   # title urgency (1 normal, 2 critical)
     gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify test 0 "" "$1" body '[]' "{'urgency': <byte $2>}" -- -1 >/dev/null
 }
+
+echo "== notifications while the centre island is open"
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 0.8
+notify Dorduncu 1; sleep 0.8
+expect "open island: a notification does not close it" "$(ev "$C.mode + ' ' + $C.activityKey")" "expanded null"
+ev "$C._hold(false); true" >/dev/null; sleep 1.2
+expect "open island: previewed once it closes" "$(ev "$C.activityKey + ' ' + $TITLE")" "notification Dorduncu"
+ev "$C.endActivity(); $C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 0.8
+notify Besinci 1; sleep 0.8
+ev "$C._modules.find(m => m.constructor.id === 'notifications')._list.get_first_child().emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "open island: clicked in the list, no preview" "$(ev "$C.mode + ' ' + $C.activityKey")" "compact null"
+ev "$C._setMode('expanded'); true" >/dev/null; sleep 0.8
+notify Kritik 2; sleep 0.8
+expect "open island: a critical one is shown at once" "$(ev "$C.activityKey + ' ' + $TITLE")" "notification Kritik"
+ev "$C._hold(false); $C.endActivity(); Main.messageTray.getSources().forEach(s => s.destroy()); true" >/dev/null; sleep 1
+
+echo "== notifications in fullscreen (the island is hidden)"
+FULL="Main.layoutManager.primaryMonitor.inFullscreen"
+wait_full() { for _ in $(seq 1 40); do [ "$(ev "$FULL")" = "$1" ] && break; sleep 0.25; done; sleep 0.6; }
 open_full() {
     WAYLAND_DISPLAY=di-wl-test GDK_BACKEND=wayland python3 -c '
 import gi

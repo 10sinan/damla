@@ -8,6 +8,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/) tarzındadır.
 
 - **Ses, parlaklık ve şarj: hap sıvıyla doluyor.** İnce çubuk yerine orta hapın içi soldan seviyeye kadar doluyor; seviye değişince sıvı oraya akıyor, çalkalanıp duruluyor. Şarj takılınca pil yüzdesine kadar yeşil dolup birkaç kabarcık çıkarıyor. Renk, vurgu renginin beyaz yazı okunacak kadar koyulaştırılmış hali; %100'ün üstündeki ses turuncu. Sıvı durulunca çizim bitiyor; animasyonlar kapalıyken doğrudan seviyede ve düz duruyor. Yeni ayar yok. Headless ölçümde ses tuşu basılıyken yük bir çekirdeğin yaklaşık %11'i, eski çubukta %9'du (yazılımla çizim, tek 6 sn'lik ölçüm). Kontrol: `tests/liquid.test.js`, `tests/color.test.js`, `tests/headless-smoke.sh` "OSD" ve "event indicators", `BODY=tests/glass-body.sh tests/headless-smoke.sh 1`; gerçek oturumda denendi.
 
+### Düzeltmeler
+
+- **Gelen bildirim açık orta island'ı kapatmıyor.** Takvime ya da müzik kartına bakarken bildirim gelince panel imlecin altından küçülüp kapanıyordu. Artık açık kalıyor: bildirim hemen listeye düşüyor, önizlemesi (birden çoksa sonuncusu) island kapanınca çıkıyor. Kritik bildirim eskisi gibi hemen gösteriliyor. Kontrol: `tests/smoke-body.sh` "notifications while the centre island is open" ve sanal fareyle (headless GNOME Shell 50.1); gerçek oturumda denenmedi.
+
 ## 0.6.0 - 2026-12-30
 
 ### Eklenenler

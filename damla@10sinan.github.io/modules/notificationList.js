@@ -186,8 +186,9 @@ export default class NotificationListModule extends IslandModule {
         box.add_child(close);
         row.set_child(box);
         row.connect('clicked', () => {
-            this.ctx?.collapse?.();
+            // first: collapse() may show a waiting preview, and must not show this one
             n.activate();
+            this.ctx?.collapse?.();
         });
         return row;
     }
