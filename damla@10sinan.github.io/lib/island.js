@@ -11,6 +11,7 @@
 //     ├ drops    Claude sessions next to the closed pill (lib/dropLayer.js), only while there are any
 //     ├ bg       childless St.Widget: the black pill. Only this is animated
 //     │          (x / y / width / height); radius follows its height.
+//     ├ hang     shoulders and bottom light of the closed pill, which hangs from the screen edge
 //     ├ fill     liquid up to a level (lib/liquidLayer.js), only during an activity that has one
 //     └ content  St.Widget, clipped to bg's rectangle every frame (paint only)
 //       ├ compactBox   pill content in the panel
@@ -38,7 +39,7 @@ import {dropsWidth} from './drops.js';
 import {History} from './history.js';
 import {hexToRgb, mix} from './color.js';
 import {SpringGroup} from './spring.js';
-import {perimeterPoints, perimeterLength, waveOffset} from './wave.js';
+import {hangingPoints, perimeterLength, perimeterPoints, waveOffset} from './wave.js';
 import Cairo from 'gi://cairo';
 import {PageRegistry} from './qsPages.js';
 
@@ -52,7 +53,7 @@ function isCancelled(e) {
     return e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) ?? false;
 }
 
-const OUTLINE_MARGIN = 8;   // px around the pill for the wavy line + glow
+const OUTLINE_MARGIN = C.SHOULDER + 9;   // px around the pill for the wavy line + glow
 
 function sameRect(a, b) {
     return a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
@@ -102,6 +103,11 @@ export class Island {
         //   closed  -> opening -> open -> closing -> closed
         // opening/closing last while the morph runs. An activity counts as closed.
         this._phase = 'closed';            // 'closed' | 'opening' | 'open' | 'closing'
+        // Setting auto-hide: how much of the closed pill is out. It goes through 'drop' both ways
+        // (_syncStage). Any other mode counts as 'shown'.
+        this._wantHidden = !!p.config.autoHide;   // what EdgeReveal asked for, kept until it can be done
+        this._stage = this._wantHidden ? 'hidden' : 'shown';   // 'hidden' | 'drop' | 'shown'
+        this._staging = false;             // the running spring is such a move (_springStage)
         // Hover that began in the menu area while closing: it may not reopen the island,
         // only a new entry on the pill does (_onPointerMotion / the next enter).
         this._staleHover = false;
@@ -140,8 +146,10 @@ export class Island {
         });
         this._connectSignals();
         this._syncCompactWidth();
+        this._setStage(this._stage);
+        this._showCompactBox(this._stage === 'shown', false);
         this._settle();
-        if (p.animateIn)
+        if (p.animateIn && this._stage === 'shown')
             this._appear();
         else
             this.actor.opacity = 255;
@@ -150,6 +158,10 @@ export class Island {
             if (!isCancelled(e))
                 logIsland.error(`${C.LOG_PREFIX} [${this._id}] module init failed`, e);
         });
+    }
+
+    get id() {
+        return this._id;
     }
 
     /** True while the normal expanded view is shown (used by tests/tools). */
@@ -166,13 +178,13 @@ export class Island {
         return this._phase;
     }
 
-    /** Stage rectangle of the compact pill (menuTheme uses it as animation origin). */
+    /** Stage rectangle of the closed pill, also while it is hidden. */
     get compactRect() {
         return this._rects?.compact ?? null;
     }
 
     get visible() {
-        return !this._destroyed && this.actor.visible;
+        return !this._destroyed && !this._actorGone && this.actor.visible;
     }
 
     // ------------------------------------------------------------ actors
@@ -200,24 +212,23 @@ export class Island {
 
         this._bg = new St.Widget({style_class: `di-island di-island-${this._id}`});   // and this one
         this._content = new St.Widget();
-        this._rim = this._shadow = this._glass = null;
+        this._glass = null;
         if (this._cfg.liquidGlass) {
-            // soft outer shadow: St's own box-shadow paints a hard square past the rounded corners
-            this._shadow = new St.DrawingArea({reactive: false});
-            this._shadow.connect('repaint', () => this._paintGlassShadow());
-            this._root.add_child(this._shadow);
             // refracted backdrop of the open island (lib/glass.js); hidden while compact
             this._glass = new LiquidGlass(this._cfg.glass);
             this._root.add_child(this._glass.actor);
         }
         this._root.add_child(this._bg);
-        if (this._cfg.liquidGlass) {
-            // childless overlay that follows the pill: lit gradient edge + inner shadow.
-            // (St takes one box-shadow per widget, so the outer shadow lives on _bg.)
-            this._rim = new St.Widget({style_class: 'di-glass-rim', reactive: false});
-            this._rim.add_constraint(new Clutter.BindConstraint({source: this._bg, coordinate: Clutter.BindCoordinate.ALL}));
-            this._root.add_child(this._rim);
-        }
+        // Hanging from the screen edge: two concave shoulders beside the body, and a light along
+        // its bottom. Small surfaces of their own, they are painted on every frame of a morph.
+        const area = paint => {
+            const a = new St.DrawingArea({reactive: false});
+            a.connect('repaint', () => paint(a));
+            this._root.add_child(a);
+            return a;
+        };
+        this._shoulders = [area(a => this._paintShoulder(a, false)), area(a => this._paintShoulder(a, true))];
+        this._light = area(a => this._paintLight(a));
         this._root.add_child(this._content);
 
         const box = () => {
@@ -351,29 +362,33 @@ export class Island {
                 this._kickPoll();
             else
                 this._collapseAll(false);
+            this._syncStage(false);
         });
     }
 
     _onBgChanged() {
-        const bg = this._bg;
-        // T8: never let the radius exceed half the height, at any frame.
-        const r = Math.max(0, Math.min(C.EXPANDED_RADIUS, Math.floor(bg.height / 2)));
-        // A side island sticks to the screen while open: the corners that touch the
-        // top / outer edge flatten as it grows; the inner bottom corner stays round.
-        const e = Math.round(r * (1 - this._edgeOpen()));
-        const radius = this._align === 'start' ? [e, e, r, e]
-            : this._align === 'end' ? [e, e, e, r] : [r, r, r, r];
-        if (!sameRadius(radius, this._radius)) {
+        const bg = this._bg, w = bg.width, h = bg.height, hangs = !!this._hangs;
+        // T8: never let the radius exceed half the height (or width), at any frame.
+        const r = Math.max(0, Math.min(C.EXPANDED_RADIUS, Math.floor(h / 2), Math.floor(w / 2)));
+        const radius = hangs ? [0, 0, r, r] : [r, r, r, r];
+        const open = this._openShare();
+        if (!sameRadius(radius, this._radius) || hangs !== this._hung || open !== this._open) {
             this._radius = radius;
+            this._hung = hangs;
+            this._open = open;
             this._applyBgStyle();
         }
-        // Clip content to the pill: paint-only, no relayout.
-        this._content.set_clip(bg.x, bg.y, bg.width, bg.height);
-        if (this._shadow) {
-            const m = C.GLASS_SHADOW_MARGIN;
-            this._shadow.set_position(bg.x - m, bg.y - m);
-            this._shadow.set_size(Math.max(1, bg.width + 2 * m), Math.max(1, bg.height + 2 * m));
+        const s = this._shoulder = hangs ? Math.round(Math.min(C.SHOULDER, 0.4 * h)) : 0;   // whole: see _putPill
+        const areas = [[this._shoulders[0], bg.x - s, bg.y, s, s], [this._shoulders[1], bg.x + w, bg.y, s, s],
+            [this._light, bg.x, bg.y + h - r, w, r]];
+        for (const [a, x, y, aw, ah] of areas) {
+            a.visible = hangs && h >= 2;   // a hidden pill leaves nothing at the edge
+            a.set_position(x, y);
+            a.set_size(Math.max(1, aw), Math.max(1, ah));
+            a.queue_repaint();   // the same size, but the colours follow the body's height
         }
+        // Clip content to the pill: paint-only, no relayout.
+        this._content.set_clip(bg.x, bg.y, w, h);
         this._placeFill();
         this._updateGlassGeometry();
         this._blendGlass();
@@ -382,35 +397,69 @@ export class Island {
         if (this._outline) {
             const m = OUTLINE_MARGIN;
             this._outline.set_position(bg.x - m, bg.y - m);
-            this._outline.set_size(Math.max(1, bg.width + 2 * m), Math.max(1, bg.height + 2 * m));
+            this._outline.set_size(Math.max(1, w + 2 * m), Math.max(1, h + 2 * m));
         }
     }
 
-    /**
-     * 0..1: how far a side island has grown out of its closed pill (by height, like
-     * _blendGlass). Its screen-touching corners flatten with it. Always 0 for the centre.
-     */
-    _edgeOpen() {
-        const bg = this._bg;
-        // only the hover panel sticks to the screen; an activity (OSD) stays a pill
-        if (this._align === 'center' || !bg || this._mode === 'activity')
-            return 0;
-        const h0 = this._rects?.compact?.h ?? bg.height;
-        return Math.max(0, Math.min(1, (bg.height - h0) / C.GLASS_BLEND_PX));
+    /** 0: as high as the closed pill .. 1: GLASS_BLEND_PX higher. The open look comes with it. */
+    _openShare() {
+        const h0 = this._rects?.compact?.h ?? this._bg.height;
+        const t = Math.max(0, Math.min(1, (this._bg.height - h0) / C.GLASS_BLEND_PX));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** A concave shoulder that runs into the screen edge, in the colour the body has beside it. */
+    _paintShoulder(area, right) {
+        const p = this._paint, s = this._shoulder;
+        if (!p || !(s > 0) || !this._bg)
+            return;
+        const cr = area.get_context();
+        try {
+            const stop = (g, at, c, a) => g.addColorStopRGBA(at, c.r / 255, c.g / 255, c.b / 255, a);
+            const g = new Cairo.LinearGradient(0, 0, 0, this._bg.height);
+            stop(g, 0, ...(p.horizontal && right ? [p.b, p.bAlpha] : [p.a, p.aAlpha]));
+            stop(g, 1, ...(p.horizontal && !right ? [p.a, p.aAlpha] : [p.b, p.bAlpha]));
+            cr.setSource(g);
+            if (right) {
+                cr.moveTo(s, 0);
+                cr.arcNegative(s, s, s, -Math.PI / 2, -Math.PI);
+                cr.lineTo(0, 0);
+            } else {
+                cr.moveTo(0, 0);
+                cr.arc(0, s, s, -Math.PI / 2, 0);
+                cr.lineTo(s, 0);
+            }
+            cr.closePath();
+            cr.fill();
+        } finally {
+            cr.$dispose();
+        }
+    }
+
+    /** The light along the bottom edge; a hanging island has no other outline. */
+    _paintLight(area) {
+        const r = this._radius?.[2] ?? 0, w = this._bg?.width ?? 0;
+        if (!this._paint || r < 2)
+            return;
+        const cr = area.get_context();
+        try {
+            const {glow} = this._paint, light = new Cairo.LinearGradient(0, 0, 0, r);
+            const a = C.HANG_GLOW * (this.actor?.hover ? C.HANG_GLOW_HOVER : 1);
+            light.addColorStopRGBA(0, glow.r / 255, glow.g / 255, glow.b / 255, 0);
+            light.addColorStopRGBA(1, glow.r / 255, glow.g / 255, glow.b / 255, a);
+            cr.setSource(light);
+            cr.setLineWidth(1.2);
+            cr.arcNegative(r, 0, r - 0.6, Math.PI, Math.PI / 2);
+            cr.arcNegative(w - r, 0, r - 0.6, Math.PI / 2, 0);
+            cr.stroke();
+        } finally {
+            cr.$dispose();
+        }
     }
 
     _radiusCss() {
         const r = (this._radius ?? [0, 0, 0, 0]).map(v => Math.max(0, v));
         return `border-radius: ${r[0]}px ${r[1]}px ${r[2]}px ${r[3]}px;`;
-    }
-
-    /** Fully stuck side island: no border along the screen edges it touches. */
-    _edgeBorderCss() {
-        const r = this._radius;
-        if (this._align === 'center' || !r || r[0] !== 0 || Math.max(...r) === 0)
-            return '';
-        return this._align === 'start' ? ' border-top-width: 0; border-left-width: 0;'
-            : ' border-top-width: 0; border-right-width: 0;';
     }
 
     // ------------------------------------------------------------ wavy outline
@@ -435,7 +484,7 @@ export class Island {
             return;
         const area = new St.DrawingArea({reactive: false});
         area.connect('repaint', () => this._paintOutline());
-        this._root.insert_child_above(area, this._bg);
+        this._root.insert_child_above(area, this._light);
         this._outline = area;
         this._onBgChanged();
         let last = 0, painted = 0;
@@ -501,14 +550,14 @@ export class Island {
         }
         cur?.destroy();
         this._fill = new LiquidLayer(fill);
-        this._root.insert_child_above(this._fill.actor, this._bg);
+        this._root.insert_child_below(this._fill.actor, this._light);   // above the shoulders: it fills them too
         this._placeFill();
         this._fill.show();
     }
 
     _placeFill() {
         const bg = this._bg;
-        this._fill?.setGeometry(bg.x, bg.y, bg.width, bg.height, this._radius ?? [0, 0, 0, 0]);
+        this._fill?.setGeometry(bg.x, bg.y, bg.width, bg.height, this._radius ?? [0, 0, 0, 0], this._shoulder ?? 0);
     }
 
     // ------------------------------------------------------------ Claude drops
@@ -524,7 +573,7 @@ export class Island {
         if (this._destroyed || this._actorGone || (!this._drops && !list.length))
             return 0;
         if (!this._drops) {
-            this._drops = new DropLayer(() => this._onDropsRest());
+            this._drops = new DropLayer(() => this._onDropsRest(), this._dropsFit());
             // below the pill: an opening island grows over them
             this._root.insert_child_below(this._drops.actor, this._bg);
             this._placeDrops();
@@ -560,7 +609,12 @@ export class Island {
     }
 
     _syncDrops() {
-        this._drops?.setShown(this._mode === 'compact' && this._phase !== 'closing');
+        this._drops?.setShown(this._dropsFit());
+    }
+
+    /** Is there a closed pill for the drops to hang beside? */
+    _dropsFit() {
+        return this._mode === 'compact' && this._phase !== 'closing' && this._stage === 'shown';
     }
 
     /**
@@ -589,47 +643,8 @@ export class Island {
             return;
         g.setGeometry({
             x: bg.x, y: bg.y, w: bg.width, h: bg.height, radius: this._radius ?? [0, 0, 0, 0],
-            stageX: this._hb.x + bg.x, stageY: this._hb.y + bg.y,
+            stageX: this._hb.x + bg.x, stageY: this._hb.y + bg.y, shoulder: this._shoulder ?? 0,
         });
-    }
-
-    /** Rings of falling alpha just outside the pill (never inside it: the body is translucent). */
-    _paintGlassShadow() {
-        const area = this._shadow;
-        if (!area || !this._bg)
-            return;
-        const cr = area.get_context();
-        try {
-            const m = C.GLASS_SHADOW_MARGIN;
-            const w = this._bg.width, h = this._bg.height;
-            const [tl, tr, br, bl] = (this._radius ?? [0, 0, 0, 0]).map(v => Math.max(0, v));
-            const steps = C.GLASS_SHADOW_STEPS;
-            // a corner of radius 0 (stuck to the screen edge) stays sharp
-            const corner = (cx, cy, r, a0) => {
-                if (r > 0)
-                    cr.arc(cx, cy, r, a0, a0 + Math.PI / 2);
-                else
-                    cr.lineTo(cx, cy);
-            };
-            for (let i = 0; i < steps; i++) {
-                const k = 0.5 + i;                       // ring centre, px outside the edge
-                const a = C.GLASS_SHADOW_ALPHA * (1 - i / steps) ** 2;
-                const x = m - k, y = m - k + C.GLASS_SHADOW_DY, rw = w + 2 * k, rh = h + 2 * k;
-                const r1 = tr > 0 ? tr + k : 0, r2 = br > 0 ? br + k : 0;
-                const r3 = bl > 0 ? bl + k : 0, r4 = tl > 0 ? tl + k : 0;
-                cr.newSubPath();
-                corner(x + rw - r1, y + r1, r1, -Math.PI / 2);
-                corner(x + rw - r2, y + rh - r2, r2, 0);
-                corner(x + r3, y + rh - r3, r3, Math.PI / 2);
-                corner(x + r4, y + r4, r4, Math.PI);
-                cr.closePath();
-                cr.setSourceRGBA(0, 0, 0, a);
-                cr.setLineWidth(1);
-                cr.stroke();
-            }
-        } finally {
-            cr.$dispose();
-        }
     }
 
     _paintOutline() {
@@ -639,12 +654,12 @@ export class Island {
         const cr = area.get_context();
         try {
             const m = OUTLINE_MARGIN;
-            // only the centre island has an outline; its corners are all equal
-            const w = this._bg.width, h = this._bg.height, rad = Math.max(0, this._radius?.[0] ?? 0);
-            const total = perimeterLength(w, h, rad);
-            const pts = perimeterPoints(w, h, rad, 3);
+            const w = this._bg.width, h = this._bg.height, rad = Math.max(0, this._radius?.[2] ?? 0);
+            const s = this._shoulder ?? 0;   // hanging: an open line, nothing along the screen edge
+            const pts = s > 0 ? hangingPoints(w, h, rad, s, 3) : perimeterPoints(w, h, rad, 3);
             if (pts.length < 8)
                 return;
+            const total = s > 0 ? pts[pts.length - 1].s : perimeterLength(w, h, rad);
             // amplitude grows in with the notification, the line follows the morph every frame
             const amp = o.amp * (0.25 + 0.75 * o.grow);
             const path = () => {
@@ -656,7 +671,8 @@ export class Island {
                     else
                         cr.lineTo(x, y);
                 });
-                cr.closePath();
+                if (s <= 0)
+                    cr.closePath();
             };
             const [r1, g1, b1] = o.color, [r2, g2, b2] = o.color2;
             const grad = (alpha) => {
@@ -681,102 +697,66 @@ export class Island {
         }
     }
 
+    /**
+     * The body, one look for the closed pill and the open island: dark at the screen edge,
+     * clearer and lit towards the bottom (album colours run sideways, evenly). glass-strength
+     * sets how see-through it is, 0 = solid. With liquid glass the closed pill always has the
+     * default look, and the open island cross-fades to the shader (_blendGlass), which gets
+     * the same colours.
+     */
     _applyBgStyle() {
-        if (!this._bg)
+        if (!this._bg || this._actorGone)   // a colour may still fade in while the shell stops
             return;
-        const t = this._cfg.theme;
-        if (this._rim) {
-            this._applyGlassStyle();
-            return;
-        }
-        // 0..1; 0 keeps the solid body, 1 is the most see-through
-        const g = Math.max(0, Math.min(100, this._cfg.glassStrength ?? 0)) / 100;
-        // the album colour (while music plays) wins over the theme's outline
-        let edge = this._borderColor ?? (this.actor?.hover ? t.edgeHover : t.edge);
-        // no backdrop blur: Shell.BlurEffect ignores rounded corners and
-        // painted a square shadow around the pill, so keep it more opaque
-        const alpha = 1 - 0.62 * g;
+        const t = this._cfg.theme, bt = this._bodyTint, open = this._open ?? 0, hover = !!this.actor?.hover;
+        const white = {r: 255, g: 255, b: 255};
+        const strength = this._cfg.liquidGlass ? C.HANG_STRENGTH : this._cfg.glassStrength ?? 0;
+        const k = Math.max(0, Math.min(100, strength)) / C.HANG_STRENGTH;
+        const clear = a => 1 - (1 - a) * k;
+        const lerp = (a, b) => a + (b - a) * open;
         const rgba = (c, a) => `rgba(${c.r}, ${c.g}, ${c.b}, ${a.toFixed(3)})`;
-        const bt = this._bodyTint;
         const base = bt ? bt.a : hexToRgb(t.bg);
-        let body;
-        if (g === 0) {
-            body = bt
-                ? `background-color: ${rgba(bt.a, 1)}; background-gradient-direction: horizontal; background-gradient-start: ${rgba(bt.a, 1)}; background-gradient-end: ${rgba(bt.b, 1)};`
-                : `background-color: ${t.bg};`;
-        } else if (bt) {
-            body = `background-color: ${rgba(bt.a, alpha)}; background-gradient-direction: horizontal; background-gradient-start: ${rgba(bt.a, alpha)}; background-gradient-end: ${rgba(bt.b, alpha)};`;
-        } else {
-            // glass: a bright sheen at the top fading into the tinted body
-            const top = mix(base, {r: 255, g: 255, b: 255}, 0.30 * g);
-            body = `background-color: ${rgba(base, alpha)}; background-gradient-direction: vertical; background-gradient-start: ${rgba(top, Math.min(1, alpha + 0.20 * g))}; background-gradient-end: ${rgba(base, alpha)};`;
+        const a = clear(C.HANG_TOP_ALPHA), b = clear(lerp(C.HANG_BOTTOM_ALPHA, C.OPEN_BOTTOM_ALPHA));
+        // the album colour (while music plays) wins over the theme's outline; a css rgba() string
+        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(this._borderColor ?? '');
+        const p = this._paint = {
+            a: base, aAlpha: bt ? (a + b) / 2 : a,
+            b: bt ? bt.b : mix(base, white, lerp(C.HANG_BOTTOM_LIGHT, C.OPEN_BOTTOM_LIGHT) * Math.min(1, k)),
+            bAlpha: bt ? (a + b) / 2 : b,
+            horizontal: !!bt,
+            glow: m ? mix(white, {r: +m[1], g: +m[2], b: +m[3]}, 0.6) : white,
+        };
+        for (const area of [...this._shoulders, this._light])
+            area.queue_repaint();
+        if (this._glass?.active)
+            this._applyOpenGlassStyle(base, p.glow, hover);
+        let border = 'border-width: 0;';
+        if (!this._hangs) {   // floating: a thin edge all around, lit when the body is see-through
+            const edge = this._borderColor ?? (k > 0
+                ? rgba(white, (hover ? 0.42 : 0.30) * (0.4 + 0.006 * Math.min(100, strength)))
+                : hover ? t.edgeHover : t.edge);
+            border = `border-color: ${edge};`;
         }
-        // lit rim: a white edge that gets brighter with the strength
-        if (g > 0 && !this._borderColor)
-            edge = `rgba(255, 255, 255, ${((this.actor?.hover ? 0.42 : 0.30) * (0.4 + 0.6 * g)).toFixed(3)})`;
         // set_style() restyles the actor even when the string did not change;
         // during a colour glide most frames round to the same colours.
-        const style = `${this._radiusCss()} ${body} border-color: ${edge};${this._edgeBorderCss()}`;
+        const style = `${this._radiusCss()} background-color: ${rgba(base, p.aAlpha)}; ` +
+            `background-gradient-direction: ${bt ? 'horizontal' : 'vertical'}; background-gradient-start: ${rgba(p.a, p.aAlpha)}; ` +
+            `background-gradient-end: ${rgba(p.b, p.bAlpha)}; ${border}`;
         if (style !== this._bgStyle) {
             this._bgStyle = style;
             this._bg.set_style(style);
         }
     }
 
-    /**
-     * 'Liquid glass' look (setting liquid-glass): a translucent body, a 1 px rim that is
-     * bright at the top and fades towards the bottom, a soft inner shadow and a thin outer one.
-     * Same inputs as the normal body (theme colour, album tint and album outline), so the
-     * music card still colours the glass. Only styles change, never geometry.
-     */
-    _applyGlassStyle() {
-        const t = this._cfg.theme;
-        const hover = !!this.actor?.hover;
-        const rgba = (c, a) => `rgba(${c.r}, ${c.g}, ${c.b}, ${a.toFixed(3)})`;
-        const white = {r: 255, g: 255, b: 255};
-        const bt = this._bodyTint;
-        const A = this._cfg.liquidGlassBlur ? C.GLASS_BODY_ALPHA_BLUR : C.GLASS_BODY_ALPHA;
-        const base = bt ? bt.a : hexToRgb(t.bg);
-        const rad = this._radiusCss();
-        // body: faint sheen at the top fading into the (album-)tinted colour; thin drop shadow
-        const top = mix(base, white, C.GLASS_SHEEN);
-        const body = bt
-            ? `background-color: ${rgba(bt.a, A)}; background-gradient-direction: horizontal; background-gradient-start: ${rgba(bt.a, A)}; background-gradient-end: ${rgba(bt.b, A)};`
-            : `background-color: ${rgba(base, A)}; background-gradient-direction: vertical; background-gradient-start: ${rgba(top, A + 0.10)}; background-gradient-end: ${rgba(base, A)};`;
-        const bgStyle = `${rad} ${body} border-color: transparent;`;
-        // rim: the album/theme colour lightly mixed into a white edge; top brightest
-        // (_borderColor is a css rgba() string set by the music card)
-        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(this._borderColor ?? '');
-        const tint = m ? mix(white, {r: +m[1], g: +m[2], b: +m[3]}, 0.6) : white;
-        const lit = hover ? C.GLASS_RIM_HOVER : 1;
-        const edge = (k, c = tint) => rgba(c, Math.min(1, C.GLASS_RIM_ALPHA * k * lit));
-        const rimStyle = `${rad} border-width: 1px; border-top-color: ${edge(1, white)}; border-left-color: ${edge(0.45)}; border-right-color: ${edge(0.45)}; border-bottom-color: ${edge(0.18)};${this._edgeBorderCss()}`;
-        // the open glass gets the same colours; the CSS body below stays styled, so the
-        // two can cross-fade while the pill grows out of / shrinks into the panel
-        if (this._glass?.active)
-            this._applyOpenGlassStyle(base, top, tint, hover);
-        const style = bgStyle + '|' + rimStyle;
-        if (style !== this._bgStyle) {
-            this._bgStyle = style;
-            this._bg.set_style(bgStyle);
-            this._rim.set_style(rimStyle);
-        }
-    }
-
-    /**
-     * Open island: the shader (lib/glass.js) paints body, tint and rim. Same colours as the
-     * closed glass, a lighter tint: the refracted backdrop is the point. _blendGlass decides
-     * how much of it shows over the CSS body.
-     */
-    _applyOpenGlassStyle(base, top, rimTint, hover) {
+    /** Open island with liquid glass: the shader paints body, tint and light in the body's colours. */
+    _applyOpenGlassStyle(base, light, hover) {
         const A = this._glass.tint;
         const v = (c, a) => [c.r / 255, c.g / 255, c.b / 255, a];
         const bt = this._bodyTint;
         this._glass.setStyle({
-            a: bt ? v(bt.a, A) : v(top, Math.min(1, A + 0.08)),
-            b: bt ? v(bt.b, A) : v(base, A),
+            a: v(base, bt ? A : Math.min(1, A + 0.08)),
+            b: bt ? v(bt.b, A) : v(mix(base, {r: 255, g: 255, b: 255}, C.HANG_BOTTOM_LIGHT), A),
             horizontal: !!bt,
-            rim: [rimTint.r / 255, rimTint.g / 255, rimTint.b / 255],
+            rim: [light.r / 255, light.g / 255, light.b / 255],
             hover,
         });
     }
@@ -784,28 +764,22 @@ export class Island {
     /**
      * Cross-fade between the closed CSS body and the refracted glass. Switching at once
      * popped: at panel height the glass bends the wallpaper below the panel into the pill's
-     * lower edge. The share follows the pill's height above its closed height (fully glass
-     * GLASS_BLEND_PX taller), while morphing and at rest alike: a thin activity (volume
-     * OSD, a pill hardly taller than closed) stays CSS. Going all glass once the morph
-     * rested popped in a sliver of glass whose rim bent the panel's lower edge into it,
-     * and popped back when the activity ended.
+     * lower edge. The share follows the pill's height above its closed height (_openShare),
+     * while morphing and at rest alike: a thin activity (volume OSD, a pill hardly taller than
+     * closed) stays CSS. Going all glass once the morph rested popped in a sliver of glass
+     * whose rim bent the panel's lower edge into it, and popped back when the activity ended.
      */
     _blendGlass() {
         const g = this._glass, bg = this._bg;
-        if (!g || !bg || !this._rim)
+        if (!bg)
             return;
-        let k = 0;
-        if (g.active) {
-            const h0 = this._rects?.compact?.h ?? bg.height;
-            const t = Math.max(0, Math.min(1, (bg.height - h0) / C.GLASS_BLEND_PX));
-            k = t * t * (3 - 2 * t);
-        }
-        const glass = Math.round(255 * k), css = 255 - glass;
-        if (g.actor.opacity !== glass)
+        const glass = g?.active ? Math.round(255 * this._openShare()) : 0;
+        const css = bg.height < 2 ? 0 : 255 - glass;   // a hidden pill leaves no line at the edge
+        if (g && g.actor.opacity !== glass)
             g.actor.opacity = glass;
-        if (bg.opacity !== css) {
-            bg.opacity = css;
-            this._rim.opacity = css;
+        for (const a of [bg, ...this._shoulders, this._light]) {
+            if (a.opacity !== css)
+                a.opacity = css;
         }
     }
 
@@ -854,7 +828,8 @@ export class Island {
     }
 
     _onHover() {
-        this._applyBgStyle();   // outline brightens on hover
+        this._applyBgStyle();   // the light along the bottom brightens on hover
+        this._syncStage();
         if (this.actor.hover) {
             this._collapseTimer.clear();
             if (this._mode === 'activity') {
@@ -899,9 +874,11 @@ export class Island {
     /** The pointer entered the pill: open now or after the intent delay. */
     _armOpen() {
         this._staleHover = false;
+        if (this._stage !== 'shown')
+            return;   // the pill comes out first (_nextStage)
         // Still big from a collapse that has not finished: reopen at once (the spring keeps
         // its speed). From rest, wait a moment so that a pointer only passing by does nothing.
-        const delay = this._springTl ? this._cfg.hoverDelay : Math.max(this._cfg.hoverDelay, C.HOVER_INTENT_MS);
+        const delay = this._phase === 'closing' ? this._cfg.hoverDelay : Math.max(this._cfg.hoverDelay, C.HOVER_INTENT_MS);
         if (delay <= 0) {
             this._setMode('expanded');
         } else {
@@ -955,10 +932,129 @@ export class Island {
         if (this._destroyed)
             return;
         this._cfg.glass = glass;
-        this._cfg.liquidGlassBlur = glass.blur;   // the closed body's alpha follows it too
         this._glass?.configure(glass);
         this._bgStyle = null;
         this._applyBgStyle();
+    }
+
+    /**
+     * Setting auto-hide (lib/edgeReveal.js): pull the closed pill into the screen edge, or let
+     * it drop out. The island stays there and `visible` all the time: volume, notifications and
+     * shortcuts use it as ever, from the edge and back.
+     */
+    setHidden(hidden) {
+        this._wantHidden = hidden;
+        this._syncStage();
+    }
+
+    _hides() {
+        return this._wantHidden && this._mode === 'compact' && !this.actor.hover && !this._slot.menuOpen;
+    }
+
+    _setStage(stage) {
+        this._stage = stage;
+        // Lokscrn starts its animation from the actor with this class: not while there is no pill
+        if (stage === 'hidden')
+            this._bg.remove_style_class_name(`di-island-${this._id}`);
+        else
+            this._bg.add_style_class_name(`di-island-${this._id}`);
+        // setting hide-panel: a window's title bar is there, not the panel
+        Shell.util_set_hidden_from_pick(this.actor, stage === 'hidden' && this._cfg.hidePanel);
+        this._syncDrops();
+    }
+
+    /** Hide the closed pill or let it out, whichever is right now. */
+    _syncStage(animate = true) {
+        if (this._destroyed || this._actorGone || this._mode !== 'compact')
+            return;
+        const hide = this._hides(), goal = hide ? 'hidden' : 'shown';
+        // no frame: no monitor at the moment, nowhere to move
+        if (!animate || !this.actor.mapped || !this._frame() || !(this._cfg.expandMs > 0) ||
+            !St.Settings.get().enable_animations) {
+            if (this._stage === goal && (animate || !this._springTl))
+                return;
+            this._setStage(goal);
+            this._showCompactBox(!hide, false);
+            if (this._springTl)
+                this._finishSpring();
+            else
+                this._settle();
+            return;
+        }
+        if (this._stage === goal || this._stage === 'drop')
+            return;   // a drop on its way looks again when it gets there
+        if (this._phase === 'closing') {   // still big from being open: no drop
+            this._setStage(goal);
+            this._showCompactBox(!hide);
+            this._refineSpringTarget();
+            return;
+        }
+        this._endResize();
+        this._setStage('drop');
+        this._compactBox.remove_all_transitions();   // from here its opacity follows the width (_putPill)
+        if (!hide) {
+            // it may have changed while nobody saw it: measure again
+            this._compactBox.show();
+            this._compactRow.queue_relayout();
+            this._compactW = 0;
+            this._syncCompactWidth();
+        }
+        this._springStage(!hide, C.DROP_MS);
+    }
+
+    /** The drop is out: it spreads into the pill, or goes into the edge. */
+    _nextStage() {
+        const hide = this._hides();
+        this._setStage(hide ? 'hidden' : 'shown');
+        this._springStage(!hide, C.SPREAD_MS);
+        if (this._stage === 'shown' && this.actor.hover && this._cfg.expandOnHover && !this._slot.menuOpen)
+            this._armOpen();
+    }
+
+    _springStage(growing, ms) {
+        const f = this._frame();
+        if (!f || !this._hb)
+            return;
+        const from = {x: this._hb.x + this._bg.x, y: this._hb.y + this._bg.y, w: this._bg.width, h: this._bg.height};
+        this._rects = this._computeRects(f);
+        this._setHitbox(this._hitboxFor([this._rects.compact], f));
+        this._bg.set_position(from.x - this._hb.x, from.y - this._hb.y);
+        this._springTo(from, this._targetRect(this._rects), growing, ms * this._cfg.expandMs / C.EXPAND_MS, 'compact', true);
+        this._staging = true;
+    }
+
+    /** What the closed pill shows. Hidden it is unmapped: the equalizer stops. */
+    _showCompactBox(show, animate = true) {
+        const box = this._compactBox;
+        box.remove_all_transitions();
+        if (show)
+            box.show();
+        if (!animate) {
+            box.opacity = show ? 255 : 0;
+            box.visible = show;
+            return;
+        }
+        box.ease({
+            opacity: show ? 255 : 0,
+            delay: show ? C.FADE_IN_DELAY_MS : 0,
+            duration: show ? C.FADE_IN_MS : C.FADE_OUT_MS,
+            mode: C.EASE_FADE,
+            onComplete: () => {
+                if (!this._destroyed && !this._boxShows('compact'))
+                    box.hide();
+            },
+        });
+    }
+
+    _boxShows(m) {
+        return m === this._mode && (m !== 'compact' || this._stage === 'shown');
+    }
+
+    /** Where the pill belongs now. */
+    _targetRect(rects) {
+        if (this._mode !== 'compact')
+            return rects[this._mode];
+        return this._stage === 'shown' ? rects.compact : rects[this._stage];
     }
 
     /** Preferences window "Preview": hold the island open (setting liquid-glass-preview). */
@@ -1117,6 +1213,7 @@ export class Island {
             this._hoverTimer.clear();
             this._collapseAll();
         }
+        this._syncStage();   // GNOME's menu hangs from the pill: it stays out as long
     }
 
     _onAutoCollapse() {
@@ -1150,7 +1247,9 @@ export class Island {
     /** Glide the closed pill to its new width. False if there is nothing to animate. */
     _resizeCompact() {
         const f = this._frame();
-        if (!f || !this._hb || this._mode !== 'compact' || this._phase !== 'closed')
+        if (this._stage !== 'shown')
+            this._resizeSoft = false;   // nobody sees it
+        if (!f || !this._hb || this._mode !== 'compact' || this._phase !== 'closed' || this._stage !== 'shown')
             return false;
         const from = {x: this._hb.x + this._bg.x, y: this._hb.y + this._bg.y, w: this._bg.width, h: this._bg.height};
         const rects = this._computeRects(f), to = rects.compact;
@@ -1228,6 +1327,7 @@ export class Island {
         const anchor = this._slot.anchor();
         if (anchor) {
             // Inside the panel, exactly where the original button was.
+            const hangs = anchor.top <= monitor.y;   // else: a panel that is not at the top edge
             return {
                 monitor,
                 anchorX: this._align === 'end'
@@ -1236,8 +1336,9 @@ export class Island {
                         ? anchor.x + C.SLOT_MARGIN / 2
                         : anchor.centerX,
                 outerTop: anchor.top,
-                top: anchor.top + C.PANEL_INSET,
-                compactH: Math.max(18, anchor.height - 2 * C.PANEL_INSET),
+                top: anchor.top + (hangs ? 0 : C.PANEL_INSET),
+                compactH: Math.max(18, anchor.height - (hangs ? 0 : 2 * C.PANEL_INSET)),   // hanging: the whole panel
+                hangs,
             };
         }
         // No slot (panel hidden / button removed): float at the top edge.
@@ -1251,38 +1352,44 @@ export class Island {
             outerTop: monitor.y,
             top: monitor.y + C.FLOAT_GAP,
             compactH: C.FLOAT_H,
+            hangs: false,
         };
     }
 
-    /** Open rect of a side island: flush with the top and the outer screen edge. */
-    _stuckRectAt(w, h, f) {
-        const pad = Math.round(f.top - f.outerTop);   // extra height above; the content stays put
-        const x = this._align === 'end' ? f.monitor.x + f.monitor.width - w : f.monitor.x;
-        return {x: Math.round(x), y: Math.round(f.outerTop), w: Math.round(w), h: Math.round(h) + pad, pad};
-    }
-
-    _rectAt(w, h, f) {
+    /** pad: extra height above the content. */
+    _rectAt(w, h, f, pad = 0) {
         let x = this._align === 'end' ? f.anchorX - w : this._align === 'start' ? f.anchorX : f.anchorX - w / 2;
-        const minX = f.monitor.x + C.SCREEN_MARGIN;
-        const maxX = f.monitor.x + f.monitor.width - w - C.SCREEN_MARGIN;
+        const margin = f.hangs ? Math.max(C.SCREEN_MARGIN, C.SHOULDER) : C.SCREEN_MARGIN;
+        const minX = f.monitor.x + margin;
+        const maxX = f.monitor.x + f.monitor.width - w - margin;
         x = Math.min(maxX, Math.max(minX, x));
-        return {x: Math.round(x), y: Math.round(f.top), w: Math.round(w), h: Math.round(h)};
+        return {x: Math.round(x), y: Math.round(f.top), w: Math.round(w), h: Math.round(h) + pad, pad};
     }
 
-    _naturalRect(inner, minW, f, stick = false) {
+    _naturalRect(inner, minW, f, pad = 0) {
         const [, nw] = inner.get_preferred_width(-1);
         const [, nh] = inner.get_preferred_height(nw);
-        const at = stick && this._align !== 'center' ? this._stuckRectAt : this._rectAt;
-        return at.call(this, Math.max(minW, Math.ceil(nw) + C.BORDER),
-            Math.max(f.compactH, Math.ceil(nh) + C.BORDER), f);
+        return this._rectAt(Math.max(minW, Math.ceil(nw) + C.BORDER),
+            Math.max(f.compactH, Math.ceil(nh) + C.BORDER), f, pad);
     }
 
     _computeRects(f) {
-        const rects = {compact: this._rectAt(this._compactW, f.compactH, f)};
-        rects.expanded = this._naturalRect(this._expandedInner, C.EXPANDED_MIN_W, f, true);
+        this._hangs = f.hangs;
+        const compact = this._rectAt(this._compactW, f.compactH, f);
+        const small = (w, h) => ({x: Math.round(compact.x + (compact.w - w) / 2), y: compact.y, w, h, pad: 0});
+        const rects = {compact, drop: small(C.DROP_W, f.compactH + C.DROP_OVER), hidden: small(C.DROP_W, 0)};
+        rects.expanded = this._naturalRect(this._expandedInner, C.EXPANDED_MIN_W, f, f.hangs ? C.PANEL_INSET : 0);
         if (this._activity)
             rects.activity = this._naturalRect(this._activityInner, C.ACTIVITY_MIN_W, f);
         return rects;
+    }
+
+    /** The pill moves within the hit box of the closed one: hover works in its place while it is hidden. */
+    _morphHitbox(from, to, f) {
+        if (this._mode !== 'compact')
+            return this._hitboxFor([from, to], f);
+        const {compact} = this._rects;
+        return this._hitboxFor(this._phase === 'closing' || this._resizing ? [from, compact] : [compact], f);
     }
 
     /** Hit box = union of pills + the gap above (up to the panel edge) + side slack. */
@@ -1294,9 +1401,10 @@ export class Island {
         const maxX = Math.max(...rects.map(r => r.x + r.w)) + side;
         const bottom = Math.max(...rects.map(r => r.y + r.h)) + (open ? C.EXIT_SLACK : 0);
         const y = Math.round(f.outerTop);
-        // a pill stuck to the screen edge: no slack off screen
-        const m = f.monitor;
-        const x0 = Math.max(minX, m.x), x1 = Math.min(maxX, m.x + m.width);
+        // no slack off screen; an open side island keeps hover up to the screen edge beside it
+        const m = f.monitor, gap = open ? C.SLOT_MARGIN : 0;
+        const x0 = this._align === 'start' && minX - m.x < gap ? m.x : Math.max(minX, m.x);
+        const x1 = this._align === 'end' && m.x + m.width - maxX < gap ? m.x + m.width : Math.min(maxX, m.x + m.width);
         return {x: x0, y, w: x1 - x0, h: bottom - y};
     }
 
@@ -1316,10 +1424,8 @@ export class Island {
             const r = this._rects[mode];
             if (!r)
                 continue;
-            // a stuck rect grew upwards by `pad`: its content keeps its place below
-            const pad = r.pad ?? 0;
-            box.set_position(r.x - hb.x, r.y + pad - hb.y);
-            box.set_size(r.w, r.h - pad);
+            box.set_position(r.x - hb.x, r.y + r.pad - hb.y);
+            box.set_size(r.w, r.h - r.pad);
         }
         this._updateGlassGeometry();   // the pill's place on the stage moved with the hit box
         this._placeDrops();
@@ -1331,19 +1437,14 @@ export class Island {
         if (!f)
             return;
         this._rects = this._computeRects(f);
-        const to = this._rects[this._mode] ?? this._rects.compact;
+        const to = this._targetRect(this._rects) ?? this._rects.compact;
         if (![to.x, to.y, to.w, to.h].every(Number.isFinite))
             return;
-        this._setHitbox(this._hitboxFor([to], f));
+        this._setHitbox(this._hitboxFor([this._mode === 'compact' ? this._rects.compact : to], f));
         if (!this._hb)
             return;   // _setHitbox refused non-finite geometry and there is no earlier one
         this._bg.set_position(to.x - this._hb.x, to.y - this._hb.y);
         this._bg.set_size(to.w, to.h);
-        // T2: the shadow only exists while the pill is still.
-        if (this._mode === 'compact')
-            this._bg.remove_style_class_name('di-settled');
-        else
-            this._bg.add_style_class_name('di-settled');
     }
 
     /** Morph the pill to `mode`. */
@@ -1357,6 +1458,8 @@ export class Island {
         if (!f)
             return;
         this._mode = mode;
+        this._staging = false;
+        this._setStage(this._hides() ? 'hidden' : 'shown');
         this._endResize();
         if (mode !== 'compact')
             this._staleHover = false;
@@ -1366,18 +1469,17 @@ export class Island {
             ? {x: this._hb.x + this._bg.x, y: this._hb.y + this._bg.y, w: this._bg.width, h: this._bg.height}
             : null;
         this._rects = this._computeRects(f);
-        const to = this._rects[mode];
+        const to = this._targetRect(this._rects);
 
         const growing = mode !== 'compact';
         const duration = growing ? this._cfg.expandMs : Math.min(C.COLLAPSE_MS, this._cfg.expandMs);
         const animating = animate && duration > 0 && from && !sameRect(from, to);
 
         this._bg.remove_all_transitions();
-        this._bg.remove_style_class_name('di-settled');
         if (animating) {
             // Hit box covers start and end for the whole morph (also while closing: the
             // shell recomputes the input region once; _onHover ignores entries off the pill).
-            this._setHitbox(this._hitboxFor([from, to], f));
+            this._setHitbox(this._hitboxFor([from, mode === 'compact' ? this._rects.compact : to], f));
             // same mode = re-measure (a drawer / sub-page changed the content size)
             this._springTo(from, to, growing, duration, mode, prev === mode);
         } else {
@@ -1396,7 +1498,7 @@ export class Island {
         // Cross-fade the content boxes (each already at its final place).
         for (const m of ['compact', 'expanded', 'activity']) {
             const box = this._boxFor(m);
-            const show = m === mode;
+            const show = this._boxShows(m);
             box.remove_all_transitions();
             if (!animate) {
                 box.opacity = show ? 255 : 0;
@@ -1421,7 +1523,7 @@ export class Island {
                     duration: C.FADE_OUT_MS,
                     mode: C.EASE_FADE,
                     onComplete: () => {
-                        if (!this._destroyed && this._mode !== m) {
+                        if (!this._destroyed && !this._boxShows(m)) {
                             box.hide();
                             if (m === 'expanded')
                                 this._resetRows();
@@ -1536,11 +1638,12 @@ export class Island {
                 return;
             const dt = Math.max(0, msecs - last) / 1000;
             last = msecs;
-            const v = g.step(dt);
-            const hb = this._hb;
-            this._bg.set_position(v.x - hb.x, v.y - hb.y);
-            this._bg.set_size(Math.max(1, v.w), Math.max(1, v.h));
+            this._putPill(g.step(dt));
             this._updateBlur();
+            if (this._stage === 'drop' && g.progress >= 0.8) {
+                this._nextStage();   // on the way: it does not stop as a drop
+                return;
+            }
             // content measured after the morph started (modules filling in
             // on show): follow the real size, keeping the current speed
             if (++n % 3 === 0 && this._refineSpringTarget())
@@ -1554,6 +1657,17 @@ export class Island {
         tl.start();
     }
 
+    /** One frame of a morph. Sides on whole pixels: a half covered one shows as a line beside the shoulder. */
+    _putPill({x, y, w, h}) {
+        const left = Math.round(x), right = Math.max(left + 1, Math.round(x + w));
+        this._bg.set_position(left - this._hb.x, y - this._hb.y);
+        this._bg.set_size(right - left, Math.max(1, h));
+        if (this._staging) {   // the clock is not cut off by the sides of a pill too narrow for it
+            const whole = w / this._rects.compact.w;
+            this._compactBox.opacity = Math.round(255 * Math.max(0, Math.min(1, (whole - 0.88) / 0.1)));
+        }
+    }
+
     /** Re-measure the target of a running morph. True if it moved. */
     _refineSpringTarget() {
         const g = this._springs;
@@ -1561,7 +1675,7 @@ export class Island {
         if (!g || !f || !this._springTl)
             return false;
         const rects = this._computeRects(f);
-        const to = rects[this._mode];
+        const to = this._targetRect(rects);
         if (!to || ![to.x, to.y, to.w, to.h].every(Number.isFinite))
             return false;
         const t = g.targets();
@@ -1569,12 +1683,11 @@ export class Island {
             return false;
         const v = g.values();
         this._rects = rects;
-        this._setHitbox(this._hitboxFor([{x: v.x, y: v.y, w: v.w, h: v.h}, to], f));
+        this._setHitbox(this._morphHitbox({x: v.x, y: v.y, w: v.w, h: v.h}, to, f));
         // The hit box (and with it the pill's parent) moved; the pill was placed for this
         // frame against the old one. Put it back where it is on screen, or it jumps sideways
         // for a frame while opening.
-        const hb = this._hb;
-        this._bg.set_position(v.x - hb.x, v.y - hb.y);
+        this._putPill(v);
         if (this._resizing)
             this._followResize();   // the content box moved: hold the clock in this same frame
         this._updateGlassGeometry();
@@ -1586,8 +1699,12 @@ export class Island {
         if (!this._springTl)
             return;
         this._stopSpring();
-        if (!this._destroyed && !this._actorGone)
+        if (!this._destroyed && !this._actorGone) {
             this._endResize();
+            if (this._staging)
+                this._showCompactBox(this._stage === 'shown', false);
+        }
+        this._staging = false;
         if (this._phase === 'opening')
             this._phase = 'open';
         else if (this._phase === 'closing')
@@ -1881,7 +1998,7 @@ export class Island {
         this._compactModules = this._modules.filter(m => compactSet.has(m));
 
         this._syncCompactWidth();
-        this._settle();
+        this._place();   // the pill may be on its way out of the edge
         this._kickPoll();
     }
 
@@ -2134,7 +2251,7 @@ export class Island {
         this.actor.destroy();   // destroys all child actors too
 
         this.actor = null;
-        this._root = this._bg = this._content = this._rim = this._shadow = null;
+        this._root = this._bg = this._content = this._shoulders = this._light = null;
         this._compactBox = this._compactRow = this._placeholder = null;
         this._expandedBox = this._backdrop = this._expandedInner = this._headerRow = this._tilesRow = this._mainRow = this._bannerRow = null;
         this._activityButton = null;

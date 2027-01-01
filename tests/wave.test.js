@@ -1,5 +1,5 @@
 // gjs -m tests/wave.test.js
-import {perimeterPoints, waveOffset, perimeterLength} from '../damla@10sinan.github.io/lib/wave.js';
+import {hangingPoints, perimeterPoints, waveOffset, perimeterLength} from '../damla@10sinan.github.io/lib/wave.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; print(`FAIL ${m}`); } };
@@ -39,6 +39,26 @@ const offEnd = waveOffset(total, total, 1.3, 2, 30);
 ok(Math.abs(off0 - offEnd) < 1e-9, 'whole number of waves: seamless');
 ok(Math.max(...pts.map(p => Math.abs(waveOffset(p.s, total, 0.7, 2.2, 30)))) <= 2.2 + 1e-9, 'amplitude bound');
 ok(perimeterPoints(0, 0, 0).length === 0, 'empty rect');
+
+// hanging from the screen edge: shoulder, down, along the bottom, up, shoulder
+const S = 9, hang = hangingPoints(W, H, R, S, 3), first = hang[0], end = hang[hang.length - 1];
+ok(Math.hypot(first.x + S, first.y) < 1e-6 && Math.hypot(end.x - W - S, end.y) < 1e-6, 'from tip to tip');
+ok(hang.every((p, i) => i === 0 || i === hang.length - 1 || p.y > 0), 'nothing along the top edge');
+ok(Math.abs(end.s - (2 * Math.PI / 2 * (S + R) + 2 * (H - R - S) + W - 2 * R)) < 1e-6, 'length of the open line');
+ok(hang.every((p, i) => i === 0 || Math.abs(Math.hypot(p.x - hang[i - 1].x, p.y - hang[i - 1].y) - 3) < 0.15), 'even steps, no gap');
+ok(hang.every(p => Math.abs(Math.hypot(p.nx, p.ny) - 1) < 1e-6), 'unit normals');
+// a step along the normal leaves the shape: body with round bottom corners, plus the shoulders
+const inside = (x, y) => {
+    if (y < 0 || y > H)
+        return false;
+    const out = x < 0 ? -x : x > W ? x - W : 0;
+    if (out > 0)   // in a shoulder: outside the circle that cuts it
+        return y < S && out < S && Math.hypot(S - out, S - y) > S;
+    const c = x < R ? R : x > W - R ? W - R : x;
+    return y < H - R || Math.hypot(x - c, y - (H - R)) < R;
+};
+ok(hang.slice(1, -1).every(p => inside(p.x - p.nx * 0.5, p.y - p.ny * 0.5) && !inside(p.x + p.nx * 0.5, p.y + p.ny * 0.5)), 'normals point out of the shape');
+ok(hangingPoints(60, 12, 26, 4.8).every(p => p.y <= 12.01 && Number.isFinite(p.x)), 'a small pill: radius clamped');
 
 print(fails ? `${fails} FAILED` : 'wave ok');
 imports.system.exit(fails ? 1 : 0);

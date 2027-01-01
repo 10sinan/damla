@@ -4,7 +4,7 @@ Kısa tanıtım ve kurulum: [README](../README.md).
 
 Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir: `damla@10sinan.github.io/lib/…`.
 
-Üst panelde **üç siyah hap**. **Tıklama yok**: her şey üstüne gelince açılır, imleç çekilince kapanır.
+Üst panelde, ekranın üst kenarından damla gibi sarkan **üç koyu hap**. **Tıklama yok**: her şey üstüne gelince açılır, imleç çekilince kapanır.
 
 ```
 [ sol: istatistik ]  (Activities yerine)     [ orta: saat + müzik ]     [ sağ: ses/Wi-Fi/pil ]
@@ -12,9 +12,9 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 
 | | Panelde (kapalı) | Üstüne gelince |
 |---|---|---|
-| **Sol** (Activities'in yerine) | `CPU 8%  RAM 62%` (seçilebilir) | CPU, RAM, sıcaklık, ağ, pil, **GPU**, **disk** karoları · son 60 sn'nin **canlı CPU / RAM / ağ grafiği** · **en çok CPU ve bellek kullanan 3 uygulama** |
+| **Sol** (Activities'in yerine) | simge + değer: işlemci `8%`, bellek `62%` (seçilebilir); uyarıda sarı / kırmızı | CPU, RAM, sıcaklık, ağ, pil, **GPU**, **disk** karoları · son 60 sn'nin **canlı CPU / RAM / ağ grafiği** · **en çok CPU ve bellek kullanan 3 uygulama** |
 | **Orta** (saatin yerine) | saat, bildirim noktası, **müzik (kapak + equalizer)** | en üstte **büyük saat + tarih** · **müzik kartı** · **takvim** (ay görünümü, ‹ › ile ay değiştir, başlığa tıkla = bugün) · **bildirim listesi** (tıkla = aç, × = kapat, Temizle) |
-| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | sekme yok; açıkken köşeye yapışır. Ses + parlaklık kaydırıcıları, Wi-Fi ve Bluetooth kartları, simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu), pil + ekran görüntüsü, ayarlar, kilit, güç |
+| **Sağ** (Quick Settings) | Wi-Fi sinyali, ses, Bluetooth (bağlıyken), Rahatsız Etme (açıkken), pil + yüzde | sekme yok. Ses + parlaklık kaydırıcıları, Wi-Fi ve Bluetooth kartları, simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut, Uçak modu), pil + ekran görüntüsü, ayarlar, kilit, güç |
 
 - **Super+S:** GNOME'un Quick Settings kısayolu (varsayılan `Super+S`, GNOME Ayarlar → Klavye'den değiştirdiysen o tuş) GNOME menüsü yerine **sağ island'ı** açar. Fare olmadan da açık kalır. Kapatmak için tekrar `Super+S`, `Esc` ya da island dışına tıklama yeter; dışarı tıklama yalnızca island'ı kapatır, alttaki pencereye geçmez. `shortcut-qs=false` ile GNOME'un menüsü geri gelir. Sağ island kapalıyken ya da tam ekranda kısayol yine GNOME'un menüsünü açar.
 - **Sol island ve Activities:** Island, GNOME'un Activities düğmesinin yerini alır. Genel bakış yine **Super** tuşuyla (ve varsa hot corner ile) açılır. Düğmeyi geri istersen `damla-config`'ten sol island'ı kapat: `stats-enabled=false`.
@@ -28,10 +28,11 @@ Bu kılavuzdaki `lib/…` ve `modules/…` yolları eklenti klasörüne göredir
 
 Spotify, tarayıcılar (YouTube Music dahil), VLC, Rhythmbox gibi **MPRIS** destekleyen her oynatıcıyla çalışır:
 
+- **Kart hep yerinde:** Müzik çalmıyorken de durur; oynatıcı yoksa "Müzik çalmıyor" yazar, düğmeler sönüktür.
 - **Panelde:** Çalarken küçük kapak ve hareketli equalizer görünür. Müzik durunca ya da oynatıcı kapanınca kaybolur ve pill eski genişliğine döner.
 - **Üstüne gelince:** Saatin altında kart açılır. Kartta kapak, başlık, sanatçı, albüm, ilerleme çubuğu ve ⏮ ⏯ ⏭ düğmeleri vardır. İlerleme çubuğuna tıklayınca şarkıda o noktaya atlar.
 - **Şarkıya göre renk:** Kartın zemini kapağın bulanık, koyulaştırılmış halidir; kapak kartın sol kenarını kaplar ve sağa doğru zemine erir. Kapaktan ayrıca **iki renk** çıkarılır (beyaz çerçeve gibi kenarlar yok sayılır; tek renkli kapakta ikinci renk komşu bir ton olur); equalizer ve island'ın gövdesi bu renkleri alır. Oynat düğmesi ve ilerleme çubuğu beyazdır. Şarkı değişince kapak bastığın yöne kart gibi döner, zemin çapraz solarak değişir.
-- **Hareket:** Çalarken equalizer çubukları (kartta 5 adet, iki renkli) oynar; GNOME'da animasyonlar kapalıysa farklı boylarda sabit durur. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), kenarı albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner.
+- **Hareket:** Çalarken equalizer çubukları (kartta 5 adet, iki renkli) oynar; GNOME'da animasyonlar kapalıysa farklı boylarda sabit durur. **Müzik çalarken island'ın gövdesi de albüm renginde iki renkli bir gradient'e dönüşür** (panelde, açıkken ve şarkı değişimi önizlemesinde), alt kenarındaki ışık albüm renginde yanar; duraklayınca ya da müzik bitince 0,7 sn'de tema rengine geri döner.
 - **Şarkı değişince:** Island kısa süre (4 sn) kapak, başlık ve sanatçıyla açılır. `music-popup` ile kapatılabilir.
 - Birden çok oynatıcı varsa çalan, yoksa en son çalan gösterilir.
 - Kapaklar `file://` (yalnızca normal dosya) ya da `https://` adresinden alınır, en fazla 8 MB. `https` için yalnızca oynatıcının bildirdiği kapak adresi istenir, başka bir şey gönderilmez. Kapak adresini oynatıcı (tarayıcıda web sayfası) belirlediği için `http://`, yönlendirmeler ve yerel ağ adresleri (`localhost`, `192.168.x.x`, `10.x.x.x`, `.local` …) reddedilir; bunlarda kapak görünmez.
@@ -78,8 +79,8 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 - Caps Lock, klavye düzeni gibi diğer OSD'ler ve tam ekrandaki değişiklikler GNOME'un kendi göstergesinde kalır.
 
 - **Hover:** Üstüne gelince hemen, yaylanarak açılır. İmleç çekilince 150 ms sonra kapanır. İmleç yokken 5 sn sonra kendiliğinden kapanır.
-- **Liquid glass:** Island gövdesi yarı saydam cam gibidir: arkası görünür, üstte hafif parlama ve ışıklı bir kenar çizgisi olur. Gücü `glass-strength` (0-100, varsayılan 60) ile ayarlanır; `0` eski düz siyah gövdedir. Müzik çalarken albüm renkleri de camın içinden görünür.
-- **Liquid glass görünümü (`liquid-glass`, varsayılan KAPALI):** Island **açıkken** gövde gerçek bir cam parçası gibi davranır: arkasındaki pencerelerin, duvar kağıdının ve panelin canlı bir kopyası (`Clutter.Clone`) bir GLSL shader'dan (`lib/glass.js`) geçer. Kenara yaklaştıkça arka plan kavisli bir cam kenarından bakılıyormuş gibi bükülür (kırılma), en çok büküldüğü yerde kırmızı ve mavi hafifçe ayrışır, sol üstten gelen ışık kenarda parlama ve ince bir parlak çizgi bırakır. Yuvarlak köşeler shader'da kenar yumuşatmalı olarak kesilir. Temalar ve albüm renkleri camın tonu olarak aynen çalışır. Kapalı (compact) island panelin üstünde durduğu için bükecek bir şey yoktur; orada eski ucuz görünüm kalır (yarı saydam gövde, üstü parlak 1 px kenar) ve kopya gizlenir, maliyeti olmaz. Overview'da cam kapanır. Açıkken `glass-strength`'i (Ayarlar'da "Klasik cam gücü") geçersiz kılar.
+- **Liquid glass:** Island gövdesi yarı saydam cam gibidir: ekranın üst kenarından omuzlarıyla sarkar, yukarıda koyu, aşağıda açıktır; ışık yalnızca alt kenarda durur, çevre çizgisi yoktur. Açıkken de şekil aynıdır. Gücü `glass-strength` (0-100, varsayılan 60) ile ayarlanır; `0` düz, opak gövdedir. Müzik çalarken albüm renkleri de camın içinden görünür.
+- **Liquid glass görünümü (`liquid-glass`, varsayılan KAPALI):** Island **açıkken** gövde gerçek bir cam parçası gibi davranır: arkasındaki pencerelerin, duvar kağıdının ve panelin canlı bir kopyası (`Clutter.Clone`) bir GLSL shader'dan (`lib/glass.js`) geçer. Kenara yaklaştıkça arka plan kavisli bir cam kenarından bakılıyormuş gibi bükülür (kırılma), en çok büküldüğü yerde kırmızı ve mavi hafifçe ayrışır, ışık yalnızca alt kenarda parlak bir çizgi bırakır; üst kenarda bükülme olmaz. Omuzlar ve yuvarlak köşeler shader'da kenar yumuşatmalı olarak kesilir. Temalar ve albüm renkleri camın tonu olarak aynen çalışır. Kapalı (compact) island panelin üstünde durduğu için bükecek bir şey yoktur; orada ucuz görünüm kalır (yukarıda koyu, aşağıda açık yarı saydam gövde, yalnızca alt kenarda ışık) ve kopya gizlenir, maliyeti olmaz. Açıkken `glass-strength`'i (Ayarlar'da "Klasik cam gücü") geçersiz kılar.
   - **Görünüm ayarları** (Ayarlar → Genel → *Liquid glass*, ya da `damla-config`). Hepsi **anında** uygulanır, island yeniden kurulmaz (`extension.js` `GLASS_LIVE_KEYS` → `Island.setGlassConfig` → `LiquidGlass.configure`):
 
     | ayar | aralık (varsayılan) | ne yapar |
@@ -87,16 +88,18 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
     | `liquid-glass-refraction` | 0–100 (60) | kenarın arkasını ne kadar büktüğü; 0 = düz cam |
     | `liquid-glass-rim` | 8–48 px (24) | bükülen kenar bandının genişliği |
     | `liquid-glass-tint` | 0–100 (40) | camın koyuluğu; açık arka planda yazı okunurluğu |
-    | `liquid-glass-highlight` | 0–100 (50) | kenardaki ışık |
+    | `liquid-glass-highlight` | 0–100 (50) | alt kenardaki ışık |
     | `liquid-glass-dispersion` | 0–100 (40) | kenarda kırmızı / mavi ayrışma |
     | `liquid-glass-blur` | açık/kapalı (kapalı) | **Buzlu cam:** camın içinden görüneni bulanıklaştırır (`Shell.BlurEffect`, ACTOR modunda, kırılmadan önce) |
     | `liquid-glass-blur-radius` | 2–30 px (10) | buzlu camın bulanıklık miktarı |
 
     **Hazır ayarlar** (yalnızca Ayarlar penceresinde): *Berrak*, *Buzlu*, *Güçlü*, *Sade*; değerler hiçbirine uymuyorsa *Özel* görünür. **Önizle** anahtarı Ayarlar penceresi açıkken orta island'ı açık tutar, böylece kaydırıcıların etkisi anında görülür. Pencere kapanınca ve her girişte kendiliğinden kapanır (`liquid-glass-preview`).
   - **Blur my Shell ile:** kopya `panelBox`'ı değil yalnızca `Main.panel`'i içerir. Blur my Shell panel blur'unu `panelBox`'a, `Main.panel`'in yanına koyar ve bu efekt çizildiği tamponu okur; camın içinde ikinci kez çizilince gerçek panelin blur'unu bozuyordu. Uyumluluk kontrolü: `EXTRA_EXT=blur-my-shell@aunetx BODY=tests/bms-body.sh tests/headless-smoke.sh 1 <klasör>` (headless'ta BMS blur'u yazılım GL'de çalışmadığı için yalnızca panelin island açılınca değişmediğini doğrular).
-  - Bilinen sınır: kopya yalnızca pencereleri, duvar kağıdını ve paneli içerir; dock gibi diğer shell öğeleri ve yan yana duran öbür island'lar camın içinde görünmez. Dış gölge `St` `box-shadow`'u yerine Cairo ile çizilir, çünkü `St` yuvarlak köşenin dışına kare gölge basıyordu.
+  - Bilinen sınır: kopya yalnızca pencereleri, duvar kağıdını ve paneli içerir; dock gibi diğer shell öğeleri ve yan yana duran öbür island'lar camın içinde görünmez.
 - **Ayarlar:** Hepsi `damla-config` terminal arayüzünden değiştirilir ve **anında** uygulanır.
 - **Gizlenme:** Tam ekran uygulamalarda panelle birlikte gizlenir. Etkinlikler ekranında görünür kalır.
+- **Island'ları gizle (`auto-hide`, varsayılan KAPALI):** Island'lar üst kenarın içinde durur. Fare üst kenara (panel + 18 px, yalnızca ana ekran) gelince en yakındaki damla gibi sarkıp hapa yayılır; üstüne gelince açılır, fare gidince yaklaşık yarım saniye sonra geri çekilir. Fare düğmesi basılıyken (pencere sürüklerken) belirmez. Ses, parlaklık, bildirim ve "şimdi çalıyor" gelince ilgili hap inip gösterir ve yeniden gizlenir; Super+S çalışır. GNOME'un üst paneli yerinde kalır. Hangi hapın çıkacağı: `lib/edgePick.js`; fareyi izleyen: `lib/edgeReveal.js`.
+- **Üst paneli gizle (`hide-panel`, varsayılan KAPALI):** GNOME'un üst paneli ve üzerindeki diğer simgeler (başka eklentilerinkiler de) görünmez ve tıklama almaz; yalnızca island'lar kalır. Panelin yeri boş bırakılır, böylece haplar pencere düğmelerini örtmez. *Island'ları gizle* de açıksa pencereler bütün ekranı kaplar; hap bu kez yalnızca fare ekranın en üst 2 pikseline değince gelir, çünkü hemen altında pencerelerin başlık çubuğu vardır. Hap inince altındaki düğmeleri örter, fare uzaklaşınca çekilir.
 - **Veri okuma:** Veriler `/proc`, `/sys` ve shell servisleri (Gvc, NetworkManager, GnomeBluetooth, PowerProfiles) üzerinden **asenkron** okunur; ana thread bloklanmaz.
 - **Tasarım:** Tamamen özgündür; üçüncü taraf ikon ya da karakter kullanılmaz.
 
@@ -155,10 +158,12 @@ damla-config reset                                       # hepsini varsayılana 
 |---|---|---|
 | `center-enabled` / `stats-enabled` / `qs-enabled` | açık | orta / sol (istatistik) / sağ island |
 | `expand-on-hover` | açık | üstüne gelince aç (tek açılma yolu) |
+| `auto-hide` | kapalı | island'lar üst kenarda gizli durur, fare yaklaşınca en yakındaki damlar |
+| `hide-panel` | kapalı | GNOME'un üst paneli görünmez, yalnızca island'lar kalır; `auto-hide` ile birlikte pencereler bütün ekranı kaplar |
 | `hover-expand-delay` | 0 ms | açılmadan önce bekleme |
 | `leave-collapse-delay` | 150 ms | imleç çekilince kapanmadan önce bekleme |
 | `auto-collapse` | 5000 ms | imleç yokken kendiliğinden kapanma (0 = asla) |
-| `animation-duration` / `spring` | 420 ms / açık | açılma animasyonu, yaylanma |
+| `animation-duration` / `spring` | 420 ms / açık | animasyon hızı: damlama ve açılma (küçük = hızlı, `0` = animasyonsuz), yaylanma |
 | `poll-compact` / `poll-expanded` | 2000 / 1000 ms | veri yenileme aralığı |
 | `center-modules` | music, calendar, notifications, claude | orta island içeriği (müzik kartı saatin altında, takvim/bildirimler yanyana) |
 | `center-compact-modules` | music | saatin yanında panelde görünenler |
@@ -294,7 +299,7 @@ damla-config claude-calibrate 37      # ya da: Ayarlar penceresi → Özellikler
 
 ### Sağ island
 
-Üstte sekme yok. Island açılınca ekranın sağ üst köşesine yapışır (üst ve sağ kenar boşluksuz, yalnızca sol-alt köşe yuvarlak; sol island da aynı şekilde sol üst köşeye). Ayrıntılar **sayfalarda**: Wi-Fi ve Bluetooth kartlarındaki **›** kendi sayfasını, ses satırındaki **›** Ses'i, pil ve **⏻** Sistem'i, alt satırdaki pano düğmesi (pano geçmişi açıksa) Pano'yu açar. Basılan kutu ya da düğme büyüyerek sayfaya dönüşür; sayfanın başında adı ve onu eski yerine küçülten **‹ Geri** var. Island her açıldığında Genel ekranından başlar. Açık olan kartlar ve düğmeler beyaz görünür.
+Üstte sekme yok. Island açılınca kapalı hapın sağ hizasından sola ve aşağı büyür, üst kenardan omuzlarıyla sarkar (sol island da aynı şekilde sol hizasından); ekran kenarında küçük bir boşluk kalır, fare oraya değince de açık kalır. Ayrıntılar **sayfalarda**: Wi-Fi ve Bluetooth kartlarındaki **›** kendi sayfasını, ses satırındaki **›** Ses'i, pil ve **⏻** Sistem'i, alt satırdaki pano düğmesi (pano geçmişi açıksa) Pano'yu açar. Basılan kutu ya da düğme büyüyerek sayfaya dönüşür; sayfanın başında adı ve onu eski yerine küçülten **‹ Geri** var. Island her açıldığında Genel ekranından başlar. Açık olan kartlar ve düğmeler beyaz görünür.
 
 - **Genel:** ses ve parlaklık kaydırıcıları; Wi-Fi ve Bluetooth büyük kartları (karta tıklamak aç/kapa yapar, **›** o kartın sayfasını açar); tek sırada simge şeridi (Karanlık, Gece ışığı, Rahatsız etme, Güç modu, Uyanık tut; Uçak modu yalnızca GNOME gösterdiğinde); en altta pil ile ekran görüntüsü, ayarlar, kilit ve **⏻**. Pil ve ⏻ Sistem sayfasını açar.
 - **Wi-Fi** ve **Bluetooth:** ayrı sayfalar, her birinin başlığında kendi aç/kapa anahtarı: "Bağlı ağ / Diğer ağlar" ve "Bağlı / Cihazlarım" bölümleri, kayıtlı/güvenli/açık ağ bilgisi, bağlanırken dönen gösterge, bağlı Bluetooth cihazında pil yüzdesi, her sayfanın altında "Diğer ayarlar…".
@@ -354,7 +359,7 @@ Bilgisayar prizdeyken pil simgesi yeşil ve şimşekli olur — şarj sınırı 
 
 ### Temalar
 
-`damla-config` → Görünüm → **Renk teması**: Mürekkep (siyah, varsayılan), Gece mavisi, Gün batımı, Orman, Gül. Tema island'ın zeminini, kenarını (üstüne gelince parlar) ve varsayılan vurgu rengini birlikte değiştirir. **Vurgu rengini** ayrıca elle seçersen o, temanın rengini ezer; "tema rengi" seçeneği temanınkine döner. Müzik çalarken kenar albüm renginde yanmaya devam eder.
+`damla-config` → Görünüm → **Renk teması**: Mürekkep (siyah, varsayılan), Gece mavisi, Gün batımı, Orman, Gül. Tema island'ın zeminini, alt kenarındaki ışığı (üstüne gelince parlar) ve varsayılan vurgu rengini birlikte değiştirir. **Vurgu rengini** ayrıca elle seçersen o, temanın rengini ezer; "tema rengi" seçeneği temanınkine döner. Müzik çalarken bu ışık albüm renginde yanar.
 
 ### Eski ayarların taşınması
 
@@ -371,7 +376,7 @@ Animasyon sırasında hiçbir içerik yeniden yerleşmez:
 - **Hareket eden tek parça:** Yalnızca içi boş siyah arka plan (`bg`) büyüyüp küçülür.
 - **İçerik:** Saat, karolar, OSD ve bildirim zaten son konumlarında durur; yalnızca solup belirir ve `bg`'nin dikdörtgenine göre kırpılır.
 - **Fare alanı (hitbox):** Bir açılma/kapanmada yalnızca 1 kez boyut değiştirir. Önceden her karede değişiyordu ve shell her karede input bölgesini yeniden hesaplıyordu.
-- **Köşeler:** Yarıçap her karede `min(26 px, yükseklik/2)` olarak hesaplanır, bu yüzden köşeler hiçbir karede bozulmaz.
+- **Köşeler:** Yarıçap her karede `min(26 px, yükseklik/2, genişlik/2)` olarak hesaplanır, omuz yüksekliğin 0,4'ünü geçmez, bu yüzden köşeler hiçbir karede bozulmaz.
 - **Gölge yok:** Island'ların arkasında gölge yok (hem görünüm hem performans için).
 - **Çubuklar:** Seviye çubukları genişlik yerine `scale_x` ile anime edilir.
 - **Veri yenileme:** Kapalıyken yalnızca panelde görünen modüller yenilenir. Açılınca veri yenilemesi animasyon bitince yapılır.
@@ -415,6 +420,8 @@ damla@10sinan.github.io/
 │   ├── artFetch.js poster.js  # kapak adresi kontrolleri, müzik kartının zemini ve kapağı
 │   ├── history.js graph.js diskio.js  # canlı grafikler için örnek tamponu + Cairo çizimi, disk hızı
 │   ├── clipboardStore.js  # pano geçmişi (bellekte), clipList.js: liste mantığı
+│   ├── topPanel.js        # Üst paneli gizle: paneli görünmez yapar, yerini pencerelere bırakır
+│   ├── edgePick.js edgeReveal.js  # Island'ları gizle: hangi hap çıkar (saf mantık), fareyi izleyen
 │   ├── glyphs.js          # sağ ikon satırının Cairo ile çizilmiş ikonları (glyphLogic.js: seviye/renk kararları)
 │   ├── wave.js            # Claude bildirimindeki dalgalı çizginin geometrisi
 │   ├── settings.js        # GSettings → config
@@ -447,6 +454,7 @@ tests/
 ├── wave.test.js           # dalgalı çizgi geometrisi testleri (gjs)
 ├── liquid.test.js         # hapı dolduran sıvı: seviye, çalkalanma, durulma (gjs)
 ├── drops.test.js          # Claude damlaları: oturum durumları, sıra, hareket (gjs)
+├── edgepick.test.js       # gizliyken fareye en yakın hapın seçimi (gjs)
 ├── poster.test.js         # müzik kartının zemini ve kapağı (gjs)
 ├── qstabs.test.js         # sağ island sayfaları: başlıklar, pil süresi, büyüme (gjs)
 ├── artfetch.test.js       # kapak adresi kontrolleri + boyut sınırı (gjs)
@@ -463,6 +471,7 @@ tests/
 ├── smoke-body.sh          # o shell içinde çalışan kontroller
 ├── glass-body.sh          # liquid glass kontrolleri: canlı ayarlar, önizleme; MEASURE=1 ile CPU ölçümü (BODY=tests/glass-body.sh tests/headless-smoke.sh)
 ├── qs-grow-body.sh        # hızlı ayarlar sayfalarının karttan büyümesi (BODY=tests/qs-grow-body.sh)
+├── auto-hide-body.sh      # Island'ları gizle: sanal fareyle belirme, açılma, gizlenme (BODY=tests/auto-hide-body.sh)
 ├── drops-body.sh          # Claude damlaları: doğma, bekleme, bitiş, Esc, nefes, izin, müzik, cam (BODY=tests/drops-body.sh)
 └── bms-body.sh            # Blur my Shell uyumu: island açılınca panel değişmemeli (EXTRA_EXT=blur-my-shell@aunetx)
 ```
@@ -529,7 +538,7 @@ tests/headless-quota-failure.sh   # gerçek kota: kötü giriş durumunda kendin
 - OSD ve bildirimin arka arkaya iki kez doğru görünmesi
 - kaynak uyarıları (eşik, yeniden kurulma, sessiz başlangıç), Super+S ile açma/kapama ve modal yakalamanın bırakılması, ekran görüntüsü önizlemesi
 - müzik: oynatıcının bulunması, kapaktan renk, Next / PlayPause / konum atlama, şarkı değişince önizleme, oynatıcı kapanınca pill'in eski haline dönmesi (sahte MPRIS oynatıcıyla)
-- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sayfalar (Wi-Fi, Bluetooth, Ses, Sistem, Pano; ‹ Geri), beyaz açık kartlar, köşeye yapışma, simge şeridi, kaydırıcılar
+- tıklamanın kalkması; orta panelde takvim + bildirim listesi; sağ panelde sayfalar (Wi-Fi, Bluetooth, Ses, Sistem, Pano; ‹ Geri), beyaz açık kartlar, üst kenardan sarkma, simge şeridi, kaydırıcılar
 - kaydırıcı sürüklenirken island'ın açık kalması
 - özellikler kapatılınca ve `disable` sonrasında GNOME'un kendi OSD'sine ve bildirim balonuna dönülmesi
 

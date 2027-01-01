@@ -11,7 +11,7 @@ export default class CpuModule extends IslandModule {
     }
 
     buildCompact() {
-        this._compact = new Meter({accent: this.accent, title: 'CPU', compact: true});
+        this._compact = new Meter({accent: this.accent, icon: 'cpu', compact: true});
         return this._compact.actor;
     }
 

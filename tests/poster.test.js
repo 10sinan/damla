@@ -1,5 +1,5 @@
 // Run: gjs -m tests/poster.test.js
-import {backdropRgba, posterCoverRgba, sameCover} from '../damla@10sinan.github.io/lib/poster.js';
+import {backdropRgba, isAppIcon, posterCoverRgba, sameCover} from '../damla@10sinan.github.io/lib/poster.js';
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
@@ -74,6 +74,22 @@ print('backdropRgba');
     check('backdrop inside opaque', at(round, 40, 4, 4)[3] === 255);
     check('backdrop all four corners', at(round, 40, 39, 0)[3] === 0 && at(round, 40, 0, 9)[3] === 0 &&
         at(round, 40, 39, 9)[3] === 0);
+}
+
+print('isAppIcon');
+{
+    // alpha per pixel: a circle (app logo), a square with rounded corners (cover)
+    const shape = alpha => {
+        const pixels = new Uint8Array(16 * 16 * 4);
+        for (let y = 0; y < 16; y++)
+            for (let x = 0; x < 16; x++)
+                pixels[(y * 16 + x) * 4 + 3] = alpha(x + 0.5, y + 0.5) ? 255 : 0;
+        return {pixels, ch: 4, stride: 64};
+    };
+    check('round logo', isAppIcon(shape((x, y) => Math.hypot(x - 8, y - 8) < 8)));
+    const inset = v => Math.max(0, 3 - v, v - 13);
+    check('cover with rounded corners', !isAppIcon(shape((x, y) => Math.hypot(inset(x), inset(y)) < 3)));
+    check('opaque cover', !isAppIcon(shape(() => true)) && !isAppIcon({pixels: new Uint8Array(768), ch: 3, stride: 48}));
 }
 
 print('posterCoverRgba');

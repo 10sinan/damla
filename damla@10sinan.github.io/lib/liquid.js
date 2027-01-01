@@ -15,6 +15,14 @@ const BUBBLE_S = 0.9;            // time from the bottom to the top
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+/**
+ * Where the front stands, in px from the tip of the left shoulder. The level is that of the pill
+ * between its shoulders (`s` px each, `w` = all three); the last 5 % also fill the right one.
+ */
+export function surfaceX(level, w, s) {
+    return s + (w - 2 * s) * level + s * (clamp(level, 0.95, 1) - 0.95) / 0.05;
+}
+
 export class Liquid {
     constructor(level = 0) {
         this._spring = new Spring(0.45, 0.7);   // in percent

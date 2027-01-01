@@ -87,6 +87,12 @@ EN = {
     "Sağ island (Quick Settings)": "Right island (Quick Settings)",
     "Sağ üstteki durum ikonlarını siyah hapın içine alır.": "Puts the top-right status icons in the black pill.",
     "Üstüne gelince aç": "Open on hover",
+    "Island'ları gizle": "Hide the islands",
+    "Island'lar üst kenarın içinde durur; fare kenara yaklaşınca en yakındaki damlayıp görünür. Ses, bildirim ve kısayollar çalışmaya devam eder.":
+        "The islands stay in the top edge; the nearest one drops out when the pointer comes close. Volume, notifications and shortcuts keep working.",
+    "Üst paneli gizle": "Hide the top panel",
+    "GNOME'un üst paneli ve üzerindeki diğer simgeler görünmez, yalnızca island'lar kalır. Island'ları gizle de açıksa pencereler bütün ekranı kaplar ve island'lar yalnızca fare ekranın en üstüne değince gelir.":
+        "GNOME's top panel and the other icons on it are not shown, only the islands stay. With Hide the islands on as well, windows fill the whole screen and an island comes only when the pointer touches the very top of the screen.",
     "Island'lar yalnızca üstüne gelince açılır (tıklama yok). Kapatırsan hiç açılmazlar.":
         "Islands open only on hover (no clicks). If off, they never open.",
     "Saatte saniye göster": "Show seconds on the clock",
@@ -128,7 +134,9 @@ EN = {
     "Orta island'daki Claude kartı için 5 saatlik oturum limitin (bin token). 0 = yalnızca kullanılanı göster; yazarsan kalan yüzdeyi görürsün. Kullanım yerel kayıtlardan tahmin edilir.":
         "Your 5-hour session limit (thousands of tokens) for the Claude card in the center island. 0 = just show what was used; set it to see the percentage left. Usage is estimated from local logs.",
     "İmleç üstünde değilken bu süre sonunda kapanır. 0 = asla.": "Closes after this time when not hovered. 0 = never.",
-    "Açılma animasyonu": "Open animation", "Yaylanarak açılma animasyonunun süresi.": "Duration of the spring-open animation.",
+    "Animasyon hızı": "Animation speed", "animasyonsuz": "none",
+    "Island'ların damlama ve açılma animasyonunun süresi. Küçük = hızlı, 0 = animasyonsuz.":
+        "How long the islands take to drop out and to open. Smaller = faster, 0 = no animation.",
     "Bildirim önizleme süresi": "Notification preview time",
     "Bildirim önizlemesinin ekranda kalma süresi (üstüne gelince durur).": "How long the notification preview stays (pauses on hover).",
     "Yaylanma efekti": "Spring effect",
@@ -146,12 +154,12 @@ EN = {
     "Ton": "Tint", "tamamen berrak": "fully clear",
     "Açık camın ne kadar koyu olduğu; daha fazla ton açık renkli arka planlarda yazıyı okunur tutar. Anında uygulanır.":
         "How dark the open glass is; more tint keeps text readable on bright backgrounds. Applies instantly.",
-    "Parlama": "Highlight", "Camın kenarındaki ışığın gücü. Anında uygulanır.": "Strength of the light on the glass's rim. Applies instantly.",
+    "Parlama": "Highlight", "Alt kenardaki ışığın gücü. Anında uygulanır.": "Strength of the light along the bottom edge. Applies instantly.",
     "Renk ayrışması": "Color fringe",
     "Kenarın en çok büküldüğü yerde kırmızı / mavi ayrışma. Anında uygulanır.": "Red / blue split where the rim bends the most. Applies instantly.",
     "Klasik cam gücü": "Classic glass strength", "düz siyah": "solid black",
-    "Liquid glass kapalıyken: island gövdesi yarı saydam olur, üstte cam parlaması ve ışıklı kenar çıkar. 0 = eski düz siyah gövde.":
-        "While Liquid glass is off: the island body becomes translucent, with a sheen at the top and a lit rim. 0 = the old solid black body.",
+    "Liquid glass kapalıyken: island gövdesi koyu cam olur: yukarıda koyu, aşağıda açık, ışık alt kenarda. 0 = düz, opak gövde.":
+        "While Liquid glass is off: the island body is dark glass: dark at the top, clearer at the bottom, lit along the bottom edge. 0 = a solid body.",
     "Liquid glass görünümü gerekir. Açık island'ın içinden görüneni bulanıklaştırır.":
         "Needs the Liquid glass look. Blurs what is seen through the open island.",
     "Açılıp kapanırken bulanıklık": "Blur while opening/closing",
@@ -272,6 +280,10 @@ TABS = [
              help="Paneldeki saatin yerine geçen island. Kapatınca orijinal saat geri gelir."),
         dict(key="stats-enabled", kind="bool", label="Sol island (istatistik, Activities yerine)",
              help="Üst sol köşede CPU, RAM, ağ... Kapatınca GNOME'un Activities düğmesi geri gelir."),
+        dict(key="auto-hide", kind="bool", label="Island'ları gizle",
+             help="Island'lar üst kenarın içinde durur; fare kenara yaklaşınca en yakındaki damlayıp görünür. Ses, bildirim ve kısayollar çalışmaya devam eder."),
+        dict(key="hide-panel", kind="bool", label="Üst paneli gizle",
+             help="GNOME'un üst paneli ve üzerindeki diğer simgeler görünmez, yalnızca island'lar kalır. Island'ları gizle de açıksa pencereler bütün ekranı kaplar ve island'lar yalnızca fare ekranın en üstüne değince gelir."),
         dict(key="clipboard-history", kind="bool", label="Pano geçmişi (son 10 kopya, yalnızca bellekte)",
              help="Kopyaladıkların sağ island'da listelenir; tıklayınca panoya geri konur. Diske yazılmaz, parola yöneticisi içerikleri atlanır. Varsayılan kapalı: açıkken kopyaladığın her şey okunur."),
         dict(key="meeting-mode", kind="bool", label="Toplantı modu (mikrofon/kamera → Rahatsız Etme)",
@@ -316,14 +328,14 @@ TABS = [
              help="İmleç çekildikten sonra kapanmadan önce beklenecek süre."),
         dict(key="auto-collapse", kind="int", step=500, unit="ms", label="Kendiliğinden kapanma",
              zero="asla", help="İmleç üstünde değilken bu süre sonunda kapanır. 0 = asla."),
-        dict(key="animation-duration", kind="int", step=20, unit="ms", label="Açılma animasyonu",
-             help="Yaylanarak açılma animasyonunun süresi."),
+        dict(key="animation-duration", kind="int", step=20, unit="ms", label="Animasyon hızı",
+             zero="animasyonsuz", help="Island'ların damlama ve açılma animasyonunun süresi. Küçük = hızlı, 0 = animasyonsuz."),
         dict(key="notification-duration", kind="int", step=500, unit="ms", label="Bildirim önizleme süresi",
              help="Bildirim önizlemesinin ekranda kalma süresi (üstüne gelince durur)."),
         dict(key="spring", kind="bool", label="Yaylanma efekti",
              help="Açılırken hafifçe esneyip yerine oturur (yay fiziği). Kapalıyken de yay kullanılır ama esnemez."),
         dict(key="glass-strength", kind="int", step=5, unit="%", label="Klasik cam gücü",
-             zero="düz siyah", help="Liquid glass kapalıyken: island gövdesi yarı saydam olur, üstte cam parlaması ve ışıklı kenar çıkar. 0 = eski düz siyah gövde."),
+             zero="düz siyah", help="Liquid glass kapalıyken: island gövdesi koyu cam olur: yukarıda koyu, aşağıda açık, ışık alt kenarda. 0 = düz, opak gövde."),
         dict(key="liquid-glass", kind="bool", label="Liquid glass görünümü",
              help="Açık island kenarında arkasını büken gerçek bir cam olur; kapalıyken yarı saydam gövde. Liquid glass gücünü geçersiz kılar. Varsayılan kapalı."),
         dict(key="liquid-glass-blur", kind="bool", label="Buzlu cam",
@@ -337,7 +349,7 @@ TABS = [
         dict(key="liquid-glass-tint", kind="int", step=5, unit="%", label="Ton",
              zero="tamamen berrak", help="Açık camın ne kadar koyu olduğu; daha fazla ton açık renkli arka planlarda yazıyı okunur tutar. Anında uygulanır."),
         dict(key="liquid-glass-highlight", kind="int", step=5, unit="%", label="Parlama",
-             zero="yok", help="Camın kenarındaki ışığın gücü. Anında uygulanır."),
+             zero="yok", help="Alt kenardaki ışığın gücü. Anında uygulanır."),
         dict(key="liquid-glass-dispersion", kind="int", step=5, unit="%", label="Renk ayrışması",
              zero="yok", help="Kenarın en çok büküldüğü yerde kırmızı / mavi ayrışma. Anında uygulanır."),
         dict(key="morph-blur", kind="bool", label="Açılıp kapanırken bulanıklık",
