@@ -19,7 +19,7 @@ import {adjustAnimationTime} from 'resource:///org/gnome/shell/misc/animationUti
 
 import {IslandModule} from './base.js';
 import {MAX_ART_BYTES, artSocketGuard, assertArtSize, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
-import {pressFeedback} from '../lib/widgets.js';
+import {pressFeedback, swing} from '../lib/widgets.js';
 import {accentFrom, clamp, hexToRgb, mix, palette, roundedRgba, tintFrom, toHex} from '../lib/color.js';
 import {backdropRgba, posterCoverRgba, sameCover} from '../lib/poster.js';
 import * as C from '../lib/constants.js';
@@ -35,9 +35,13 @@ const BACKDROP_MAX_LUMA = 0.35;  // ...and a light cover darker still, so white 
 const POSTER_FADE_FROM = 0.55;   // the poster's right 45 % fades into the backdrop
 const BACKDROP_SETTLE_MS = 150;  // rebuild the backdrop once the card stops resizing
 const NO_ART_TINT = {r: 28, g: 28, b: 32};
+const ART_DECODE_PX = 570;       // a 16:9 cover still has the poster's 320 px of height
 const ART_CACHE = 8;
 const ART_SETTLE_MS = 350;   // wait for a late cover URL after a track change
 const GAP_HOLD_MS = 2000;    // some players have no track (or leave the bus) for a moment between two songs
+const INIT_WAIT_MS = 300;    // the island does not wait longer than this for players that are slow to answer
+const SKIP_DIR_MS = 3000;    // a Previous without a new track by then only restarted the song
+const MAX_LENGTH_US = 7 * 24 * 3600 * 1e6;   // longer: a stream without an end, not a song
 const POPUP_MS = 4000;
 const EQ_FLAT = 0.22;
 
@@ -96,10 +100,11 @@ function ellipsized(styleClass) {
 
 // ---------------------------------------------------------------- widgets
 
-/** Square cover with a cross-fade when the picture changes. */
+/** Square cover; a new picture turns over like a card or zooms in. */
 class Cover {
     constructor(size, radius) {
         this._dead = false;
+        this._next = null;   // the picture on its way in
         this.actor = new St.Widget({
             style_class: 'di-music-cover',
             style: `border-radius: ${radius}px;`,
@@ -124,44 +129,77 @@ class Cover {
     }
 
     /**
-     * dir: -1 / 1 slides the new picture in from that side (a track skip); 0 = zoom only.
+     * dir: -1 / 1 turns the cover over like a card, in the direction of a track skip; 0 = zoom only.
      * same: the picture already shown, from another file: swapped without an animation.
      */
     set(pixbuf, dir = 0, same = false) {
         if (this._dead)
             return;
         if (same && pixbuf && this._bottom.gicon) {
-            (this._top.get_transition('opacity') ? this._top : this._bottom).gicon = pixbuf;
+            if (this._next)
+                this._next = this._top.gicon = pixbuf;
+            else
+                this._bottom.gicon = pixbuf;
             return;
         }
-        this._top.remove_all_transitions();
-        this._top.translation_x = 0;
-        if (!pixbuf) {
-            this._bottom.gicon = null;
-            this._top.opacity = 0;
-            this._placeholder.show();
-            return;
-        }
-        this._placeholder.hide();
-        if (!this._bottom.gicon) {
+        this._settle();   // a second change during the first one goes on from the newer cover
+        this._placeholder.visible = !pixbuf;
+        if (!pixbuf || !this._bottom.gicon) {
             this._bottom.gicon = pixbuf;
-            this._top.opacity = 0;
             return;
         }
-        // new cover zooms in over the old one, which sinks back and dims
-        this._bottom.remove_all_transitions();
-        this._top.gicon = pixbuf;
+        this._next = this._top.gicon = pixbuf;
+        if (dir)
+            this._turn(dir);
+        else
+            this._zoom();
+    }
+
+    /** End a running change now: the new cover lies still, alone. */
+    _settle() {
+        for (const layer of [this._bottom, this._top]) {
+            layer.remove_all_transitions();
+            layer.set_scale(1, 1);
+            layer.rotation_angle_y = 0;
+        }
+        if (this._next)
+            this._bottom.gicon = this._next;
+        this._next = null;
+        this._bottom.opacity = 255;
         this._top.opacity = 0;
+    }
+
+    _turn(dir) {
+        this._bottom.ease({
+            rotation_angle_y: -90 * dir,
+            duration: C.TURN_OUT_MS,
+            mode: C.EASE_LEAVE,
+            onComplete: () => {
+                if (this._dead)
+                    return;
+                // the card is not in the middle of the screen, so a picture at 90 degrees is
+                // still seen from the side: only one of the two is ever painted
+                this._bottom.opacity = 0;
+                this._top.opacity = 255;
+                this._top.rotation_angle_y = 90 * dir;
+                this._top.ease({
+                    rotation_angle_y: 0,
+                    duration: C.TURN_IN_MS,
+                    mode: C.EASE_POP,
+                    onComplete: () => this._dead || this._settle(),
+                });
+            },
+        });
+    }
+
+    /** The new cover zooms in over the old one, which sinks back and dims. */
+    _zoom() {
         this._top.set_scale(1.14, 1.14);
-        const slide = dir * this._top.width * 0.45;
-        this._top.translation_x = slide;
-        this._bottom.translation_x = 0;
         // The old cover first: while the cover is not on screen ease() finishes at once,
         // and the new cover's onComplete must have the last word on _bottom.
         this._bottom.ease({
             scale_x: 0.9,
             scale_y: 0.9,
-            translation_x: -slide * 0.5,
             opacity: 120,
             duration: C.COVER_FADE_MS,
             mode: C.EASE_SLIDE,
@@ -170,19 +208,9 @@ class Cover {
             opacity: 255,
             scale_x: 1,
             scale_y: 1,
-            translation_x: 0,
             duration: C.COVER_FADE_MS,
             mode: C.EASE_SLIDE,
-            onComplete: () => {
-                if (this._dead)
-                    return;
-                this._bottom.remove_all_transitions();
-                this._bottom.gicon = this._top.gicon;
-                this._bottom.set_scale(1, 1);
-                this._bottom.translation_x = 0;
-                this._bottom.opacity = 255;
-                this._top.opacity = 0;
-            },
+            onComplete: () => this._dead || this._settle(),
         });
     }
 }
@@ -295,7 +323,7 @@ export default class MusicModule extends IslandModule {
         this._artToken = 0;
         this._gapTimer = 0;
         this._pos = 0;
-        this._firstRefresh = true;
+        this._popupPending = false;    // the new track's preview waits for its cover
         this._bus = Gio.DBus.session;
 
         this._subId = this._bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus',
@@ -313,12 +341,24 @@ export default class MusicModule extends IslandModule {
         const res = await this._bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
             'org.freedesktop.DBus', 'ListNames', null, null, Gio.DBusCallFlags.NONE, 2000, this.cancellable);
         const names = res.deepUnpack()[0].filter(n => n.startsWith(MPRIS));
-        await Promise.all(names.map(n => this._addPlayer(n).catch(() => {})));
+        // a player that hangs answers after 25 s at best: it joins later, the island goes on
+        await Promise.race([
+            Promise.all(names.map(n => this._addPlayer(n, true).catch(() => {}))),
+            new Promise(resolve => {
+                this._initTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, INIT_WAIT_MS, () => {
+                    this._initTimer = 0;
+                    resolve();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }),
+        ]);
+        this._clearInitTimer();
     }
 
     // ------------------------------------------------------------ players
 
-    async _addPlayer(name) {
+    /** atStart: it was there before Damla, so the song it is on is not news (no preview). */
+    async _addPlayer(name, atStart = false) {
         if (this._players.has(name) || this._dead)
             return;
         this._players.set(name, null);   // reserve: NameOwnerChanged may fire twice
@@ -348,8 +388,10 @@ export default class MusicModule extends IslandModule {
         if (this._dead || !this._players.has(name))
             return;
         player.ids.push(proxy.connect('g-properties-changed', () => this._onPlayerChanged(player)));
-        if (this._status(player) === 'Playing')
+        player.playing = this._status(player) === 'Playing';
+        if (player.playing)
             player.activeAt = GLib.get_monotonic_time();
+        player.quietTitle = atStart ? this._metadata(player).title : '';
         this._players.set(name, player);
         this._refresh();
     }
@@ -369,25 +411,30 @@ export default class MusicModule extends IslandModule {
     }
 
     _onPlayerChanged(player) {
-        if (this._status(player) === 'Playing')
-            player.activeAt = Math.max(player.activeAt, GLib.get_monotonic_time());
+        // only starting and stopping count: two players that both play must not take turns
+        const playing = this._status(player) === 'Playing';
+        if (playing !== player.playing) {
+            player.playing = playing;
+            player.activeAt = GLib.get_monotonic_time();
+        }
         this._refresh();
     }
 
     _metadata(p) {
         const md = p.proxy.get_cached_property('Metadata')?.recursiveUnpack() ?? {};
         const artist = md['xesam:artist'];
+        const length = Number(md['mpris:length'] ?? 0);
         return {
             title: String(md['xesam:title'] ?? ''),
             artist: Array.isArray(artist) ? artist.join(', ') : String(artist ?? ''),
             album: String(md['xesam:album'] ?? ''),
             artUrl: String(md['mpris:artUrl'] ?? ''),
-            length: Number(md['mpris:length'] ?? 0),
+            length: length <= MAX_LENGTH_US ? length : 0,
             trackId: String(md['mpris:trackid'] ?? '/'),
         };
     }
 
-    /** Playing player first, then the one that played most recently. */
+    /** Playing player first, then the one that started or stopped most recently. */
     _pick() {
         let best = null;
         for (const p of this._players.values()) {
@@ -402,6 +449,13 @@ export default class MusicModule extends IslandModule {
         return best;
     }
 
+    /** Was the shown player playing until it lost its track or its bus name, and is `p` only a paused one? */
+    _inGap(p) {
+        const shown = this._player;
+        return p !== shown && this._info.status === 'Playing' && this._status(p) !== 'Playing' &&
+            !(this._players.get(shown.name) === shown && this._metadata(shown).title);
+    }
+
     _prop(p, name, fallback = false) {
         return p.proxy.get_cached_property(name)?.unpack() ?? fallback;
     }
@@ -413,7 +467,7 @@ export default class MusicModule extends IslandModule {
             return;
         const p = this._pick();
         const was = !!this._info;
-        if (!p && was && hold) {
+        if (was && hold && (!p || this._inGap(p))) {
             // maybe only the gap between two songs: keep the last one on screen for now
             if (!this._gapTimer) {
                 this._gapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, GAP_HOLD_MS, () => {
@@ -431,10 +485,11 @@ export default class MusicModule extends IslandModule {
             this._player = null;
             this._art = null;
             this._artUrl = null;
+            this._artToken++;   // a cover still loading is not wanted any more
+            this._popupPending = false;
             this._clearArtTimer();
             this._applyVisibility(was);
-            this.ctx?.setAccentBorder?.(null);
-            this.ctx?.setBodyTint?.(null);
+            this._applyArt(null);   // the next player must not start with this cover and colour
             return;
         }
         const md = this._metadata(p);
@@ -452,6 +507,8 @@ export default class MusicModule extends IslandModule {
         this._player = p;
         this._trackKey = key;
 
+        if (changed && GLib.get_monotonic_time() - (this._skipAt ?? 0) > SKIP_DIR_MS * 1000)
+            this._skipDir = 1;
         this._applyVisibility(was);
         this._renderText(changed && was);
         this._renderStatus();
@@ -464,8 +521,9 @@ export default class MusicModule extends IslandModule {
             // moment later (still carrying the previous track's URL, or none).
             // Wait for the metadata to settle before picking the cover; a
             // later URL change is picked up below.
-            const popup = !this._firstRefresh && info.status === 'Playing';
-            this._firstRefresh = false;
+            this._popupPending = md.title !== p.quietTitle && info.status === 'Playing';
+            p.quietTitle = '';
+            this._artToken++;   // a cover still loading belongs to the song before
             this._artUrl = null;
             this._dropFileArt();
             this._clearArtTimer();
@@ -473,13 +531,13 @@ export default class MusicModule extends IslandModule {
                 this._artTimer = 0;
                 const url = this._info?.artUrl ?? '';
                 this._artUrl = url;
-                this._loadArt(url, popup);
+                this._loadArt(url);
                 return GLib.SOURCE_REMOVE;
             });
         } else if (!this._artTimer && md.artUrl !== this._artUrl) {
             // cover arrived (or changed) after the track did
             this._artUrl = md.artUrl;
-            this._loadArt(md.artUrl, false);
+            this._loadArt(md.artUrl);
         }
         this._fetchPosition();
     }
@@ -634,7 +692,7 @@ export default class MusicModule extends IslandModule {
                 assertArtSize(bytes);   // before decoding: few bytes can hold very many pixels
                 const stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
                 const full = await GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
-                    stream, 256, 256, true, this.cancellable);
+                    stream, ART_DECODE_PX, ART_DECODE_PX, true, this.cancellable);
                 const w = full.get_width(), h = full.get_height();
                 const side = Math.min(w, h);
                 const square = full.new_subpixbuf((w - side) >> 1, (h - side) >> 1, side, side);
@@ -673,6 +731,13 @@ export default class MusicModule extends IslandModule {
         }
     }
 
+    _clearInitTimer() {
+        if (this._initTimer) {
+            GLib.source_remove(this._initTimer);
+            this._initTimer = 0;
+        }
+    }
+
     _clearArtTimer() {
         if (this._artTimer) {
             GLib.source_remove(this._artTimer);
@@ -688,7 +753,7 @@ export default class MusicModule extends IslandModule {
         }
     }
 
-    async _loadArt(url, popup) {
+    async _loadArt(url) {
         const token = ++this._artToken;
         const art = await this._artFor(url);
         if (this._dead || token !== this._artToken)
@@ -697,6 +762,8 @@ export default class MusicModule extends IslandModule {
         const same = sameCover(this._art?.tiny, art?.tiny);
         this._art = art;
         this._applyArt(art, same);
+        const popup = this._popupPending;
+        this._popupPending = false;
         if (popup && this.ctx?.config?.musicPopup && !this.ctx.isExpanded?.())
             this._showPopup();
     }
@@ -799,6 +866,8 @@ export default class MusicModule extends IslandModule {
         const content = imageContent(bytes, pw, ph);
         this._backSize = size;
         this._backNew.remove_all_transitions();
+        if (this._backNew.opacity > 0)   // cut short: go on from the newer cover, not from the one before it
+            this._backOld.content = this._backNew.content;
         if (!artChanged) {
             this._backOld.content = content;
             this._backNew.opacity = 0;
@@ -891,12 +960,32 @@ export default class MusicModule extends IslandModule {
         if (!ok || this._track.width <= 0)
             return;
         const pos = Math.round(clamp(x / this._track.width, 0, 1) * i.length);
+        if (GLib.Variant.is_object_path(i.trackId))
+            this._call('SetPosition', new GLib.Variant('(ox)', [i.trackId, pos]));
+        else
+            this._seekBy(pos).catch(() => {});   // not a track id SetPosition can take
         this._pos = pos;
         this._renderProgress();
-        this._call('SetPosition', new GLib.Variant('(ox)', [i.trackId, pos]));
+    }
+
+    /** Seek takes a distance: ask where the song is now, then jump from there. */
+    async _seekBy(pos) {
+        const key = this._trackKey;
+        await this._fetchPosition();
+        if (this._dead || key !== this._trackKey)
+            return;
+        this._call('Seek', new GLib.Variant('(x)', [pos - Math.round(this._pos)]));
+        this._pos = pos;
+        this._renderProgress();
     }
 
     // ------------------------------------------------------------ controls
+
+    /** The next track change moves this way (-1 / 1). */
+    _skip(dir) {
+        this._skipDir = dir;
+        this._skipAt = GLib.get_monotonic_time();
+    }
 
     _call(method, params = null) {
         const p = this._player;
@@ -1004,12 +1093,17 @@ export default class MusicModule extends IslandModule {
             return [b, icon];
         };
         [this._prev] = button('media-skip-backward-symbolic', 'di-music-btn', () => {
-            this._skipDir = -1;
+            this._skip(-1);
+            swing(this._prev.child, -1);
             this._call('Previous');
         });
         [this._playButton, this._playIcon] = button('media-playback-start-symbolic', 'di-music-btn di-music-play',
             () => this._call('PlayPause'), 20);
-        [this._next] = button('media-skip-forward-symbolic', 'di-music-btn', () => this._call('Next'));
+        [this._next] = button('media-skip-forward-symbolic', 'di-music-btn', () => {
+            this._skip(1);
+            swing(this._next.child, 1);
+            this._call('Next');
+        });
         col.add_child(controls);
 
         row.add_child(col);
@@ -1031,7 +1125,11 @@ export default class MusicModule extends IslandModule {
         this._renderStatus();
         this._applyArt(this._art);
         this._renderProgress(true);
-        return card;
+        // The search page hides what is returned here and shows it again; the card itself
+        // comes and goes with the music.
+        const holder = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true});
+        holder.add_child(card);
+        return holder;
     }
 
     // ------------------------------------------------------------ "now playing" popup
@@ -1093,6 +1191,7 @@ export default class MusicModule extends IslandModule {
         this._dead = true;
         this._clearGapTimer();
         this._clearArtTimer();
+        this._clearInitTimer();
         this._colorTl?.stop();
         this._colorTl = null;
         this.ctx?.setAccentBorder?.(null);

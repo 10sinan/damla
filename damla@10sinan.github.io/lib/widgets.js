@@ -3,7 +3,8 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import {BAR_W_COMPACT, BAR_W_TILE, EASE_FADE, EASE_POP, EASE_SLIDE, GLIDE_MS, PRESS_MS, SNAP_MS} from './constants.js';
+import {BAR_W_COMPACT, BAR_W_TILE, EASE_FADE, EASE_LOOP, EASE_POP, EASE_SLIDE, GLIDE_MS, PRESS_MS, SNAP_MS,
+    SWING_MS} from './constants.js';
 
 const DEFAULT_ACCENT = '#5ee6b5';
 
@@ -25,6 +26,27 @@ export function pressFeedback(button, pressedScale = 0.92) {
         });
     });
     return button;
+}
+
+const SWING = [[9, 0.20], [-3.5, 0.28], [1.3, 0.26], [0, 0.26]];   // [px, share of SWING_MS]
+
+/**
+ * The icon of a skip button jumps in its direction (dir: -1 / 1), swings back and settles.
+ * Move the icon, not the button: pressFeedback() removes the button's transitions.
+ */
+export function swing(icon, dir) {
+    icon.remove_all_transitions();
+    icon.translation_x = 0;
+    const step = n => icon.ease({
+        translation_x: SWING[n][0] * dir,
+        duration: SWING_MS * SWING[n][1],
+        mode: n ? EASE_LOOP : EASE_FADE,
+        onComplete: () => {
+            if (n + 1 < SWING.length)
+                step(n + 1);
+        },
+    });
+    step(0);
 }
 
 /**
