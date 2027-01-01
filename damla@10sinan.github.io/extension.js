@@ -57,8 +57,8 @@ export default class DamlaExtension extends Extension {
             }
         });
         this._clip = null;
-        this._caffeine = new Caffeine();   // survives island rebuilds
-        this._topPanel = new TopPanel();   // so does this
+        this._caffeine ??= new Caffeine();   // survives island rebuilds and a locked screen (disable())
+        this._topPanel = new TopPanel();   // survives island rebuilds
         this._build(true);
         this._takeOverQuickSettingsShortcut();
         this._addSearchShortcut();
@@ -77,10 +77,14 @@ export default class DamlaExtension extends Extension {
         this._restoreQuickSettingsShortcut();
         this._removeSearchShortcut();
         this._teardown();
+        // GNOME disables extensions while the screen is locked: "keep awake" goes on
+        // meanwhile (its timer too), enable() picks it up again.
+        if (!Main.sessionMode.isLocked) {
+            this._caffeine?.destroy();
+            this._caffeine = null;
+        }
         this._topPanel?.destroy();
         this._topPanel = null;
-        this._caffeine?.destroy();
-        this._caffeine = null;
         this._clip?.destroy();   // the clipboard history ends with the extension
         this._clip = null;
         this._settings = null;
