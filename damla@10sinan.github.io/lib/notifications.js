@@ -138,6 +138,8 @@ export class NotificationPreview {
             // dismissed meanwhile. `acknowledged` says nothing here: the shell sets it as soon
             // as it shows its own banner, which we keep off-screen.
             wait: () => source.notifications.includes(n) && this._allowed(n),
+            // The open island is in use: do not close it under the pointer.
+            waitOpen: n.urgency !== Urgency.CRITICAL,
         }, n);
         if (shown)
             this._track(n, key);

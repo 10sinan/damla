@@ -1222,7 +1222,8 @@ export class Island {
             this._autoTimer.schedule(this._cfg.autoCollapse, () => this._onAutoCollapse());
             return;
         }
-        this._setMode('compact');
+        if (!this._showWaiting())
+            this._setMode('compact');
     }
 
     /** Coalesce slot/panel changes into one placement per frame (T7). */
@@ -1781,9 +1782,10 @@ export class Island {
      * Same key while showing -> update in place, no new animation.
      * `wait` (optional): refused because of a higher priority activity or a pinned island ->
      * show it when that ends, if wait() is still true then. Only the latest one waits.
-     * @returns {boolean} false if not shown (hidden island, menu open, pinned, lower priority)
+     * `waitOpen` (optional, with `wait`): also wait while the island is open.
+     * @returns {boolean} false if not shown (hidden island, menu open, pinned, lower priority, waitOpen)
      */
-    showActivity(key, spec, data) {
+    showActivity(key, spec, data, closing = false) {
         const {build, update, duration, priority = 0, onClick, onEnd, leaveMs} = spec;
         if (this._destroyed || this._actorGone || !this.actor.visible || this._slot.menuOpen)
             return false;
@@ -1796,7 +1798,8 @@ export class Island {
         }
         // Pinned (search): taking over would close the view but keep its modal grab, and the
         // keyboard would stay dead for every window.
-        if (this._pinned || (cur && cur.priority > priority)) {
+        const inUse = !!spec.waitOpen && !closing && this._mode === 'expanded';
+        if (this._pinned || inUse || (cur && cur.priority > priority)) {
             if (spec.wait)
                 this._waiting = [key, spec, data];
             return false;
@@ -1845,7 +1848,7 @@ export class Island {
     _showWaiting() {
         const next = this._waiting;
         this._waiting = null;
-        return !!next?.[1].wait() && this.showActivity(...next);
+        return !!next?.[1].wait() && this.showActivity(...next, true);
     }
 
     get activityKey() {
