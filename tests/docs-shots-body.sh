@@ -97,7 +97,7 @@ fake_agents() {
 mkdir -p "$SANDBOX/art"
 FAKE_PRETTY=1 python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &   # drawn covers, not the flat test colours
 FAKE_PID=$!
-sleep 4
+sleep 6   # the preview of the first song is over by then
 fake_agents
 
 # what the closed centre pill turns into for a moment

@@ -127,6 +127,7 @@ export class Island {
         this._autoTimer = this._d.timer();
         this._pollTimer = this._d.timer();
         this._relayoutTimer = this._d.timer();
+        this._expandedTimer = this._d.timer();   // its own: it must not cancel a pending shrink of the pill
         this._slotTimer = this._d.timer();
         this._activityTimer = this._d.timer();
         this._cancellable = this._d.cancellable();
@@ -191,7 +192,7 @@ export class Island {
         this.actor.connect('destroy', () => {
             this._actorGone = true;
             for (const t of [this._hoverTimer, this._collapseTimer, this._autoTimer, this._pollTimer,
-                this._relayoutTimer, this._slotTimer, this._activityTimer])
+                this._relayoutTimer, this._expandedTimer, this._slotTimer, this._activityTimer])
                 t?.clear();
         });
         this._root = new St.Widget({x_expand: true, y_expand: true});
@@ -1184,15 +1185,17 @@ export class Island {
 
     _requestExpandedRelayout() {
         if (!this._destroyed && this._mode === 'expanded')
-            this._relayoutTimer.schedule(16, () => this._setMode('expanded'));
+            this._expandedTimer.schedule(16, () => this._setMode('expanded'));
     }
 
     /** Modules call this (via ctx) when their compact content changed size. */
     _requestRelayout(shrink = false) {
         if (!this._destroyed) {
             this._relayoutTimer.schedule(50, () => {
-                if (shrink)
+                if (shrink) {
                     this._compactW = 0;   // grow-only islands may shrink after a removal
+                    this._compactRow.queue_relayout();   // hidden (island open): it would answer with its old width
+                }
                 if (this._syncCompactWidth())
                     this._onSlotChanged();
             });
@@ -2138,6 +2141,6 @@ export class Island {
         this._activityBox = this._activityInner = null;
         this._cancellable = null;
         this._hoverTimer = this._collapseTimer = this._autoTimer = null;
-        this._pollTimer = this._relayoutTimer = this._slotTimer = this._activityTimer = null;
+        this._pollTimer = this._relayoutTimer = this._expandedTimer = this._slotTimer = this._activityTimer = null;
     }
 }
