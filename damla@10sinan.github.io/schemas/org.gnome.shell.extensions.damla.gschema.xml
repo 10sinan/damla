@@ -38,6 +38,10 @@
       <default>false</default>
       <summary>Hide the islands in the top edge; the nearest one drops out when the pointer comes close</summary>
     </key>
+    <key name="hide-panel" type="b">
+      <default>false</default>
+      <summary>Do not show GNOME's top panel, only the islands; with auto-hide windows use its space too, and an island comes out at the very edge of the screen</summary>
+    </key>
     <key name="hover-expand-delay" type="i">
       <range min="0" max="2000"/>
       <default>0</default>
@@ -81,7 +85,7 @@
     <key name="animation-duration" type="i">
       <range min="0" max="2000"/>
       <default>420</default>
-      <summary>Expand animation length (ms)</summary>
+      <summary>Length of the islands' animation: dropping out of the edge and opening (ms, 0 = none)</summary>
     </key>
     <key name="morph-blur" type="b">
       <default>true</default>

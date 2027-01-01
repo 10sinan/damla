@@ -278,6 +278,7 @@ export class LiquidGlass {
         const pb = Main.layoutManager.panelBox, panel = Main.panel;
         this._panel.set_position(pb.x + panel.x - ox, pb.y + pb.translation_y + panel.y - oy);
         this._panel.set_size(Math.max(1, panel.width), Math.max(1, panel.height));
+        this._panel.opacity = pb.opacity;   // a clone does not follow its source's parent (setting hide-panel)
         // only sample what is on screen (above the top edge there is nothing to bend in)
         const sw = global.stage.width, sh = global.stage.height;
         const box = [Math.max(0, -ox) + 0.5, Math.max(0, -oy) + 0.5,

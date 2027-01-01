@@ -958,6 +958,8 @@ export class Island {
             this._bg.remove_style_class_name(`di-island-${this._id}`);
         else
             this._bg.add_style_class_name(`di-island-${this._id}`);
+        // setting hide-panel: a window's title bar is there, not the panel
+        Shell.util_set_hidden_from_pick(this.actor, stage === 'hidden' && this._cfg.hidePanel);
         this._syncDrops();
     }
 
@@ -1017,7 +1019,7 @@ export class Island {
         this._rects = this._computeRects(f);
         this._setHitbox(this._hitboxFor([this._rects.compact], f));
         this._bg.set_position(from.x - this._hb.x, from.y - this._hb.y);
-        this._springTo(from, this._targetRect(this._rects), growing, ms, 'compact', true);
+        this._springTo(from, this._targetRect(this._rects), growing, ms * this._cfg.expandMs / C.EXPAND_MS, 'compact', true);
         this._staging = true;
     }
 

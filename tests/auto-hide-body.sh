@@ -28,8 +28,8 @@ STAGES="[$ST, $C, $Q].map(i => i._stage).join()"
 
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['$HELPER', '$UUID']"
-# this machine's own heat or full disk must not drop in between
-dset events "['power', 'battery-low', 'wifi', 'bluetooth', 'privacy', 'lockkey', 'layout']"
+# this machine's own events (heat, charger, headset ...) must not drop in between
+dset events "[]"
 gnome-shell --headless --wayland --wayland-display=di-wl-test --no-x11 --virtual-monitor 1920x1080 > "$SANDBOX/shell.log" 2>&1 &
 SHELL_PID=$!
 for i in $(seq 1 60); do
@@ -187,6 +187,65 @@ expect "disabled half-way: no pointer watch, no timer left" "$(ev "__watcher._wa
 gnome-extensions enable "$UUID"; sleep 2; away
 dset auto-hide false; sleep 1.8
 expect "off again: all out, no watcher" "$(ev "$STAGES + ' ' + !!$WATCH")" "shown,shown,shown false"
+
+echo "== setting hide-panel"
+BOX="Main.layoutManager.panelBox"
+TOP="Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex).y"
+# what a click would hit, in a gap of the panel and on a panel button
+HIT="[500, 1400].map(x => { const a = global.stage.get_actor_at_pos(imports.gi.Clutter.PickMode.REACTIVE, x, 12); return !!a && $BOX.contains(a); }).join()"
+PLACE="JSON.stringify([$ST, $C, $Q].map(i => [i._hangs, i.compactRect.x, i.compactRect.y, i.compactRect.h]))"
+P0="$(ev "$PLACE")"; H0="$(ev "$BOX.height")"
+expect "off (default): the panel is there and takes clicks" "$(ev "$BOX.opacity + ' ' + $HIT + ' ' + $TOP")" "255 true,true $H0"
+ev "globalThis.__wa = 0; globalThis.__waId = global.display.connect('workareas-changed', () => __wa++); true" >/dev/null
+dset hide-panel true; sleep 2
+expect "on: not drawn, clicks go through, its space is kept for the islands" "$(ev "$BOX.opacity + ' ' + $HIT + ' ' + $TOP")" "0 false,false $H0"
+expect "the islands hang where they were" "$(ev "$PLACE + ' ' + $STAGES")" "$P0 shown,shown,shown"
+shot nopanel 0 0 1920 60
+ev "Main.panel.toggleCalendar(); true" >/dev/null; sleep 1
+expect "Super+V still opens GNOME's calendar, on screen" "$(ev "const m = Main.panel.statusArea.dateMenu.menu, [x, y] = m.actor.get_transformed_position(); [m.isOpen, m.actor.mapped, y >= 0 && y < 60].join()")" true,true,true
+ev "Main.panel.toggleCalendar(); true" >/dev/null; sleep 1
+dset liquid-glass true; sleep 2
+ev "$C.togglePin(); true" >/dev/null; sleep 1.5
+expect "liquid glass does not show the panel either" "$(ev "$C.mode + ' ' + $C._glass._panel.opacity")" "expanded 0"
+ev "$C.togglePin(); true" >/dev/null; sleep 1; dreset liquid-glass; sleep 1.5
+dset auto-hide true; sleep 2
+expect "the islands hide too: windows get the whole screen" "$(ev "$TOP + ' ' + $STAGES")" "0 hidden,hidden,hidden"
+ev "__wa = 0; true" >/dev/null; dset show-seconds true; sleep 2; dreset show-seconds; sleep 2
+expect "another setting changes: windows stay put" "$(ev "__wa + ' ' + $TOP")" "0 0"
+# a maximised window: its title bar, with the close button, is where the panel was
+WAYLAND_DISPLAY=di-wl-test GDK_BACKEND=wayland gjs -c "imports.gi.versions.Gtk = '4.0'; const {Gtk, GLib} = imports.gi; Gtk.init(); const w = new Gtk.Window({title: 'big'}); w.maximize(); w.present(); new GLib.MainLoop(null, false).run();" >/dev/null 2>&1 &
+WIN=$!; sleep 3
+W="global.get_window_actors().map(a => a.meta_window).find(w => w.title === 'big')"
+expect "a maximised window starts at the very top" "$(ev "$W.get_frame_rect().y")" 0
+UNDER="(r => { const a = global.stage.get_actor_at_pos(imports.gi.Clutter.PickMode.REACTIVE, r.x + r.w / 2, 12); return $ISL.some(i => i.actor.contains(a)); })"
+expect "a click where a pill hides goes to the window" "$(ev "[$ST, $C, $Q].map(i => $UNDER(i.compactRect)).join()")" false,false,false
+mv 1850 14; sleep 1.2
+expect "the pointer on the title bar: nothing comes" "$(ev "$STAGES")" hidden,hidden,hidden
+mv 960 0; sleep 2
+expect "at the very edge, resting: it comes and opens" "$(ev "$C.mode + ' ' + $STAGES")" "expanded hidden,shown,hidden"
+shot nopanel-open 300 0 1320 600
+away
+expect "pointer away: back in, and the window has its clicks" "$(ev "$C.mode + ' ' + $STAGES + ' ' + $UNDER($C.compactRect)")" "compact hidden,hidden,hidden false"
+mv 700 0; sleep 1.2; mv 800 30; sleep 1
+expect "on from the edge towards the pill: it waits" "$(ev "$C._stage")" shown
+away
+ev "$W.make_fullscreen(); true" >/dev/null; sleep 1.5
+expect "fullscreen: no island" "$(ev "[$ST, $C, $Q].some(i => i.visible)")" false
+ev "$W.unmake_fullscreen(); true" >/dev/null; sleep 1.5
+expect "... and after it the panel is still hidden" "$(ev "$BOX.opacity + ' ' + $HIT + ' ' + $TOP")" "0 false,false 0"
+gnome-extensions disable "$UUID"; sleep 1.5
+expect "disabled: GNOME's panel is back, with its space and clicks" "$(ev "$BOX.opacity + ' ' + $HIT + ' ' + $TOP")" "255 true,true $H0"
+gnome-extensions enable "$UUID"; sleep 2.5
+expect "enabled: hidden again" "$(ev "$BOX.opacity + ' ' + $TOP")" "0 0"
+kill $WIN; away
+
+echo "== animation speed"
+# ms from the first drop frame until the pill has its width
+TIME="(() => { const t = __t.find(f => f[1] === 'drop')[0], e = __t.find(f => f[1] === 'shown' && f[2] >= $C._rects.compact.w - 2)[0]; return e - t; })()"
+took() { ev "globalThis.__t = []; globalThis.__fid = global.stage.connect('after-paint', () => __t.push([Date.now(), $C._stage, $C._bg.width])); true" >/dev/null; mv 700 0; sleep "$1"; stop; ev "$TIME"; away 3; }
+SLOW="$(took 2.5)"; dset animation-duration 150; sleep 2; FAST="$(took 2)"
+expect "animation-duration also sets how fast an island drops out ($SLOW ms at 420, $FAST ms at 150)" "$([ "$FAST" -lt $((SLOW * 6 / 10)) ] && echo faster)" faster
+dreset animation-duration; sleep 2
 
 # the shell stops while the pointer moves: its actors go before the extension is disabled
 dset auto-hide true; sleep 1.5

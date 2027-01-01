@@ -34,6 +34,12 @@ is('below its edge', {x: 960, y: 1085}, 'center', low, LOW);
 is('on the monitor to the right', {x: 1930, y: 5}, null);
 is('on the one to the left', {x: -5, y: 5}, null);
 
+// setting hide-panel: windows reach up to the edge, only the edge itself counts
+const edge = ALL.map(i => ({...i, edge: true}));
+is('hidden panel: on a window\'s title bar', {x: 960, y: 12}, null, edge);
+is('... at the very edge', {x: 960, y: 1}, 'center', edge);
+is('... and on towards the one that is out', {x: 1000, y: 30}, 'center', [{...edge[0], edge: false}, edge[1], edge[2]]);
+
 // a panel at the bottom: only near it, not anywhere above
 const bottom = ALL.map(i => ({...i, rect: {...i.rect, y: 1048}}));
 is('bottom panel, pointer in the middle of the screen', {x: 960, y: 500}, null, bottom);

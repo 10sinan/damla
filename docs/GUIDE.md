@@ -99,6 +99,7 @@ Orta island ayrıca kısa süreli **etkinlikler** gösterir:
 - **Ayarlar:** Hepsi `damla-config` terminal arayüzünden değiştirilir ve **anında** uygulanır.
 - **Gizlenme:** Tam ekran uygulamalarda panelle birlikte gizlenir. Etkinlikler ekranında görünür kalır.
 - **Island'ları gizle (`auto-hide`, varsayılan KAPALI):** Island'lar üst kenarın içinde durur. Fare üst kenara (panel + 18 px, yalnızca ana ekran) gelince en yakındaki damla gibi sarkıp hapa yayılır; üstüne gelince açılır, fare gidince yaklaşık yarım saniye sonra geri çekilir. Fare düğmesi basılıyken (pencere sürüklerken) belirmez. Ses, parlaklık, bildirim ve "şimdi çalıyor" gelince ilgili hap inip gösterir ve yeniden gizlenir; Super+S çalışır. GNOME'un üst paneli yerinde kalır. Hangi hapın çıkacağı: `lib/edgePick.js`; fareyi izleyen: `lib/edgeReveal.js`.
+- **Üst paneli gizle (`hide-panel`, varsayılan KAPALI):** GNOME'un üst paneli ve üzerindeki diğer simgeler (başka eklentilerinkiler de) görünmez ve tıklama almaz; yalnızca island'lar kalır. Panelin yeri boş bırakılır, böylece haplar pencere düğmelerini örtmez. *Island'ları gizle* de açıksa pencereler bütün ekranı kaplar; hap bu kez yalnızca fare ekranın en üst 2 pikseline değince gelir, çünkü hemen altında pencerelerin başlık çubuğu vardır. Hap inince altındaki düğmeleri örter, fare uzaklaşınca çekilir.
 - **Veri okuma:** Veriler `/proc`, `/sys` ve shell servisleri (Gvc, NetworkManager, GnomeBluetooth, PowerProfiles) üzerinden **asenkron** okunur; ana thread bloklanmaz.
 - **Tasarım:** Tamamen özgündür; üçüncü taraf ikon ya da karakter kullanılmaz.
 
@@ -158,10 +159,11 @@ damla-config reset                                       # hepsini varsayılana 
 | `center-enabled` / `stats-enabled` / `qs-enabled` | açık | orta / sol (istatistik) / sağ island |
 | `expand-on-hover` | açık | üstüne gelince aç (tek açılma yolu) |
 | `auto-hide` | kapalı | island'lar üst kenarda gizli durur, fare yaklaşınca en yakındaki damlar |
+| `hide-panel` | kapalı | GNOME'un üst paneli görünmez, yalnızca island'lar kalır; `auto-hide` ile birlikte pencereler bütün ekranı kaplar |
 | `hover-expand-delay` | 0 ms | açılmadan önce bekleme |
 | `leave-collapse-delay` | 150 ms | imleç çekilince kapanmadan önce bekleme |
 | `auto-collapse` | 5000 ms | imleç yokken kendiliğinden kapanma (0 = asla) |
-| `animation-duration` / `spring` | 420 ms / açık | açılma animasyonu, yaylanma |
+| `animation-duration` / `spring` | 420 ms / açık | animasyon hızı: damlama ve açılma (küçük = hızlı, `0` = animasyonsuz), yaylanma |
 | `poll-compact` / `poll-expanded` | 2000 / 1000 ms | veri yenileme aralığı |
 | `center-modules` | music, calendar, notifications, claude | orta island içeriği (müzik kartı saatin altında, takvim/bildirimler yanyana) |
 | `center-compact-modules` | music | saatin yanında panelde görünenler |
@@ -418,6 +420,7 @@ damla@10sinan.github.io/
 │   ├── artFetch.js poster.js  # kapak adresi kontrolleri, müzik kartının zemini ve kapağı
 │   ├── history.js graph.js diskio.js  # canlı grafikler için örnek tamponu + Cairo çizimi, disk hızı
 │   ├── clipboardStore.js  # pano geçmişi (bellekte), clipList.js: liste mantığı
+│   ├── topPanel.js        # Üst paneli gizle: paneli görünmez yapar, yerini pencerelere bırakır
 │   ├── edgePick.js edgeReveal.js  # Island'ları gizle: hangi hap çıkar (saf mantık), fareyi izleyen
 │   ├── glyphs.js          # sağ ikon satırının Cairo ile çizilmiş ikonları (glyphLogic.js: seviye/renk kararları)
 │   ├── wave.js            # Claude bildirimindeki dalgalı çizginin geometrisi

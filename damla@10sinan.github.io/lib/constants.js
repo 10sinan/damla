@@ -38,6 +38,7 @@ export const OSD_DURATION_MS = 1500;
 // Setting auto-hide: the pill comes out of the edge as a drop and spreads, and goes the same way back
 export const DROP_W = 30;
 export const DROP_OVER = 12;           // the drop hangs this much lower than the closed pill
+export const EXPAND_MS = 420;          // default of `animation-duration`; the two below grow and shrink with that setting
 export const DROP_MS = 620;            // spring lengths; each part is cut short at 80 % by the next
 export const SPREAD_MS = 460;
 

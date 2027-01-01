@@ -31,6 +31,7 @@ export function readConfig(settings) {
 
         expandOnHover: settings.get_boolean('expand-on-hover'),
         autoHide: settings.get_boolean('auto-hide'),
+        hidePanel: settings.get_boolean('hide-panel'),
         hoverDelay: settings.get_int('hover-expand-delay'),
         leaveDelay: settings.get_int('leave-collapse-delay'),
         autoCollapse: settings.get_int('auto-collapse'),

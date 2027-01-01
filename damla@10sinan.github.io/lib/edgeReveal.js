@@ -14,9 +14,13 @@ const HIDE_MS = 450;
 const BUTTONS = Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON2_MASK | Clutter.ModifierType.BUTTON3_MASK;
 
 export class EdgeReveal {
-    /** @param {import('./island.js').Island[]} islands  built hidden */
-    constructor(islands) {
+    /**
+     * @param {import('./island.js').Island[]} islands  built hidden
+     * @param {boolean} edge  setting hide-panel: windows reach up to the edge, stay off their title bars
+     */
+    constructor(islands, edge) {
         this._islands = islands;
+        this._edge = edge;
         this._shown = null;            // id of the island that is wanted out
         this._d = new Disposer();
         this._timer = this._d.timer();   // its own: the watcher is silent while the pointer rests
@@ -35,6 +39,7 @@ export class EdgeReveal {
         try {
             const id = pickIsland({x, y, pressed: (mods & BUTTONS) !== 0}, monitor, this._islands.map(i => ({
                 id: i.id, rect: i.visible ? i.compactRect : null, hover: i.visible && i.actor.hover,
+                edge: this._edge && i.id !== this._shown,
             })));
             if (id === this._shown)
                 return;

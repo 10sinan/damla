@@ -252,6 +252,8 @@ export default class DamlaPrefs extends ExtensionPreferences {
         this._switch(s, islands, 'expand-on-hover', _('Open on hover'));
         this._switch(s, islands, 'auto-hide', _('Hide the islands'),
             _('The nearest one drops out when the pointer comes to the top edge'));
+        this._switch(s, islands, 'hide-panel', _('Hide the top panel'),
+            _('Only the islands stay; together with the switch above, windows fill the whole screen'));
         this._switch(s, islands, 'shortcut-qs', _('Super+S opens the right island'));
         page.add(islands);
 
@@ -381,7 +383,7 @@ export default class DamlaPrefs extends ExtensionPreferences {
         this._spin(s, g, 'hover-expand-delay', _('Open delay'), '0 = ' + _('instant'), 50);
         this._spin(s, g, 'leave-collapse-delay', _('Close delay'), '', 50);
         this._spin(s, g, 'auto-collapse', _('Auto close'), '0 = ' + _('never'), 500);
-        this._spin(s, g, 'animation-duration', _('Open animation'), '', 20);
+        this._spin(s, g, 'animation-duration', _('Animation speed'), _('Smaller = faster') + ', 0 = ' + _('none'), 20);
         this._spin(s, g, 'notification-duration', _('Notification preview time'), '', 500);
         this._spin(s, g, 'poll-compact', _('Refresh (collapsed)'), '', 250);
         this._spin(s, g, 'poll-expanded', _('Refresh (expanded)'), '', 250);
