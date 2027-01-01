@@ -3,7 +3,8 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-import {BAR_W_COMPACT, BAR_W_TILE, EASE_FADE, EASE_LOOP, EASE_POP, EASE_SLIDE, GLIDE_MS, PRESS_MS, SNAP_MS,
+import {Glyph} from './glyphs.js';
+import {BAR_W_TILE, EASE_FADE, EASE_LOOP, EASE_POP, EASE_SLIDE, GLIDE_MS, PRESS_MS, SNAP_MS,
     SWING_MS} from './constants.js';
 
 const DEFAULT_ACCENT = '#5ee6b5';
@@ -109,14 +110,17 @@ export class LevelBar {
     }
 }
 
+/** .di-sev-warn and .di-sev-crit in stylesheet.css */
+const SEV_RGB = {warn: [0xf5 / 255, 0xb8 / 255, 0x41 / 255], crit: [1, 0x6b / 255, 0x5e / 255]};
+
 /**
  * A labelled meter.
- *  compact: [TITLE ▬▬ 23%] on one line
+ *  compact: [icon 23%] on one line; both take the warning colour when something is wrong
  *  tile:    TITLE / big value / bar / small sub-text, stacked
- * Options: {title, compact, bar (default true), accent}
+ * Options: {title, icon (lib/glyphs.js, compact only), compact, bar (default true, tile only), accent}
  */
 export class Meter {
-    constructor({title, compact = false, bar = true, accent = DEFAULT_ACCENT}) {
+    constructor({title = '', icon = null, compact = false, bar = true, accent = DEFAULT_ACCENT}) {
         this._dead = false;
 
         this.actor = new St.BoxLayout({
@@ -137,21 +141,23 @@ export class Meter {
             }
         });
 
-        this._title = new St.Label({style_class: 'di-title', text: title,
-            y_align: Clutter.ActorAlign.CENTER});
-        this._title.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        if (compact) {
+            this._icon = new Glyph(icon);
+            this._icon.actor.y_align = Clutter.ActorAlign.CENTER;
+        } else {
+            this._title = new St.Label({style_class: 'di-title', text: title,
+                y_align: Clutter.ActorAlign.CENTER});
+            this._title.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        }
         this._value = new St.Label({style_class: compact ? 'di-value-compact' : 'di-value',
             text: '–', y_align: Clutter.ActorAlign.CENTER});
-        this._bar = bar
-            ? new LevelBar(compact ? BAR_W_COMPACT : BAR_W_TILE, {compact, accent})
-            : null;
+        this._bar = bar && !compact ? new LevelBar(BAR_W_TILE, {accent}) : null;
 
-        this.actor.add_child(this._title);
         if (compact) {
-            if (this._bar)
-                this.actor.add_child(this._bar.actor);
+            this.actor.add_child(this._icon.actor);
             this.actor.add_child(this._value);
         } else {
+            this.actor.add_child(this._title);
             this.actor.add_child(this._value);
             if (this._bar)
                 this.actor.add_child(this._bar.actor);
@@ -160,31 +166,39 @@ export class Meter {
         }
     }
 
-    update(valueText, fraction = 0, sev = 'ok', subText = null) {
+    /** glyph: more state for the icon, e.g. {charging} of the battery. */
+    update(valueText, fraction = 0, sev = 'ok', subText = null, glyph = null) {
         if (this._dead)
             return;
         // A meter that is not on screen (the tile of a collapsed island, or an island hidden
         // in fullscreen) is not touched: no text/relayout/animation for nothing. The newest
         // reading is applied the moment it shows up.
         if (!this.actor.mapped) {
-            this._latest = [valueText, fraction, sev, subText];
+            this._latest = [valueText, fraction, sev, subText, glyph];
             return;
         }
         this._latest = null;
-        this._apply(valueText, fraction, sev, subText);
+        this._apply(valueText, fraction, sev, subText, glyph);
     }
 
-    _apply(valueText, fraction, sev, subText) {
+    _apply(valueText, fraction, sev, subText, glyph) {
         // Setting identical text still queues a relayout; skip it.
         if (this._value.text !== valueText)
             this._value.text = valueText;
         this._bar?.set(fraction, sev);
+        if (this._icon) {
+            this._icon.set({color: SEV_RGB[sev], pct: Math.round(fraction * 100), ...glyph});   // pct: the battery's level
+            if (sev !== this._sev) {
+                this._sev = sev;
+                this._value.set_style(SEV_RGB[sev] ? `color: rgb(${SEV_RGB[sev].map(v => Math.round(v * 255)).join()});` : null);
+            }
+        }
         if (this._sub && subText !== null && this._sub.text !== subText)
             this._sub.text = subText;
     }
 
     setTitle(text) {
-        if (!this._dead && this._title.text !== text)
+        if (!this._dead && this._title && this._title.text !== text)
             this._title.text = text;
     }
 }

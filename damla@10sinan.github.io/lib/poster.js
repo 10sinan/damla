@@ -27,6 +27,15 @@ export function sameCover(a, b) {
     return sum / (16 * 16 * 3) < 6;
 }
 
+/**
+ * Is this 16 x 16 picture an app's icon instead of a cover? Chrome sends its own round logo for
+ * a song without a cover. Looked at one pixel in from the corners: a cover with rounded corners
+ * is opaque there.
+ */
+export function isAppIcon({pixels, ch, stride}) {
+    return ch === 4 && [[1, 1], [14, 1], [1, 14], [14, 14]].every(([x, y]) => pixels[y * stride + x * ch + 3] < 128);
+}
+
 /** One box-blur pass (radius 1) along x then y on an n x n float RGB array, edges clamped. */
 function boxBlur(f, n) {
     const tmp = new Float32Array(f.length);

@@ -22,6 +22,9 @@ for name, rgb, w, h in [("red", (220, 30, 30), 300, 300), ("green", (30, 200, 40
                         ("blue", (30, 60, 220), 300, 300), ("wide", (200, 60, 20), 1280, 720)]:
     pb = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(rgb) * (w * h)), GdkPixbuf.Colorspace.RGB, False, 8, w, h, w * 3)
     pb.savev(f"{sys.argv[1]}/{name}.png", "png", [], [])
+n = 256   # a round app logo on nothing, as Chrome sends for a song without a cover
+logo = b"".join(bytes((30, 110, 230, 255 if (x - 127.5) ** 2 + (y - 127.5) ** 2 < 128 ** 2 else 0)) for y in range(n) for x in range(n))
+GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(logo), GdkPixbuf.Colorspace.RGB, True, 8, n, n, n * 4).savev(f"{sys.argv[1]}/logo.png", "png", [], [])
 PY
 
 declare -A PID
@@ -104,6 +107,45 @@ for gap in empty drop; do
     quit_all
 done
 
+echo "== two tabs with sound in one browser"
+# Recorded from Chrome 159: one player for all tabs, its track id names the tab, and between two
+# songs the other tab is in front for a moment. Every property comes in a signal of its own.
+W=chromium.instance1
+tab() {   # TAB SECONDS TITLE ARTIST COVER CANSKIP POSITION -> this tab comes to the front
+    tell $W "{\"oneby\":45,\"pos\":$7,\"trackid\":\"/org/chromium/MediaPlayer2/TrackList/Track$1\",\"canprev\":$6,\"cannext\":$6,\"length\":$2000000,\"title\":\"$3\",\"artist\":\"$4\",\"art\":\"$5\",\"status\":\"Playing\"}"
+}
+video() { tab B 300 Clip Channel blue false 9000000; }
+watch() { ev "__seen = []; __pops = 0; true" >/dev/null; }
+collapse
+start $W '{"title":"S1","artist":"B1","art":"red","trackid":"/org/chromium/MediaPlayer2/TrackList/TrackA"}' 6.5
+ev "globalThis.__seen = []; globalThis.__pops = 0; const m = $MU, r = m._refresh.bind(m), s = m._showPopup.bind(m); m._refresh = h => { r(h); const t = m._info?.title + '/' + m._info?.artist; if (__seen.at(-1) !== t) __seen.push(t); }; m._showPopup = () => { __pops++; s(); }; true" >/dev/null
+watch; video; sleep 0.8; tab A 210 S2 B2 green true 1000000; sleep 1.8
+expect_re "next song: neither the video nor a mix of both is shown" "$(ev "__seen.join()")" "(S1/B1,)?S2/B2"
+expect "next song: one preview" "$(ev "__pops")" 1
+sleep 4; watch; tell $W '{"status":"Paused"}'; sleep 0.06; video; sleep 0.8; tab A 215 S2b B2 red true 1000000; sleep 1.8
+expect_re "... and when Chrome pauses the old song first" "$(ev "__seen.join() + ' ' + __pops")" "(S2/B2,)?S2b/B2 1"
+sleep 4; expand
+ev "$MU._fetchPosition(); true" >/dev/null; sleep 0.2
+BUTTONS="[$MU._prev, $MU._playButton, $MU._next, $MU._track].map(b => b.reactive).join()"
+: > "$LOG"; video; sleep 0.9
+expect "between two songs: the buttons are off" "$(ev "$BUTTONS")" false,false,false,false
+click _playButton; click _next; click _track; ev "$MU._fetchPosition(); true" >/dev/null; sleep 0.3
+expect "... a click does not reach the video" "$(heard)" ""
+expect "... and the time stays the song's" "$(ev "$MU._pos < 5000000")" true
+tab A 220 S3 B3 red true 2000000; sleep 1
+expect "the next song: buttons on again" "$(ev "$(echo "$BUTTONS") + ' ' + $MU._info.title")" "true,true,true,true S3"
+collapse
+video; sleep 3.5
+expect "the music really stopped: the card goes to the video" "$(card)" Clip
+sleep 3; watch; tab A 220 S3 B3 red true 2000000; sleep 3.5
+expect "back to the song from before: shown, no preview" "$(card):$(ev "__pops")" S3:0
+watch; tell $W '{"oneby":45,"title":"S3 (real)","artist":"B3 real"}'; sleep 1.5
+expect "only the name is corrected: new text, no preview" "$(ev "$MU._title.text + '/' + $MU._artist.text + ':' + __pops")" "S3 (real)/B3 real:0"
+watch; tell $W '{"oneby":45,"title":"S4","artist":"B4","art":"blue"}'; sleep 0.8; tell $W '{"length":230000000}'; sleep 1.2
+expect "the new song's length comes late: still a preview" "$(card):$(ev "__pops")" S4:1
+ev "delete $MU._refresh; delete $MU._showPopup; true" >/dev/null; sleep 4
+quit_all
+
 echo "== the cover turns over, from the side of the skip"
 collapse; expand
 start a '{"title":"S1","art":"red"}' 2
@@ -145,6 +187,8 @@ expect "animations off: the new cover is there" "$(ev "$REST($MU._posterCover)")
 ev "imports.gi.St.Settings.get().uninhibit_animations(); true" >/dev/null
 
 echo "== odd metadata"
+tell a '{"title":"NoCover","art":"logo","trackid":"/logo"}'; sleep 1.5
+expect "the browser's logo is not a cover" "$(ev "$MU._art + ':' + $MU._posterPlaceholder.visible")" null:true
 tell a '{"title":"W","art":"wide","trackid":"/w"}'
 ev "const P = imports.gi.GdkPixbuf.Pixbuf.prototype; globalThis.__side = 0; globalThis.__sub = P.new_subpixbuf; P.new_subpixbuf = function (x, y, w, h) { __side = w; return __sub.call(this, x, y, w, h); }; true" >/dev/null
 sleep 1.5
@@ -157,14 +201,43 @@ tell a '{"idtype":"o","trackid":"/live","title":"Live","length":9223372036854775
 expect "endless stream: no progress bar" "$(ev "$MU._progressBox.visible + ':' + $MU._track.reactive")" false:false
 quit_all; collapse
 
+echo "== skip buttons that are off for a moment keep no hover"
+start a '{"title":"S1","art":"red"}'
+# the welcome dialog holds a grab that keeps hover from every other actor
+ev "Main.layoutManager.modalDialogGroup.get_children().forEach(d => d.close?.()); true" >/dev/null; sleep 0.5
+ev "globalThis.__ptr = imports.gi.Clutter.get_default_backend().get_default_seat().create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); globalThis.__mv = (x, y) => __ptr.notify_absolute_motion(global.get_current_time() * 1000, x, y); __mv(960, 1000); true" >/dev/null; sleep 1
+expand
+AT() { ev "const [x, y] = $MU.$1.get_transformed_position(); __mv(x + 17, y + 17); true" >/dev/null; sleep 0.5; }
+HOV="[$MU._prev, $MU._playButton, $MU._next].map(b => b.hover).join()"
+AT _next; expect "pointer on next" "$(ev "$HOV")" false,false,true
+ev "__ptr.notify_button(global.get_current_time() * 1000, 1, 1); true" >/dev/null; sleep 0.1
+ev "__ptr.notify_button(global.get_current_time() * 1000, 1, 0); true" >/dev/null
+tell a '{"canprev":false,"cannext":false}'; sleep 0.6
+expect "buttons off: no hover" "$(ev "$HOV")" false,false,false
+tell a '{"canprev":true,"cannext":true}'; sleep 0.6
+expect "buttons on again: only the one under the pointer" "$(ev "$HOV")" false,false,true
+ev "const [x, y] = $MU._title.get_transformed_position(); __mv(x + 20, y + 5); true" >/dev/null; sleep 0.5
+expect "pointer away: none" "$(ev "$HOV")" false,false,false
+ev "__mv(960, 1000); true" >/dev/null; quit_all; collapse
+
+echo "== the play button and real pauses around a gap"
+start a '{"title":"S1","art":"red"}'; expand
+SHOWN="($MU._info?.title ?? 'none') + ':' + $MU._info?.status"
+stop a; sleep 0.3; click _playButton; sleep 3
+expect "play clicked just after the player quit: the card empties all the same" "$(ev "$SHOWN")" none:undefined
+start a '{"title":"S1","art":"red"}'
+click _prev; sleep 0.8; tell a '{"status":"Paused"}'; sleep 3
+expect "previous only restarts the song, then a real pause: shown" "$(ev "$SHOWN")" S1:Paused
+quit_all; collapse
+
 echo "== the search page"
-VIS="$MU._card.mapped"
+VIS="$MU._card.mapped"; TITLE="$MU._card.mapped + ':' + ($MU._info?.title ?? 'empty')"
 toggle() { ev "$EXT._toggleSearch(); true" >/dev/null; sleep 1.5; }
 start a '{"title":"S1","art":"red"}' 2
 toggle; tell a '{"title":"S2","art":"blue","trackid":"/t/2"}'; sleep 1
 expect "song change while searching: no card" "$(ev "$VIS")" false
 stop a; sleep 3; toggle; expand
-expect "player quit while searching: no card afterwards" "$(ev "$VIS")" false
+expect "player quit while searching: the empty card afterwards" "$(ev "$TITLE")" true:empty
 collapse; toggle; start a '{"title":"S3","art":"red"}'
 expect "music starts while searching: no card" "$(ev "$VIS")" false
 toggle; expand

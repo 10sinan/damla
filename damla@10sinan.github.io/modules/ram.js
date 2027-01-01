@@ -9,7 +9,7 @@ export default class RamModule extends IslandModule {
     static background = true;
 
     buildCompact() {
-        this._compact = new Meter({accent: this.accent, title: 'RAM', compact: true});
+        this._compact = new Meter({accent: this.accent, icon: 'ram', compact: true});
         return this._compact.actor;
     }
 

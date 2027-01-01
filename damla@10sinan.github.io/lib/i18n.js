@@ -69,6 +69,7 @@ const TR = {
     'NOTIFICATIONS': 'BİLDİRİMLER',
     'Clear': 'Temizle',
     'No notifications': 'Bildirim yok',
+    'No music playing': 'Müzik çalmıyor',
     '+%s more notifications': '+%s bildirim daha',
     '1 notification': '1 bildirim', '%s notifications': '%s bildirim',
     // clipboard
@@ -120,6 +121,11 @@ const TR = {
     'Center island': 'Orta island', 'Replaces the panel clock': 'Paneldeki saatin yerine geçer',
     'Left island': 'Sol island', 'Statistics; replaces the Activities button': 'İstatistik; Activities düğmesinin yerine geçer',
     'Right island': 'Sağ island', 'Quick Settings': 'Hızlı Ayarlar', 'Open on hover': 'Üstüne gelince aç',
+    'Hide the islands': "Island'ları gizle",
+    'The nearest one drops out when the pointer comes to the top edge': 'Fare üst kenara gelince en yakındaki damlayıp görünür',
+    'Hide the top panel': 'Üst paneli gizle',
+    'Only the islands stay; together with the switch above, windows fill the whole screen':
+        'Yalnızca island\'lar kalır; üstteki ayarla birlikte pencereler bütün ekranı kaplar',
     'Super+S opens the right island': 'Super+S sağ island\'ı açsın', 'Look': 'Görünüm', 'Color theme': 'Renk teması',
     'Accent color (#rrggbb, empty = theme color)': 'Vurgu rengi (#rrggbb, boş = tema rengi)',
     'Show seconds on the clock': 'Saatte saniye göster', 'Features': 'Özellikler', 'Clipboard history': 'Pano geçmişi',
@@ -132,7 +138,7 @@ const TR = {
     'Auto Power Saver on low battery': 'Pil azalınca otomatik Güç Tasarrufu',
     'Power saver battery level': 'Güç tasarrufu pil seviyesi', 'Values in milliseconds': 'Değerler milisaniye cinsinden',
     'Open delay': 'Açılma bekleme', 'instant': 'anında', 'Close delay': 'Kapanma bekleme', 'Auto close': 'Kendiliğinden kapanma',
-    'never': 'asla', 'Open animation': 'Açılma animasyonu', 'Notification preview time': 'Bildirim önizleme süresi',
+    'never': 'asla', 'Animation speed': 'Animasyon hızı', 'Smaller = faster': 'Küçük = hızlı', 'none': 'animasyonsuz', 'Notification preview time': 'Bildirim önizleme süresi',
     'Refresh (collapsed)': 'Yenileme (kapalıyken)', 'Refresh (expanded)': 'Yenileme (açıkken)', 'Spring effect': 'Yaylanma efekti',
     'solid': 'düz siyah',
     'Shown under the clock': 'Saatin altında açılanlar', 'Statistics (top-left corner)': 'İstatistikler (üst sol köşe)',
@@ -166,7 +172,7 @@ const TR = {
     'Rim width': 'Kenar genişliği', 'Width of the curved, light-bending edge': 'Kavisli, ışığı büken kenarın genişliği',
     'Tint': 'Ton', 'How dark the glass is; more tint keeps text readable on bright backgrounds':
         'Camın ne kadar koyu olduğu; daha fazla ton açık renkli arka planlarda yazıyı okunur tutar',
-    'Highlight': 'Parlama', 'Light on the rim': 'Kenardaki ışık',
+    'Highlight': 'Parlama', 'Light along the bottom edge': 'Alt kenardaki ışık',
     'Color fringe': 'Renk ayrışması', 'Red / blue split where the rim bends the most': 'Kenarın en çok büküldüğü yerde kırmızı / mavi ayrışma',
     'Blur amount': 'Bulanıklık miktarı',
     'Classic glass strength': 'Klasik cam gücü', 'used while Liquid glass is off': 'Liquid glass kapalıyken kullanılır',

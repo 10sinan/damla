@@ -12,6 +12,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Island} from './lib/island.js';
 import {OsdRouter} from './lib/osd.js';
 import {NotificationPreview} from './lib/notifications.js';
+import {EdgeReveal} from './lib/edgeReveal.js';
+import {TopPanel} from './lib/topPanel.js';
 import {EventHub} from './lib/events.js';
 import {ClipboardStore} from './lib/clipboardStore.js';
 import {Caffeine} from './lib/caffeine.js';
@@ -56,6 +58,7 @@ export default class DamlaExtension extends Extension {
         });
         this._clip = null;
         this._caffeine ??= new Caffeine();   // survives island rebuilds and a locked screen (disable())
+        this._topPanel = new TopPanel();   // survives island rebuilds
         this._build(true);
         this._takeOverQuickSettingsShortcut();
         this._addSearchShortcut();
@@ -80,6 +83,8 @@ export default class DamlaExtension extends Extension {
             this._caffeine?.destroy();
             this._caffeine = null;
         }
+        this._topPanel?.destroy();
+        this._topPanel = null;
         this._clip?.destroy();   // the clipboard history ends with the extension
         this._clip = null;
         this._settings = null;
@@ -312,6 +317,10 @@ export default class DamlaExtension extends Extension {
         cfg.statsCompactModules = this._modules('stats-compact-modules', STATS_MODULES);
         let center = null, qs = null, stats = null;
         try {
+            // Windows get the panel's space only when the islands hide as well: islands that are
+            // always out would lie on the title bars.
+            const hidePanel = cfg.hidePanel && (cfg.centerEnabled || cfg.statsEnabled || cfg.qsEnabled);
+            this._topPanel.set(hidePanel, hidePanel && cfg.autoHide);
             if (cfg.centerEnabled) {
                 center = new Island({
                     id: 'center',
@@ -363,6 +372,9 @@ export default class DamlaExtension extends Extension {
                 this._islands.push(qs);
             }
 
+            // first: whatever fails below, hidden islands must still come out
+            if (cfg.autoHide && this._islands.length)
+                this._features.push(new EdgeReveal(this._islands, cfg.hidePanel));
             // OSD and notification previews live in the centre island; without
             // it GNOME's own OSD and banners are left alone.
             if (center && cfg.osdEnabled)

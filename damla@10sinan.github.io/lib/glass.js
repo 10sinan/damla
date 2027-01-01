@@ -55,12 +55,23 @@ uniform float tint_horizontal;
 uniform vec3 rim_color;
 uniform float light;        // highlight strength (brighter on hover)
 uniform vec4 sample_box;    // px (x0, y0, x1, y1): part of the actor that is on screen
+uniform float shoulder;     // px, 0: a floating pill; else it hangs from the screen edge at its top
 
 // p is centred on the pill, y down; each quadrant takes its own corner's radius
 float di_sd(vec2 p, vec2 b, vec4 R) {
     float r = p.x < 0.0 ? (p.y < 0.0 ? R.x : R.w) : (p.y < 0.0 ? R.y : R.z);
     vec2 q = abs(p) - b + vec2(r);
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Hanging: the body joined with the space above the edge, rounded where they meet. One
+// distance for all of it: a shoulder added as a shape of its own would bend along the seam.
+float di_shape(vec2 p, vec2 b, vec4 R) {
+    if (shoulder <= 0.0)
+        return di_sd(p, b, R);
+    float v = p.y + b.y;
+    float body = di_sd(vec2(p.x, max(p.y, 0.0)), b, R);
+    return max(shoulder, min(body, v)) - length(max(vec2(shoulder - body, shoulder - v), 0.0));
 }
 
 vec4 di_tex(vec2 px) {
@@ -73,12 +84,15 @@ vec2 px = cogl_tex_coord_in[0].st * size;
 vec2 hs = max(size * 0.5 - vec2(margin), vec2(1.0));
 vec2 p = px - size * 0.5;
 vec4 r = min(radius, vec4(min(hs.x, hs.y)));
-float d = di_sd(p, hs, r);
+float d = di_shape(p, hs, r);
 float cover = clamp(0.5 - d, 0.0, 1.0);
+float v = p.y + hs.y;                             // px below the top
+if (shoulder > 0.0)
+    cover = min(cover, clamp(v + 0.5, 0.0, 1.0));   // nothing on a monitor above
 
-// outward normal of the rounded rectangle
-vec2 n = vec2(di_sd(p + vec2(0.5, 0.0), hs, r) - di_sd(p - vec2(0.5, 0.0), hs, r),
-              di_sd(p + vec2(0.0, 0.5), hs, r) - di_sd(p - vec2(0.0, 0.5), hs, r));
+// outward normal
+vec2 n = vec2(di_shape(p + vec2(0.5, 0.0), hs, r) - di_shape(p - vec2(0.5, 0.0), hs, r),
+              di_shape(p + vec2(0.0, 0.5), hs, r) - di_shape(p - vec2(0.0, 0.5), hs, r));
 n = n / max(length(n), 0.0001);
 
 float depth = max(-d, 0.0);
@@ -86,6 +100,8 @@ float bw = max(1.0, min(bevel, min(hs.x, hs.y)));
 float t = clamp(1.0 - depth / bw, 0.0, 1.0);      // 0 in the flat middle .. 1 at the edge
 // a rim shaped like a quarter circle: its slope, and so the bend, rises steeply at the edge
 float bend = 1.0 - sqrt(1.0 - t * t);
+if (shoulder > 0.0)
+    bend *= smoothstep(shoulder, 3.0 * shoulder, v);   // or a window below the panel shines in the shoulders
 vec2 off = n * (refraction * bend);
 
 vec4 c = di_tex(px + off);
@@ -100,13 +116,18 @@ vec2 q = clamp((p + hs) / (2.0 * hs), 0.0, 1.0);
 vec4 tint = mix(tint_a, tint_b, tint_horizontal > 0.5 ? q.x : q.y);
 col = mix(col, tint.rgb, tint.a);
 
-vec2 L = normalize(vec2(-0.45, -0.9));
-float facing = dot(n, L);
-float spec = pow(max(facing, 0.0), 3.0) + 0.5 * pow(max(-facing, 0.0), 3.0);
-float band = smoothstep(0.45, 1.0, t) * (1.0 - smoothstep(0.92, 1.0, t) * 0.5);
 float edge = exp(-depth * depth * 0.7);
-col += rim_color * light * (band * spec * 0.40 + edge * (0.10 + 0.60 * spec));
-col += vec3(light * 0.06 * t * t);
+if (shoulder > 0.0) {
+    // no outline: light along the bottom only, as on the closed pill
+    col += rim_color * light * edge * 0.42 * smoothstep(2.0 * hs.y - r.z, 2.0 * hs.y, v);
+} else {
+    vec2 L = normalize(vec2(-0.45, -0.9));
+    float facing = dot(n, L);
+    float spec = pow(max(facing, 0.0), 3.0) + 0.5 * pow(max(-facing, 0.0), 3.0);
+    float band = smoothstep(0.45, 1.0, t) * (1.0 - smoothstep(0.92, 1.0, t) * 0.5);
+    col += rim_color * light * (band * spec * 0.40 + edge * (0.10 + 0.60 * spec));
+    col += vec3(light * 0.06 * t * t);
+}
 
 cogl_color_out = vec4(min(col, vec3(1.0)), 1.0) * (cover * cogl_color_in.a);
 `;
@@ -117,7 +138,7 @@ class GlassEffect extends Shell.GLSLEffect {
         super(params);
         this._loc = {};
         for (const name of ['size', 'margin', 'radius', 'bevel', 'refraction', 'dispersion', 'saturation',
-            'tint_a', 'tint_b', 'tint_horizontal', 'rim_color', 'light', 'sample_box'])
+            'tint_a', 'tint_b', 'tint_horizontal', 'rim_color', 'light', 'sample_box', 'shoulder'])
             this._loc[name] = this.get_uniform_location(name);
         this._vals = {};
     }
@@ -233,7 +254,7 @@ export class LiquidGlass {
 
     /**
      * Follow the pill. Called every morph frame.
-     * @param {{x: number, y: number, w: number, h: number, stageX: number, stageY: number, radius: number[]}} g
+     * @param {{x: number, y: number, w: number, h: number, stageX: number, stageY: number, radius: number[], shoulder: number}} g
      *   x / y in the parent's coordinates, stageX / stageY the same corner on the stage;
      *   radius per corner [top-left, top-right, bottom-right, bottom-left] (a number: all four)
      */
@@ -257,12 +278,14 @@ export class LiquidGlass {
         const pb = Main.layoutManager.panelBox, panel = Main.panel;
         this._panel.set_position(pb.x + panel.x - ox, pb.y + pb.translation_y + panel.y - oy);
         this._panel.set_size(Math.max(1, panel.width), Math.max(1, panel.height));
+        this._panel.opacity = pb.opacity;   // a clone does not follow its source's parent (setting hide-panel)
         // only sample what is on screen (above the top edge there is nothing to bend in)
         const sw = global.stage.width, sh = global.stage.height;
         const box = [Math.max(0, -ox) + 0.5, Math.max(0, -oy) + 0.5,
             Math.min(w, sw - ox) - 0.5, Math.min(h, sh - oy) - 0.5];
         const rad = Array.isArray(g.radius) ? g.radius : [g.radius, g.radius, g.radius, g.radius];
-        this._fx.set({size: [w, h], radius: rad.map(v => Math.max(0, v || 0)), sample_box: box});
+        this._fx.set({size: [w, h], radius: rad.map(v => Math.max(0, v || 0)), sample_box: box,
+            shoulder: g.shoulder ?? 0});
     }
 
     /** Body tint alpha (0..1) of the open glass. */
