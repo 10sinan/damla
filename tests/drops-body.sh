@@ -29,6 +29,8 @@ quiet() { ev "$C.endActivity(); true" >/dev/null; sleep 0.8; }
 
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell enabled-extensions "['$HELPER', '$UUID']"
+# this machine's own heat or full disk must not drop in between
+dset events "['power', 'battery-low', 'wifi', 'bluetooth', 'privacy', 'lockkey', 'layout']"
 gnome-shell --headless --wayland --wayland-display=di-wl-test --no-x11 --virtual-monitor 1920x1080 > "$SANDBOX/shell.log" 2>&1 &
 SHELL_PID=$!
 for i in $(seq 1 60); do

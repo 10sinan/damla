@@ -1,5 +1,5 @@
 // gjs -m tests/liquid.test.js
-import {Liquid, MAX_WAVE} from '../damla@10sinan.github.io/lib/liquid.js';
+import {Liquid, MAX_WAVE, surfaceX} from '../damla@10sinan.github.io/lib/liquid.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; print(`FAIL ${m}`); } };
@@ -72,6 +72,12 @@ cut.setLevel(0.4);
 cut.addBubbles(3);
 cut.finish();
 ok(cut.resting && cut.level === 0.4 && wave(cut) === 0 && !cut.bubbles.length, 'finish jumps to the end');
+
+// a hanging pill, 200 px wide, with 9 px of shoulder on each side: the level belongs to the pill
+const at = (level, s, want) => Math.abs(surfaceX(level, 200 + 2 * s, s) - want) < 1e-6;
+ok(at(0.04, 9, 17) && at(0.5, 9, 109), 'level within the pill, not from the shoulder');
+ok(at(1, 9, 218), 'full: the other shoulder too');
+ok(at(0.3, 0, 60), 'no shoulders');
 
 print(fails ? `${fails} FAILED` : 'liquid ok');
 if (fails)

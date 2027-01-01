@@ -68,7 +68,8 @@ export default class NotificationListModule extends IslandModule {
     _notifications() {
         return this._tray.getSources()
             .flatMap(s => s.notifications)
-            .sort((a, b) => (b.datetime?.to_unix() ?? 0) - (a.datetime?.to_unix() ?? 0));
+            // not to_unix(): several within one second would stay oldest first
+            .sort((a, b) => a.datetime && b.datetime ? b.datetime.compare(a.datetime) : !!b.datetime - !!a.datetime);
     }
 
     buildExpanded() {

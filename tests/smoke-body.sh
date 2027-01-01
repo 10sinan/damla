@@ -126,7 +126,7 @@ VOL="imports.gi.Gio.ThemedIcon.new('audio-volume-medium-symbolic')"
 ev "Main.osdWindowManager.showAll($VOL, null, 0.5, 1); true" >/dev/null; sleep 0.6
 echo "   volume 50%: activity=$(ev "$C.activityKey") text=$(ev "$C._activityInner.get_child().get_child_at_index(2).text") gnomeOsdVisible=$(ev "Main.osdWindowManager._osdWindows[0].visible")"
 expect "OSD: liquid at the level" "$(ev "$C._fill?._liquid._spring.target + ' ' + $C._fill?.fading")" "50 false"
-expect "OSD: liquid covers the pill" "$(ev "['x', 'y', 'width', 'height'].every(k => Math.abs($C._fill.actor[k] - $C._bg[k]) < 0.5)")" true
+expect "OSD: liquid covers the pill and its shoulders" "$(ev "const a = $C._fill.actor, b = $C._bg, s = $C._shoulder; s > 0 && [a.x + s - b.x, a.y - b.y, a.width - 2 * s - b.width, a.height - b.height].every(v => Math.abs(v) < 0.5)")" true
 shot osd 560 0 800 80
 ev "Main.osdWindowManager.showAll($VOL, null, 0.6, 1); true" >/dev/null; sleep 0.1
 echo "   volume 60% (in place): text=$(ev "$C._activityInner.get_child().get_child_at_index(2).text") morphRunning=$(ev "!!$C._springTl")"
@@ -518,32 +518,48 @@ Q="$ISL.find(i => i._id === 'qs')"
 ev "$Q._hold(false); $Q._collapseAll(false); true" >/dev/null; sleep 0.5
 echo
 
-echo "== side islands stick to the screen (expanded: flush with the top and the outer edge)"
+echo "== every island hangs from the top edge, closed and open"
 MON="global.display.get_monitor_geometry(0)"
 POS="(i => { const [x, y] = i._bg.get_transformed_position(); return Math.round(x) + ',' + Math.round(y) + ',' + Math.round(x + i._bg.width); })"
 RAD="(i => JSON.stringify(i._radius.map(Math.round)))"
-EQUAL='\[([0-9]+),\2,\2,\2\]'   # \2: expect_re wraps the pattern in ^(…)$
-expect_re "compact qs: four equal radii" "$(ev "$RAD($Q)")" "$EQUAL"
-expect_re "compact stats: four equal radii" "$(ev "$RAD($ST)")" "$EQUAL"
+HUNG='\[0,0,([1-9][0-9]*),\2\]'   # \2: expect_re wraps the pattern in ^(…)$
+# shoulders beside the body, the light along its bottom: [both shown, left ends at the body, right starts there, light at the bottom]
+PARTS="(i => { const b = i._bg, [l, r] = i._shoulders, g = i._light; return [l.visible && r.visible && g.visible, l.x + l.width === b.x, r.x === b.x + b.width, g.y + g.height === b.y + b.height].join(); })"
+for i in "$Q" "$ST" "$C"; do
+    expect "closed: at y 0, as high as the panel" "$(ev "[$POS($i).split(',')[1], $i._bg.height === Main.layoutManager.panelBox.height].join()")" 0,true
+    expect_re "closed: only the bottom corners are round" "$(ev "$RAD($i)")" "$HUNG"
+    expect "closed: shoulders and light" "$(ev "$PARTS($i)")" true,true,true,true
+done
+expect "warning colours the closed meter" "$(ev "const m = $ST._modules.find(x => x._compact?._icon)._compact; const a = m.actor.mapped; m._apply('99%', 0.99, 'crit'); const out = [a, m._value.get_style(), !!m._icon._state.color].join('|'); m._apply('1%', 0.01, 'ok'); out + '|' + m._value.get_style()")" 'true|color: rgb(255,107,94);|true|null'
+QX="$(ev "$POS($Q).split(',')[2]")"; SX="$(ev "$POS($ST).split(',')[0]")"
 ev "$Q._hold(true); $Q._setMode('expanded'); $ST._hold(true); $ST._setMode('expanded'); true" >/dev/null; sleep 1.5
-expect "qs open: top at y 0" "$(ev "$POS($Q).split(',')[1]")" '0'
-expect "qs open: right edge = monitor width" "$(ev "$POS($Q).split(',')[2]")" "$(ev "$MON.x + $MON.width")"
-expect_re "qs open: only the bottom-left corner rounded" "$(ev "$RAD($Q)")" '\[0,0,0,[1-9][0-9]*\]'
-expect "qs open: edge progress 1" "$(ev "$Q._edgeOpen() > 0.99")" 'true'
-expect "stats open: left edge at x 0" "$(ev "$POS($ST).split(',')[0]")" "$(ev "$MON.x")"
-expect "stats open: top at y 0" "$(ev "$POS($ST).split(',')[1]")" '0'
-expect_re "stats open: only the bottom-right corner rounded" "$(ev "$RAD($ST)")" '\[0,0,[1-9][0-9]*,0\]'
+expect "open: both at y 0, grown from the pill's outer edge" "$(ev "[$POS($Q).split(',').slice(1), $POS($ST).split(',').slice(0, 2)].join()")" "0,$QX,$SX,0"
+for i in "$Q" "$ST"; do
+    expect_re "open: only the bottom corners are round" "$(ev "$RAD($i)")" "$HUNG"
+    expect "open: shoulders and light" "$(ev "$PARTS($i)")" true,true,true,true
+done
+expect "open: hover up to the screen's edge beside them" "$(ev "[$ST._hb.x === $MON.x, $Q._hb.x + $Q._hb.w === $MON.x + $MON.width].join()")" true,true
+expect_re "open: no outline, no second edge" "$(ev "$Q._bg.get_style()")" '.*border-width: 0;'
 shot sides-open 0 0 1920 520
 ev "$Q._hold(false); $Q._setMode('compact'); $ST._hold(false); $ST._setMode('compact'); true" >/dev/null; sleep 1.2
 ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.5
-expect "centre open: floats 2 px below the top" "$(ev "$POS($C).split(',')[1]")" '2'
-expect_re "centre open: four equal radii" "$(ev "$RAD($C)")" "$EQUAL"
-expect "centre open: edge progress 0" "$(ev "$C._edgeOpen() < 0.01")" 'true'
+expect "centre open: at y 0" "$(ev "$POS($C).split(',')[1]")" 0
+expect_re "centre open: only the bottom corners are round" "$(ev "$RAD($C)")" "$HUNG"
+expect "centre open: shoulders and light" "$(ev "$PARTS($C)")" true,true,true,true
 ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 1.2
 expect "closed again: modes" "$(ev "[$Q.mode, $ST.mode, $C.mode].join(',')")" 'compact,compact,compact'
-expect_re "closed again: qs radii equal" "$(ev "$RAD($Q)")" "$EQUAL"
-expect_re "closed again: stats radii equal" "$(ev "$RAD($ST)")" "$EQUAL"
-expect "closed again: qs edge progress 0" "$(ev "$Q._edgeOpen() < 0.01")" 'true'
+expect "closed again: as high as the panel" "$(ev "[$Q, $ST, $C].every(i => i._bg.height === Main.layoutManager.panelBox.height)")" true
+# a small pill (one that hides): everything shrinks with it, and nothing is left at the edge
+ev "$C._bg.set_size(30, 20); true" >/dev/null; sleep 0.2
+expect "small pill: shoulders 8 px, radius 10" "$(ev "[$C._shoulder, $C._radius[2]].join()")" 8,10
+ev "$C._bg.set_size(4, 1); true" >/dev/null; sleep 0.2
+expect "no height: no shoulders, no light" "$(ev "[...$C._shoulders, $C._light].some(a => a.visible)")" false
+ev "$C._settle(); true" >/dev/null; sleep 0.3
+# a panel that is not at the top edge: nothing to hang from, the pill floats as before
+ev "const a = $C._slot.anchor; $C._slot.anchor = function () { const r = a.call(this); return {...r, top: r.top + 40}; }; $C._place(); true" >/dev/null; sleep 0.4
+expect "panel away from the edge: four round corners, an outline, no shoulders" "$(ev "[new Set($C._radius).size === 1 && $C._radius[0] > 0, /border-color/.test($C._bg.get_style()), $C._shoulders.some(a => a.visible), Math.round($C._bg.get_transformed_position()[1])].join()")" true,true,false,42
+ev "delete $C._slot.anchor; $C._place(); true" >/dev/null; sleep 0.4
+expect "... and back" "$(ev "$PARTS($C)")" true,true,true,true
 echo
 
 echo "== slider drag keeps the island open"
@@ -573,7 +589,8 @@ echo "== music (fake MPRIS player: red cover, then blue)"
 MUSIC_CARD_H=160; MUSIC_ISLAND_W=610   # measured on main before the poster redesign
 MU="$C._modules.find(m => m.constructor.id === 'music')"
 PRE_W="$(ev "Math.round($C.actor.width)")"
-echo "   before any player: compact visible=$(ev "$MU._compact.visible") card visible=$(ev "$MU._card.visible") pill w=$PRE_W"
+echo "   before any player: compact visible=$(ev "$MU._compact.visible") pill w=$PRE_W"
+expect "no player: the card is there, empty" "$(ev "[$MU._card.visible, $MU._title.text !== '', $MU._elapsed.text, $MU._playButton.reactive, $MU._next.reactive].join()")" true,true,,false,false
 mkdir -p "$SANDBOX/art"
 FAKE_EXTRA=1 FAKE_IDENTITY="Text Editor" FAKE_DESKTOP_ENTRY="org.gnome.TextEditor" python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" &
 FAKE_PID=$!
@@ -587,7 +604,7 @@ ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.3   # hol
 echo "   card: title=$(ev "$MU._title.text") artist=$(ev "$MU._artist.text") album=$(ev "$MU._album.text") time=$(ev "$MU._elapsed.text")/$(ev "$MU._remaining.text") visible=$(ev "$MU._card.visible && $MU._progressBox.visible")"
 echo "   palette: accent=$(ev "$MU._art?.accent") accent2=$(ev "$MU._art?.accent2")"
 echo "   card equalizer bars: $(ev "$MU._cardEq._bars.length")"
-echo "   pill outline takes the album colour: $(ev "$C._bg.get_style()")"
+echo "   the light along the bottom takes the album colour: $(ev "JSON.stringify($C._paint.glow)")"
 echo "   body gradient while playing: $(ev "$C._bg.get_style().match(/background-gradient-start: ([^;]+)/)?.[1]") -> $(ev "$C._bg.get_style().match(/background-gradient-end: ([^;]+)/)?.[1]") (not the theme's black)"
 echo "   banner is between header and main row: $(ev "$C._expandedInner.get_children().map(c => c === $C._headerRow ? 'header' : c === $C._bannerRow ? 'banner' : c === $C._mainRow ? 'main' : 'tiles').join('>')")"
 shot music-card 300 0 1320 330
@@ -629,6 +646,7 @@ $CL._renderAgents(); true" >/dev/null
 echo "     badge: '$(ev "$CL._agentBadge.text")' visible=$(ev "$CL._agentBadge.visible")"
 CAL="$C._modules.find(m => m.constructor.id === 'calendar')"
 NL="$C._modules.find(m => m.constructor.id === 'notifications')"
+expect "notifications within one second: newest first" "$(ev "const at = us => ({id: us, datetime: GLib.DateTime.new_from_unix_local(1000).add(us)}); $NL._notifications.call({_tray: {getSources: () => [{notifications: [at(100000)]}, {notifications: [at(400000), at(1200000)]}, {notifications: [at(700000)]}]}}).map(n => n.id / 100000).join()")" 12,7,4,1
 H_CLOSED=$(ev "Math.round($C._bg.height)"); CARD_BOTTOM=$(ev "Math.round($CL._card.get_transformed_position()[1] + $CL._card.height)")
 # frame samples while it opens: [island h, main row h, panel h] every 16 ms for ~0.5 s
 SAMPLE="globalThis.__s = []; let n = 0; imports.gi.GLib.timeout_add(imports.gi.GLib.PRIORITY_HIGH, 16, () => { __s.push([Math.round($C._bg.height), Math.round($C._mainRow.height), Math.round($CL._agentsBox.visible ? $CL._agentsBox.height : 0)]); return ++n < 32 ? true : false; })"
@@ -714,7 +732,7 @@ ev "$MU._next.emit('clicked', 1); true" >/dev/null; sleep 1.5
 echo "   Next clicked -> title=$(ev "$MU._info?.title") accent=$(ev "$MU._art?.accent") (blue cover => blue accent) progress reset: $(ev "$MU._elapsed.text")"
 shot music-card-blue 300 0 1320 330
 ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
-echo "   PlayPause clicked -> status=$(ev "$MU._info?.status") icon=$(ev "$MU._playIcon.icon_name") eq stopped=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') === null") body back to the theme (no gradient, theme outline)=$(ev "!$C._bg.get_style().includes('background-gradient') && $C._bg.get_style().includes('rgba(255, 255, 255, 0.08)')")"
+echo "   PlayPause clicked -> status=$(ev "$MU._info?.status") icon=$(ev "$MU._playIcon.icon_name") eq stopped=$(ev "$MU._compactEq._bars[0].get_transition('scale-y') === null") body back to the theme (gradient runs down)=$(ev "$C._bg.get_style().includes('background-gradient-direction: vertical')")"
 ev "$MU._playButton.emit('clicked', 1); true" >/dev/null; sleep 1
 ev "$MU._call('SetPosition', new (imports.gi.GLib.Variant)('(ox)', ['/fake/track/1', 90000000])); true" >/dev/null; sleep 2.3
 expect_re "SetPosition(90 s) -> elapsed" "$(ev "$MU._elapsed.text")" '1:3[0-9]' 
@@ -738,7 +756,8 @@ shot music-popup 460 0 1000 90
 sleep 4.5
 echo "   popup ended after ~4 s: mode=$(ev "$C.mode")"
 kill $FAKE_PID; wait $FAKE_PID 2>/dev/null; sleep 3.5   # the card is held for 2 s (gap between songs)
-echo "   player quit: compact visible=$(ev "$MU._compact.visible") card visible=$(ev "$MU._card.visible") pill w=$(ev "Math.round($C._bg.width)") (back to $PRE_W)"
+echo "   player quit: compact visible=$(ev "$MU._compact.visible") pill w=$(ev "Math.round($C._bg.width)") (back to $PRE_W)"
+expect "player quit: the empty card stays, the pill's part goes" "$(ev "[$MU._card.visible, $MU._compact.visible, $MU._player].join()")" true,false,
 
 echo "== resource alerts (thermal / memory / disk)"
 EH="$EXT._features.find(f => f.constructor.name === 'EventHub')"
@@ -882,14 +901,13 @@ sleep 3.6
 echo "   tile back to capacity: '$(ev "$DK._tile._sub.text")'"
 
 echo "== themes"
-# The body colour is "#rrggbb" only with glass-strength 0; the default (60) and liquid
-# glass write "rgba(r, g, b, a)". Compare the r,g,b of either form with the theme's bg.
+# background-color is the plain colour, the gradient's end the one lit at the bottom.
 RGB='(s => { const m = /background-color: (?:rgba?[(]([0-9]+), ([0-9]+), ([0-9]+)|#([0-9a-f]{6}))/i.exec(s ?? ""); if (!m) return "none"; return (m[4] ? [0, 2, 4].map(i => parseInt(m[4].substr(i, 2), 16)) : [m[1], m[2], m[3]].map(Number)).join(","); })'
 BODY_RGB="$RGB($C._bg.get_style())"
 THEME_RGB="$RGB('background-color: ' + $C._cfg.theme.bg)"
 for th in midnight sunset forest rose ink; do
     dset theme $th; sleep 1.2
-    echo "   $th: accent=$(ev "$C._cfg.accent") outline=$(ev "($C._bg.get_style() ?? '').match(/border-color: ([^;]+)/)?.[1] ?? 'none'")"
+    echo "   $th: accent=$(ev "$C._cfg.accent")"
     expect "$th: body has the theme's colour (r,g,b)" "$(ev "$BODY_RGB")" "$(ev "$THEME_RGB")"
     case "$th" in
         midnight|sunset|rose)
@@ -899,9 +917,16 @@ for th in midnight sunset forest rose ink; do
     esac
 done
 dset theme midnight; sleep 1
-ev "$C.actor.hover = true; true" >/dev/null; sleep 0.5
-echo "   hover brightens the outline: $(ev "($C._bg.get_style() ?? '').match(/border-color: ([^;]+)/)?.[1] ?? 'none'")"
-ev "$C.actor.hover = false; true" >/dev/null; sleep 0.8
+ALPHAS="(i => [...i._bg.get_style().matchAll(/gradient-(?:start|end): rgba[(](.*?)[)]/g)].map(m => m[1].split(', ')[3]).join())"
+expect "closed body: as see-through as chosen in the simulation" "$(ev "$ALPHAS($C)")" 0.880,0.660
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.2
+expect "open body: more opaque at the bottom (text over windows)" "$(ev "$ALPHAS($C)")" 0.880,0.750
+ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 0.8
+dset glass-strength 0; sleep 1.2
+expect "glass-strength 0: one solid colour" "$(ev "const m = [...$C._bg.get_style().matchAll(/rgba[(].*?[)]/g)].map(x => x[0]); new Set(m).size + ' ' + m[0].endsWith(', 1.000)')")" '1 true'
+dset liquid-glass true; sleep 1.5
+expect "... but the closed pill of liquid glass keeps its look" "$(ev "$ALPHAS($C)")" 0.880,0.660
+dreset liquid-glass; dreset glass-strength; sleep 1.5
 dset accent-color "'#ff8800'"; sleep 1.2
 expect "own accent overrides the theme's" "$(ev "$C._cfg.accent")" "#ff8800"
 dreset accent-color; dreset theme; sleep 1.2
@@ -968,6 +993,11 @@ echo "   hover-expand-delay=300 -> $(ev "$C._cfg.hoverDelay")"
 dset stats-compact-modules "['cpu', 'temp', 'net', 'battery']"; sleep 3
 echo "   stats pill metrics: $(ev "JSON.stringify($ST._compactRow.get_children().map(c => c.get_children().map(x => x.text ?? '').join(' ').trim()))")"
 shot stats-metrics 0 0 600 60
+BATT="$ST._modules.find(m => m.constructor.id === 'battery')"
+if [ "$(ev "!!$BATT?._compact")" = true ]; then
+    expect "battery glyph knows whether it is on power" "$(ev "$BATT._compact._icon._state.charging")" \
+        "$(grep -qx Discharging /sys/class/power_supply/BAT*/status && echo false || echo true)"
+fi
 dreset hover-expand-delay; dreset stats-compact-modules; sleep 0.8
 dset stats-enabled false; sleep 1
 echo "   stats-enabled=false -> islands=$(ev "$ISL.length") Activities button back: opacity=$(ev "$ACT.container.opacity") w==natural: $(ev "$ACT.container.width === $ACT.container.get_preferred_width(-1)[1]")"
@@ -1170,14 +1200,12 @@ echo
 
 echo "== $CYCLES disable/enable cycles (liquid glass + backdrop blur on, center island open at each disable)"
 dset liquid-glass true; dset liquid-glass-blur true; sleep 1.5
-# live refracted-glass effects anywhere on the stage (shown or not), and the glass-only helper actors
+# live refracted-glass effects anywhere on the stage (shown or not)
 GFX="(() => { const w = a => (a.get_effect?.('di-liquid-glass') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 GVIS="(() => { const w = a => (a.get_effect?.('di-liquid-glass') && a.visible ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
-GACT="(() => { const w = a => (a.has_style_class_name?.('di-glass-rim') ? 1 : 0) + a.get_children().reduce((n, c) => n + w(c), 0); return w(global.stage); })()"
 ev "$C.actor.hover = true; true" >/dev/null; sleep 1.5
 expect "glass on, island open: glass layers (one per island)" "$(ev "$GFX")" 3
 expect "glass on, island open: shown" "$(ev "$GVIS")" 1
-expect "glass on, island open: rim actors" "$(ev "$GACT")" 3
 ev "$C.actor.hover = false; true" >/dev/null; sleep 1.5
 echo "   before: $(ev "$COUNTS")"
 for i in $(seq 1 "$CYCLES"); do
@@ -1190,11 +1218,9 @@ gnome-extensions info "$UUID" | grep -E "State"
 echo "   after:  $(ev "$COUNTS")"
 expect "after cycles (rebuilt, closed): glass layers" "$(ev "$GFX")" 3
 expect "after cycles (rebuilt, closed): shown" "$(ev "$GVIS")" 0
-expect "after cycles (rebuilt, closed): rim actors" "$(ev "$GACT")" 3
 gnome-extensions disable "$UUID"; sleep 1
 echo "== disabled"
 expect "liquid glass leftovers: glass layers" "$(ev "$GFX")" 0
-expect "liquid glass leftovers: rim actors" "$(ev "$GACT")" 0
 echo "   chrome: $(ev "JSON.stringify({uiGroup: Main.layoutManager.uiGroup.get_n_children(), tracked: Main.layoutManager._trackedActors.length})")"
 echo "   slots restored: $(ev "$SLOTS")"
 echo "   osd restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.osdWindowManager, 'showAll')") tray restored=$(ev "Main.messageTray.translation_y === 0 && Main.messageTray.opacity === 255") shortcut restored=$(ev "!Object.prototype.hasOwnProperty.call(Main.panel, 'toggleQuickSettings')") modal released=$(ev "Main.modalCount === $MODAL0")"

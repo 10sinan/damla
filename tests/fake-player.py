@@ -10,8 +10,11 @@ SetPosition behave like a real player and emit PropertiesChanged.
 
 FAKE_GAP=empty:MS | drop:MS: Next / Previous leave a gap before the new track, as
 some players do: the metadata is empty, or the bus name is gone, for MS milliseconds.
+FAKE_GAP=leave:MS: like empty, but first as recorded from Chrome, one signal after another: paused,
+the old song without a tab and a cover, no skipping.
 FAKE_GAP=chrome: no gap, but the order recorded from Chrome: the new title with the old
 cover and no album, 0.5 s later the new cover, 0.6 s later the same cover in another file.
+In both the track id is the same for every song, as in Chrome, where it names the tab.
 """
 import os
 import sys
@@ -125,6 +128,7 @@ if os.environ.get("FAKE_EXTRA"):
 
 GAP_KIND, _, GAP_MS = os.environ.get("FAKE_GAP", "").partition(":")
 NAME = "org.mpris.MediaPlayer2.fakeplayer"
+TAB = "/org/chromium/MediaPlayer2/TrackList/TrackA"
 
 
 def bus_name(conn, method, *args):
@@ -142,6 +146,7 @@ class Player:
         self.t0 = time.monotonic()
         self.in_gap = False
         self.no_album = False
+        self.leaving = False
         self.stale_art = None   # like real players: new title first, new cover a moment later
 
     def position(self):
@@ -153,8 +158,15 @@ class Player:
         if self.in_gap:
             return GLib.Variant("a{sv}", {})
         t = TRACKS[self.idx]
+        if self.leaving:
+            return GLib.Variant("a{sv}", {
+                "mpris:trackid": GLib.Variant("o", "/org/mpris/MediaPlayer2/TrackList/NoTrack"),
+                "mpris:length": GLib.Variant("x", t["len"]),
+                "xesam:title": GLib.Variant("s", t["title"]),
+                "xesam:artist": GLib.Variant("as", t["artist"]),
+            })
         return GLib.Variant("a{sv}", {
-            "mpris:trackid": GLib.Variant("o", f"/fake/track/{self.idx}"),
+            "mpris:trackid": GLib.Variant("o", TAB if GAP_KIND in ("leave", "chrome") else f"/fake/track/{self.idx}"),
             "mpris:length": GLib.Variant("x", t["len"]),
             **({"mpris:artUrl": GLib.Variant("s", "file://" + (self.stale_art or t["art"]))}
                if self.stale_art or t["art"] else {}),
@@ -168,8 +180,8 @@ class Player:
             "PlaybackStatus": GLib.Variant("s", self.status),
             "Metadata": self.metadata(),
             "Position": GLib.Variant("x", self.position()),
-            "CanGoNext": GLib.Variant("b", True),
-            "CanGoPrevious": GLib.Variant("b", True),
+            "CanGoNext": GLib.Variant("b", not self.leaving),
+            "CanGoPrevious": GLib.Variant("b", not self.leaving),
             "CanSeek": GLib.Variant("b", True),
             "CanControl": GLib.Variant("b", True),
         }
@@ -199,7 +211,24 @@ class Player:
             self.chrome()
             return
         self.stale_art = None
-        if GAP_KIND == "drop":
+        if GAP_KIND == "leave":
+            new, self.idx = self.idx, (self.idx - 1) % len(TRACKS)
+            self.status = "Paused"
+            self.changed("PlaybackStatus")
+
+            def leave():
+                self.leaving = True
+                for name in ("Metadata", "CanGoPrevious", "CanGoNext"):
+                    self.changed(name)
+                return False
+
+            def nothing():
+                self.leaving, self.idx, self.in_gap = False, new, True
+                self.changed("Metadata")
+                return False
+            GLib.timeout_add(60, leave)
+            GLib.timeout_add(700, nothing)
+        elif GAP_KIND == "drop":
             bus_name(self.conn, "ReleaseName")
         else:
             self.in_gap = True
@@ -207,7 +236,11 @@ class Player:
 
         def new_track():
             self.in_gap = False
-            if GAP_KIND == "drop":
+            if GAP_KIND == "leave":
+                self.status = "Playing"
+                for name in ("CanGoPrevious", "CanGoNext", "Metadata", "PlaybackStatus"):
+                    self.changed(name)
+            elif GAP_KIND == "drop":
                 bus_name(self.conn, "RequestName", 0)
             else:
                 self.changed("Metadata")

@@ -25,9 +25,73 @@ function roundRect(cr, x, y, w, h, r) {
     cr.closePath();
 }
 
+const WHITE = [1, 1, 1];
 const DIM = 0.30;   // the unlit parts of a glyph
 
 const DRAW = {
+    // thermometer; `color` of the meter glyphs: [r, g, b] 0..1, white unless something is wrong
+    temp(cr, w, h, {color = WHITE}) {
+        const cx = w / 2;
+        cr.setSourceRGBA(...color, 1);
+        cr.setLineWidth(1.5);
+        cr.arc(cx, 3.4, 2, Math.PI, 0);
+        cr.arc(cx, h - 4.3, 3.2, -0.9, Math.PI + 0.9);
+        cr.closePath();
+        cr.stroke();
+        cr.arc(cx, h - 4.3, 1.5, 0, TAU);
+        cr.fill();
+    },
+
+    // download: an arrow on a line
+    net(cr, w, h, {color = WHITE}) {
+        const cx = w / 2;
+        cr.setSourceRGBA(...color, 1);
+        cr.setLineWidth(1.7);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineJoin(Cairo.LineJoin.ROUND);
+        cr.moveTo(cx, 2.5);
+        cr.lineTo(cx, h - 3);
+        cr.moveTo(cx - 3.8, h - 6.8);
+        cr.lineTo(cx, h - 3);
+        cr.lineTo(cx + 3.8, h - 6.8);
+        cr.stroke();
+    },
+
+    // a chip with its pins
+    cpu(cr, w, h, {color = WHITE}) {
+        cr.setSourceRGBA(...color, 1);
+        cr.setLineWidth(1.5);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        roundRect(cr, 3.25, 3.75, w - 6.5, h - 7.5, 1.8);
+        cr.stroke();
+        for (const d of [-2, 2]) {
+            for (const [x1, y1, x2, y2] of [[w / 2 + d, 1.4, w / 2 + d, 3], [w / 2 + d, h - 3, w / 2 + d, h - 1.4],
+                [0.9, h / 2 + d, 2.5, h / 2 + d], [w - 2.5, h / 2 + d, w - 0.9, h / 2 + d]]) {
+                cr.moveTo(x1, y1);
+                cr.lineTo(x2, y2);
+            }
+        }
+        cr.stroke();
+        roundRect(cr, w / 2 - 1.5, h / 2 - 1.5, 3, 3, 0.6);
+        cr.fill();
+    },
+
+    // a memory module
+    ram(cr, w, h, {color = WHITE}) {
+        cr.setSourceRGBA(...color, 1);
+        cr.setLineWidth(1.5);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        roundRect(cr, 1, 4, w - 2, h - 9, 1.5);
+        cr.stroke();
+        for (const x of [w / 2 - 3.6, w / 2, w / 2 + 3.6]) {
+            cr.moveTo(x, h - 3.6);
+            cr.lineTo(x, h - 2.2);
+            cr.moveTo(x, 6.8);
+            cr.lineTo(x, h - 7.8);
+        }
+        cr.stroke();
+    },
+
     // Wi-Fi: a dot and three arcs fanning up from it; lit arcs = signal
     wifi(cr, w, h, {level = 3, off = false}) {
         const cx = w / 2, cy = h - 2;
@@ -144,7 +208,7 @@ const DRAW = {
     },
 
     // rounded body, rounded fill that follows the charge, small terminal
-    battery(cr, w, h, {pct = 100, charging = false}) {
+    battery(cr, w, h, {pct = 100, charging = false, color = null}) {
         const bodyW = w - 3.2, bodyH = 10, top = (h - bodyH) / 2;
         cr.setLineWidth(1);
         cr.setSourceRGBA(1, 1, 1, 0.5);
@@ -157,7 +221,7 @@ const DRAW = {
         // fill: inset 2 px, never narrower than a round dot so low charge is still visible
         const inner = bodyW - 4;
         const fillW = Math.max(2.6, inner * Math.max(0, Math.min(100, pct)) / 100);
-        const [r, g, b] = batteryColor(pct, charging);
+        const [r, g, b] = color ?? batteryColor(pct, charging);
         cr.setSourceRGBA(r, g, b, 1);
         roundRect(cr, 2, top + 2, fillW, bodyH - 4, 1.6);
         cr.fill();
@@ -179,10 +243,10 @@ const DRAW = {
 };
 
 /** Default widths (logical px) of each glyph at GLYPH_H. */
-export const GLYPH_W = {wifi: 19, wired: 18, volume: 19, bluetooth: 11, dnd: 14, awake: 15, battery: 27};
+export const GLYPH_W = {temp: 9, net: 11, cpu: 15, ram: 17, wifi: 19, wired: 18, volume: 19, bluetooth: 11, dnd: 14, awake: 15, battery: 27};
 
 export class Glyph {
-    /** @param {'wifi'|'wired'|'volume'|'bluetooth'|'dnd'|'awake'|'battery'} kind */
+    /** @param {'temp'|'net'|'cpu'|'ram'|'wifi'|'wired'|'volume'|'bluetooth'|'dnd'|'awake'|'battery'} kind */
     constructor(kind, state = {}) {
         this._kind = kind;
         this._state = state;

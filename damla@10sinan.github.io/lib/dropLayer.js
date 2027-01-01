@@ -23,16 +23,19 @@ const NECK_ROOT = 8;             // half thickness of the neck where it leaves t
 const TIP = 3.5;                 // a waiting drop hangs: its tip is this much above the round part
 
 export class DropLayer {
-    /** @param {() => void} onRest  everything is in its place (and merged drops are gone) */
-    constructor(onRest) {
+    /**
+     * @param {() => void} onRest  everything is in its place (and merged drops are gone)
+     * @param {boolean} shown  is the closed pill there to begin with (setShown)?
+     */
+    constructor(onRest, shown = true) {
         this._field = new DropField();
         this._onRest = onRest;
         this._tl = null;
         this._breathTimer = new Timer();
         this._breathT0 = 0;              // when they started to breathe, 0 = they do not
         this._h = 0;
-        this._shown = true;
-        this.actor = new St.Widget({reactive: false});
+        this._shown = shown;
+        this.actor = new St.Widget({reactive: false, opacity: shown ? 255 : 0});
         this._area = new St.DrawingArea({reactive: false});
         this._area.connect('repaint', () => this._paint());
         this._extra = new St.Label({style_class: 'di-drops-extra', visible: false});

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The music card and the pill's cover stay while a player changes tracks, even when it
-# has no title, or no bus name, for a moment in between; they go when it really quits.
+# has no title, or no bus name, for a moment in between. When it really quits the card stays,
+# empty, and the pill's cover goes.
 # Run inside the private session of tests/headless-smoke.sh (under a minute):
 #   BODY=tests/music-gap-body.sh tests/headless-smoke.sh 1
 set -u
@@ -46,9 +47,31 @@ for gap in empty:700 drop:700; do
     sleep 2.5
     expect "$gap: still there later" "$(ev "$SEEN")" true:true
     kill $FAKE; wait $FAKE 2>/dev/null; sleep 3.5
-    expect "$gap: player quit, music gone" "$(ev "$SEEN")" false:false
+    expect "$gap: player quit, empty card" "$(ev "$SEEN + ':' + $MU._info")" true:false:null
     ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 0.8
 done
+
+echo "== a long gap after a skip (paused, the old song once more, then nothing; 4.5 s)"
+FAKE_GAP=leave:4500 python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" & FAKE=$!
+sleep 2
+ev "$C.endActivity('music'); true" >/dev/null; sleep 1   # its end would close the card
+ev "$C._hold(true); $C._setMode('expanded'); true" >/dev/null; sleep 1.5
+# every painted frame: card height, its place on the stage, cover there, title
+ev "globalThis.__f = new Set(); globalThis.__pid = global.stage.connect('after-paint', () => __f.add([$MU._card.visible, Math.round($MU._card.height), Math.round($MU._card.get_transformed_position()[0]), !!$MU._posterCover._bottom.gicon, $MU._next.reactive].join())); true" >/dev/null
+ev "$MU._next.emit('clicked', 1); true" >/dev/null; sleep 4
+expect "long gap: the old song stays" "$(ev "$MU._title.text + ':' + $MU._info.status")" Yak:Playing
+sleep 3
+expect "long gap: the new song" "$(ev "$MU._title.text")" "Mavi Gece"
+expect "long gap: card, cover and buttons never changed" "$(ev "global.stage.disconnect(__pid); __f.size + ' ' + [...__f][0].replace(/,[0-9]+,[0-9]+,/, ',')")" "1 true,true,true"
+expect "card as high as the cover" "$(ev "$MU._card.height === $MU._poster.height")" true
+echo "== the music's part of the pill comes back while the island is open"
+ev "globalThis.__x = new Set(); globalThis.__pid = global.stage.connect('after-paint', () => __x.add(Math.round($C._expandedBox.get_transformed_position()[0]))); true" >/dev/null
+kill $FAKE; wait $FAKE 2>/dev/null; sleep 9
+FAKE_GAP= python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" & FAKE=$!
+sleep 3
+expect "the content does not jump sideways" "$(ev "global.stage.disconnect(__pid); __x.size")" 1
+kill $FAKE; wait $FAKE 2>/dev/null; sleep 3
+ev "$C._hold(false); $C._setMode('compact'); true" >/dev/null; sleep 1
 
 echo "== track change as Chrome sends it (old cover, new cover, the same cover again)"
 FAKE_GAP=chrome python3 "$HERE/tests/fake-player.py" "$SANDBOX/art" & FAKE=$!
