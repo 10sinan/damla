@@ -6,18 +6,19 @@ import Clutter from 'gi://Clutter';
 export const LOG_PREFIX = '[damla]';
 
 // Geometry (logical pixels)
-export const PANEL_INSET = 2;        // compact pill = panel height - 2 * inset
+export const PANEL_INSET = 2;        // the open island's content starts this far below the top edge
+export const SHOULDER = 9;           // an island hangs from the top edge: width of its concave shoulders
 export const BORDER = 2;             // 2 * border width of .di-island
 export const COMPACT_MIN_W = 60;
 export const EXPANDED_MIN_W = 300;
 export const ACTIVITY_MIN_W = 200;
-export const SLOT_MARGIN = 8;        // extra panel space reserved around the pill
+export const SLOT_MARGIN = 20;       // extra panel space reserved around the pill: half on each side, holds a shoulder
 export const EXPANDED_RADIUS = 26;   // radius = min(EXPANDED_RADIUS, height / 2), every frame
 export const FLOAT_H = 34;           // height when there is no panel slot
 export const FLOAT_GAP = 6;
 export const SCREEN_MARGIN = 4;
 export const HIT_SLACK_X = 4;
-export const EXIT_SLACK = 8;         // an open island keeps hover this far outside its edge (hysteresis: entering needs the pill, leaving needs this much more)        // = SLOT_MARGIN / 2: hover area reaches the edges of the reserved slot
+export const EXIT_SLACK = 8;         // an open island keeps hover this far outside its edge (hysteresis: entering needs the pill, leaving needs this much more)
 
 // Timing (ms) that is not user-configurable
 export const HOVER_INTENT_MS = 60;     // the pointer must stay this long before the island opens (a brush-by does nothing)
@@ -34,25 +35,30 @@ export const REBUILD_DEBOUNCE_MS = 150;
 export const ACTIVITY_LEAVE_MS = 1500;  // activity paused by hover ends this long after leaving
 export const OSD_DURATION_MS = 1500;
 
-// Liquid glass look (setting liquid-glass)
-export const GLASS_BODY_ALPHA = 0.58;          // body opacity without blur (text must stay readable on any wallpaper)
-export const GLASS_BODY_ALPHA_BLUR = 0.42;     // lower: the blurred backdrop carries the contrast
-// Open island (lib/glass.js); the look itself comes from the liquid-glass-* settings
+// Setting auto-hide: the pill comes out of the edge as a drop and spreads, and goes the same way back
+export const DROP_W = 30;
+export const DROP_OVER = 12;           // the drop hangs this much lower than the closed pill
+export const DROP_MS = 620;            // spring lengths; each part is cut short at 80 % by the next
+export const SPREAD_MS = 460;
+
+// The body: dark at the screen edge, clearer and lit towards the bottom. These are the values at
+// glass-strength 60, its default; 0 is solid. The open island lies over windows: a bit more opaque.
+export const HANG_STRENGTH = 60;
+export const HANG_TOP_ALPHA = 0.88;
+export const HANG_BOTTOM_ALPHA = 0.66;
+export const OPEN_BOTTOM_ALPHA = 0.75;
+export const HANG_BOTTOM_LIGHT = 0.20;         // share of white mixed in at the bottom
+export const OPEN_BOTTOM_LIGHT = 0.10;
+export const HANG_GLOW = 0.42;                 // light along the bottom edge
+export const HANG_GLOW_HOVER = 1.25;           // it brightens a little while hovered
+// Liquid glass (setting liquid-glass): the open island, lib/glass.js; the look comes from the liquid-glass-* settings
 export const GLASS_REFRACTION_PX_PER_STEP = 0.64;   // liquid-glass-refraction 0..100 -> 0..64 px
 export const GLASS_MIN_MARGIN = 16;            // px of backdrop always kept around the pill
 export const GLASS_SATURATION = 1.25;          // backdrop vibrancy
 export const GLASS_LIGHT_HOVER = 1.3;          // rim highlights brighten while hovered
-export const GLASS_BLEND_PX = 40;              // the pill is all glass this much taller than closed (cross-fade while morphing)
-export const GLASS_SHEEN = 0.14;               // share of white mixed into the top of the body
-export const GLASS_RIM_ALPHA = 0.55;           // brightness of the top edge; sides and bottom are fractions of it
-export const GLASS_RIM_HOVER = 1.25;           // edge brightens a little while hovered
-export const GLASS_SHADOW_MARGIN = 6;          // px around the pill reserved for the outer shadow
-export const GLASS_SHADOW_STEPS = 3;           // rings, falling off from the edge
-export const GLASS_SHADOW_ALPHA = 0.30;        // alpha of the innermost ring
-export const GLASS_SHADOW_DY = 1;              // shadow sits a little lower than the pill
+export const GLASS_BLEND_PX = 40;              // the open look (glass, OPEN_*) is all there this much taller than closed
 
 // Meter bar widths
-export const BAR_W_COMPACT = 22;
 export const BAR_W_TILE = 58;
 export const BAR_W_OSD = 200;
 

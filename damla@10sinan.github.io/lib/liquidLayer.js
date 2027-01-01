@@ -9,7 +9,7 @@ import St from 'gi://St';
 import {adjustAnimationTime} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import * as C from './constants.js';
-import {Liquid} from './liquid.js';
+import {Liquid, surfaceX} from './liquid.js';
 
 const BUBBLES = 6;
 
@@ -22,6 +22,7 @@ export class LiquidLayer {
         this._liquid = new Liquid(from ?? level);
         this._color = color;
         this._radius = [0, 0, 0, 0];
+        this._shoulder = 0;
         this._tl = null;
         this.fading = false;
         this.actor = new St.DrawingArea({reactive: false, opacity: 0});
@@ -68,13 +69,17 @@ export class LiquidLayer {
         this.actor?.queue_repaint();
     }
 
-    /** The pill's body, in the parent's coordinates; radius per corner [tl, tr, br, bl]. */
-    setGeometry(x, y, w, h, radius) {
+    /**
+     * The pill's body, in the parent's coordinates; radius per corner [tl, tr, br, bl].
+     * shoulder > 0: it hangs from the screen edge, the liquid runs into the shoulders too.
+     */
+    setGeometry(x, y, w, h, radius, shoulder = 0) {
         if (!this.actor)
             return;
         this._radius = radius;
-        this.actor.set_position(x, y);
-        this.actor.set_size(Math.max(1, w), Math.max(1, h));
+        this._shoulder = shoulder;
+        this.actor.set_position(x - shoulder, y);
+        this.actor.set_size(Math.max(1, w + 2 * shoulder), Math.max(1, h));
         this.actor.queue_repaint();
     }
 
@@ -128,17 +133,24 @@ export class LiquidLayer {
             const level = this._liquid.level;
             if (level <= 0.001)
                 return;
-            const [tl, tr, br, bl] = this._radius.map(v => Math.max(0, v));
+            const [tl, tr, br, bl] = this._radius.map(v => Math.max(0, v)), s = this._shoulder;
             cr.newSubPath();
-            cr.arc(w - tr, tr, tr, -Math.PI / 2, 0);
-            cr.arc(w - br, h - br, br, 0, Math.PI / 2);
-            cr.arc(bl, h - bl, bl, Math.PI / 2, Math.PI);
-            cr.arc(tl, tl, tl, Math.PI, 1.5 * Math.PI);
+            if (s > 0)
+                cr.arcNegative(w, s, s, -Math.PI / 2, -Math.PI);
+            else
+                cr.arc(w - tr, tr, tr, -Math.PI / 2, 0);
+            cr.arc(w - s - br, h - br, br, 0, Math.PI / 2);
+            cr.arc(s + bl, h - bl, bl, Math.PI / 2, Math.PI);
+            if (s > 0)
+                cr.arcNegative(0, s, s, 0, -Math.PI / 2);
+            else
+                cr.arc(tl, tl, tl, Math.PI, 1.5 * Math.PI);
             cr.closePath();
             cr.clip();
 
+            const x = surfaceX(level, w, s);
             const front = this._liquid.front(), n = front.length - 1;
-            const line = () => front.forEach((off, i) => cr.lineTo(w * level + off, h * i / n));
+            const line = () => front.forEach((off, i) => cr.lineTo(x + off, h * i / n));
             const {r, g, b} = this._color;
             cr.setSourceRGBA(r / 255, g / 255, b / 255, 1);
             cr.moveTo(0, 0);
@@ -152,7 +164,7 @@ export class LiquidLayer {
                 if (p.y <= 0)
                     continue;
                 cr.newSubPath();
-                cr.arc(p.x * w * level, h * (1 - p.y), p.r, 0, 2 * Math.PI);
+                cr.arc(p.x * x, h * (1 - p.y), p.r, 0, 2 * Math.PI);
                 cr.fill();
             }
             // light on the surface

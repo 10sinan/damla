@@ -126,7 +126,7 @@ open "$R"; check qs; shot qs 1260 0 660 640; close "$R"
 
 # other looks, on the left island: themes without glass and with their own accent, frosted glass
 look() { sleep 1.5; open "$L"; check "$1"; shot "$1" 0 0 660 340; close "$L"; }
-dset accent-color ''; dset liquid-glass false
+dset accent-color ''; dset liquid-glass false; dset glass-strength 60
 for t in ink midnight sunset; do dset theme "$t"; look "theme-$t"; done
 dset theme ink; dset liquid-glass true; dset liquid-glass-blur true; dset liquid-glass-blur-radius 12
 dset liquid-glass-refraction 45; dset liquid-glass-rim 22; dset liquid-glass-tint 30   # Frosted preset

@@ -74,8 +74,12 @@ export class PanelSlot {
     anchor() {
         if (!this.active)
             return null;
+        // `width` is already the new one right after reserve(), while the position is still the
+        // old one: the centre would be off for a frame. Reading the allocation does the pending
+        // layout first, so both belong together.
+        const box = this._container.get_allocation_box();
+        const width = box.x2 - box.x1;
         const [x] = this._container.get_transformed_position();
-        const width = this._container.width;
         const panelBox = Main.layoutManager.panelBox;
         return {
             x,

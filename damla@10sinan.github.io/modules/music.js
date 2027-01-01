@@ -1,7 +1,7 @@
 // Music: shows what is playing in any MPRIS player (Spotify, browsers, VLC,
 // Rhythmbox, ...).
 //   panel pill   cover thumbnail + animated equalizer
-//   hover        card under the clock: cover, title, artist, progress (click
+//   hover        card under the clock, there even when nothing plays: cover, title, artist, progress (click
 //                to seek), previous / play-pause / next
 //   new track    short "now playing" preview
 // Everything is tinted with colours taken from the cover art.
@@ -21,7 +21,8 @@ import {IslandModule} from './base.js';
 import {MAX_ART_BYTES, artSocketGuard, assertArtSize, assertPublicHost, checkArtUrl, readCapped} from '../lib/artFetch.js';
 import {pressFeedback, swing} from '../lib/widgets.js';
 import {accentFrom, clamp, hexToRgb, mix, palette, roundedRgba, tintFrom, toHex} from '../lib/color.js';
-import {backdropRgba, posterCoverRgba, sameCover} from '../lib/poster.js';
+import {backdropRgba, isAppIcon, posterCoverRgba, sameCover} from '../lib/poster.js';
+import {_} from '../lib/i18n.js';
 import * as C from '../lib/constants.js';
 
 const MPRIS = 'org.mpris.MediaPlayer2.';
@@ -39,8 +40,13 @@ const ART_DECODE_PX = 570;       // a 16:9 cover still has the poster's 320 px o
 const ART_CACHE = 8;
 const ART_SETTLE_MS = 350;   // wait for a late cover URL after a track change
 const GAP_HOLD_MS = 2000;    // some players have no track (or leave the bus) for a moment between two songs
+const SKIP_HOLD_MS = 8000;   // ...after a click on a skip button a new song is sure to come: wait longer
 const INIT_WAIT_MS = 300;    // the island does not wait longer than this for players that are slow to answer
 const SKIP_DIR_MS = 3000;    // a Previous without a new track by then only restarted the song
+const TAB_ID = '/org/chromium/';   // Chrome has one player for all its tabs: this track id names the tab, not the song
+const SETTLE_MS = 200;       // it sends a new song as up to ten signals, about 50 ms apart
+const SETTLE_MAX_MS = 1000;
+const PAUSE_FIRST_MS = 1000; // ...and it may pause the old song first
 const MAX_LENGTH_US = 7 * 24 * 3600 * 1e6;   // longer: a stream without an end, not a song
 const POPUP_MS = 4000;
 const EQ_FLAT = 0.22;
@@ -107,7 +113,7 @@ class Cover {
         this._next = null;   // the picture on its way in
         this.actor = new St.Widget({
             style_class: 'di-music-cover',
-            style: `border-radius: ${radius}px;`,
+            style: radius ? `border-radius: ${radius}px;` : null,
             layout_manager: new Clutter.BinLayout(),
             width: size,
             height: size,
@@ -315,7 +321,8 @@ export default class MusicModule extends IslandModule {
         // Not at module load: a failure here must only disable the music module.
         Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
         this._dead = false;
-        this._players = new Map();     // bus name -> {name, proxy, ids, activeAt}
+        this._players = new Map();     // bus name -> {name, proxy, ids, activeAt, now}
+        this._tabSongs = new Map();    // browser tab -> the last song shown from it
         this._artCache = new Map();    // url -> Promise<{pixbuf, thumb, popup, accent, ...}|null>
         this._info = null;
         this._trackKey = null;
@@ -387,13 +394,18 @@ export default class MusicModule extends IslandModule {
         }
         if (this._dead || !this._players.has(name))
             return;
-        player.ids.push(proxy.connect('g-properties-changed', () => this._onPlayerChanged(player)));
+        player.ids.push(proxy.connect('g-properties-changed', (_proxy, changed) =>
+            this._onPlayerSignal(player, Object.keys(changed.deepUnpack()).join() === 'PlaybackStatus')));
+        this._read(player);
         player.playing = this._status(player) === 'Playing';
         if (player.playing)
             player.activeAt = GLib.get_monotonic_time();
-        player.quietTitle = atStart ? this._metadata(player).title : '';
+        player.quietTitle = atStart ? player.now.title : '';
         this._players.set(name, player);
-        this._refresh();
+        if (atStart)
+            this._refresh();
+        else
+            this._onPlayerSignal(player);
     }
 
     _removePlayer(name) {
@@ -402,15 +414,55 @@ export default class MusicModule extends IslandModule {
         if (p) {
             for (const id of p.ids)
                 p.proxy.disconnect(id);
+            this._clearSettle(p);
         }
         this._refresh();
     }
 
     _status(p) {
-        return p.proxy.get_cached_property('PlaybackStatus')?.unpack() ?? 'Stopped';
+        return p.now.status;
+    }
+
+    /** Take over what the player says now; everything else works with this copy. */
+    _read(p) {
+        const prop = (name, fallback) => p.proxy.get_cached_property(name)?.unpack() ?? fallback;
+        p.now = {
+            ...this._metadata(p),
+            status: prop('PlaybackStatus', 'Stopped'),
+            canNext: prop('CanGoNext', false),
+            canPrev: prop('CanGoPrevious', false),
+            canSeek: prop('CanSeek', false),
+        };
+        p.tabs ||= p.now.trackId.startsWith(TAB_ID);
+    }
+
+    /** A browser's signals are read once they have all come: half-way the title is new and the artist still old. */
+    _onPlayerSignal(p, statusOnly = false) {
+        if (!p.tabs || (statusOnly && !p.settleId)) {
+            this._onPlayerChanged(p);
+            return;
+        }
+        const now = GLib.get_monotonic_time();
+        if (!p.settleId)
+            p.settleFrom = now;
+        this._clearSettle(p);
+        const left = SETTLE_MAX_MS - (now - p.settleFrom) / 1000;
+        p.settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, clamp(left, 0, SETTLE_MS), () => {
+            p.settleId = 0;
+            this._onPlayerChanged(p);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _clearSettle(p) {
+        if (p.settleId) {
+            GLib.source_remove(p.settleId);
+            p.settleId = 0;
+        }
     }
 
     _onPlayerChanged(player) {
+        this._read(player);
         // only starting and stopping count: two players that both play must not take turns
         const playing = this._status(player) === 'Playing';
         if (playing !== player.playing) {
@@ -438,7 +490,7 @@ export default class MusicModule extends IslandModule {
     _pick() {
         let best = null;
         for (const p of this._players.values()) {
-            if (!p || !this._metadata(p).title)
+            if (!p?.now.title)
                 continue;
             const playing = this._status(p) === 'Playing';
             const bestPlaying = best && this._status(best) === 'Playing';
@@ -453,11 +505,32 @@ export default class MusicModule extends IslandModule {
     _inGap(p) {
         const shown = this._player;
         return p !== shown && this._info.status === 'Playing' && this._status(p) !== 'Playing' &&
-            !(this._players.get(shown.name) === shown && this._metadata(shown).title);
+            !(this._players.get(shown.name) === shown && shown.now.title);
     }
 
-    _prop(p, name, fallback = false) {
-        return p.proxy.get_cached_property(name)?.unpack() ?? fallback;
+    /** Is another tab of the shown browser in front? Read live: a click must not reach the wrong tab. */
+    _otherTab() {
+        const shown = this._info?.trackId, p = this._player;
+        if (!p?.tabs || !shown?.startsWith(TAB_ID))
+            return false;
+        const id = this._metadata(p).trackId;
+        return id.startsWith(TAB_ID) && id !== shown;
+    }
+
+    /**
+     * Is the shown player on its way to the next song? Chrome pauses first, then sends the old
+     * title as another track and without skip buttons, one signal after another.
+     */
+    _leaving(p) {
+        const md = p.now, i = this._info;
+        return p === this._player && this._status(p) !== 'Playing' &&
+            md.title === i.title && md.artist === i.artist &&
+            (md.trackId !== i.trackId || (i.status === 'Playing' && (!!this._gapTimer || this._skipped())));
+    }
+
+    /** Was a skip button clicked just now, and no new song came yet? */
+    _skipped() {
+        return GLib.get_monotonic_time() - (this._skipAt ?? 0) < SKIP_DIR_MS * 1000;
     }
 
     // ------------------------------------------------------------ state -> UI
@@ -467,10 +540,23 @@ export default class MusicModule extends IslandModule {
             return;
         const p = this._pick();
         const was = !!this._info;
-        if (was && hold && (!p || this._inGap(p))) {
+        // a tab that was playing gives way to another one between its songs too
+        const now = GLib.get_monotonic_time();
+        const otherTab = p === this._player && this._otherTab() &&
+            (this._info.status === 'Playing' || now - (this._pausedAt ?? 0) < PAUSE_FIRST_MS * 1000);
+        if (was && hold && (!p || this._inGap(p) || this._leaving(p) || otherTab)) {
             // maybe only the gap between two songs: keep the last one on screen for now
-            if (!this._gapTimer) {
-                this._gapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, GAP_HOLD_MS, () => {
+            this._clearArtTimer();   // its cover too
+            if (otherTab)
+                this._renderStatus();   // its buttons would reach the other tab
+            // Long only if more than the status changed: the song may just be paused. Chrome sends
+            // the pause first and the rest later, so a short wait can still become a long one.
+            const ms = this._skipped() && (otherTab || !p?.now.title || p.now.trackId !== this._info.trackId)
+                ? SKIP_HOLD_MS : GAP_HOLD_MS;
+            if (!this._gapTimer || ms > this._gapMs) {
+                this._clearGapTimer();
+                this._gapMs = ms;
+                this._gapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
                     this._gapTimer = 0;
                     this._refresh(false);
                     return GLib.SOURCE_REMOVE;
@@ -489,31 +575,48 @@ export default class MusicModule extends IslandModule {
             this._popupPending = false;
             this._clearArtTimer();
             this._applyVisibility(was);
+            this._renderText();
+            this._renderStatus();
+            this._renderProgress(true);
             this._applyArt(null);   // the next player must not start with this cover and colour
             return;
         }
-        const md = this._metadata(p);
-        const info = {
-            ...md,
-            name: p.name,
-            status: this._status(p),
-            canNext: this._prop(p, 'CanGoNext'),
-            canPrev: this._prop(p, 'CanGoPrevious'),
-            canSeek: this._prop(p, 'CanSeek'),
-        };
+        const md = p.now;
+        const info = {...md, name: p.name};
         const key = `${p.name}|${md.trackId}|${md.title}|${md.artist}`;
-        const changed = key !== this._trackKey;
+        const title = this._info?.title;
+        if (this._info?.status === 'Playing' && md.status !== 'Playing')
+            this._pausedAt = now;
+        let changed = key !== this._trackKey;
+        let known = false;   // a browser tab is back with the song it had before: no news
+        if (p.tabs) {
+            const sameTab = md.trackId === this._info?.trackId;
+            // the same tab and the same length to the microsecond: only the name was corrected...
+            const renamed = changed && sameTab && !this._skipped() &&
+                md.length > 0 && md.length === this._songLength;
+            // ...unless the length of a new song follows later
+            changed = renamed ? false : changed || (!!this._renamed && md.length !== this._songLength);
+            this._renamed = renamed || (!!this._renamed && !changed);
+            known = changed && !sameTab && this._tabSongs.get(md.trackId) === key;
+            this._tabSongs.set(md.trackId, key);
+        }
+        if (changed)
+            this._songLength = md.length;
         this._info = info;
         this._player = p;
         this._trackKey = key;
 
-        if (changed && GLib.get_monotonic_time() - (this._skipAt ?? 0) > SKIP_DIR_MS * 1000)
+        if (changed && !this._skipped())
             this._skipDir = 1;
+        if (title !== md.title)
+            this._skipAt = 0;   // the skip is done: a pause from now on is a pause
         this._applyVisibility(was);
-        this._renderText(changed && was);
+        this._renderText(changed && was && !known);
         this._renderStatus();
+        if (!changed && this._renamed)
+            this._updatePopup(info);
         if (changed) {
-            this._artDir = this._skipDir ?? 1;
+            this._artDir = known ? 0 : this._skipDir ?? 1;
             this._skipDir = 1;
             this._pos = 0;
             this._renderProgress(true);
@@ -521,7 +624,7 @@ export default class MusicModule extends IslandModule {
             // moment later (still carrying the previous track's URL, or none).
             // Wait for the metadata to settle before picking the cover; a
             // later URL change is picked up below.
-            this._popupPending = md.title !== p.quietTitle && info.status === 'Playing';
+            this._popupPending = !known && md.title !== p.quietTitle && info.status === 'Playing';
             p.quietTitle = '';
             this._artToken++;   // a cover still loading belongs to the song before
             this._artUrl = null;
@@ -543,9 +646,7 @@ export default class MusicModule extends IslandModule {
     }
 
     _applyVisibility(was) {
-        const on = !!this._info;
-        if (this._card)
-            this._card.visible = on;
+        const on = !!this._info;   // the card stays, only the pill's part comes and goes
         if (this._compact)
             this._compact.visible = on;
         if (on !== was) {
@@ -553,8 +654,6 @@ export default class MusicModule extends IslandModule {
             this.ctx?.requestRelayout?.(true);
             this.ctx?.requestExpandedRelayout?.();
         }
-        if (!on)
-            this._eqs().forEach(e => e.setPlaying(false));
     }
 
     _eqs() {
@@ -562,14 +661,12 @@ export default class MusicModule extends IslandModule {
     }
 
     _renderText(slide = false) {
-        const i = this._info;
-        if (!i)
-            return;
+        const i = this._info ?? {title: _('No music playing'), artist: '', album: ''};
         // On a track change (card visible) the lines slide out and the new
         // ones slide in, one after another, in the skip direction.
         const animate = slide && this.ctx?.isExpanded?.() && this._title?.mapped;
         const dir = this._skipDir ?? 1;
-        const lines = [[this._title, i.title], [this._artist, i.artist || '—'], [this._album, i.album]];
+        const lines = [[this._title, i.title], [this._artist, i.artist], [this._album, i.album]];
         lines.forEach(([label, text], n) => {
             // Compare with the text the label is heading for, not the one it
             // still shows: A -> B -> A quickly must not leave a finished
@@ -603,26 +700,34 @@ export default class MusicModule extends IslandModule {
                 },
             });
         });
-        if (this._album)
-            this._album.visible = i.album.length > 0;
     }
 
     _renderStatus() {
-        const i = this._info;
-        if (!i)
-            return;
+        const i = this._info ?? {};
         const playing = i.status === 'Playing';
+        const off = this._otherTab();
         this._eqs().forEach(e => e.setPlaying(playing));
         if (this._playIcon) {
             this._playIcon.icon_name = playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
-            this._prev.reactive = this._prev.can_focus = i.canPrev;
-            this._prev.opacity = i.canPrev ? 255 : 90;
-            this._next.reactive = this._next.can_focus = i.canNext;
-            this._next.opacity = i.canNext ? 255 : 90;
+            const enable = (b, on) => {
+                if (b.reactive !== on) {
+                    b.reactive = on;
+                    if (on)
+                        b.sync_hover();
+                    else
+                        b.hover = false;   // St leaves the hover circle on a button that is switched off
+                }
+                b.opacity = on ? 255 : 90;
+            };
+            enable(this._playButton, !!this._info && !off);
+            for (const [b, can] of [[this._prev, i.canPrev], [this._next, i.canNext]]) {
+                enable(b, !!can && !off);
+                b.can_focus = b.reactive;
+            }
         }
         if (this._track)
-            this._track.reactive = i.canSeek && i.length > 0;
-        if (!playing)
+            this._track.reactive = !!i.canSeek && i.length > 0 && !off;
+        if (!playing || off)
             this._fill?.remove_all_transitions();
         this._updateBorder();
     }
@@ -697,6 +802,8 @@ export default class MusicModule extends IslandModule {
                 const side = Math.min(w, h);
                 const square = full.new_subpixbuf((w - side) >> 1, (h - side) >> 1, side, side);
                 const tiny = square.scale_simple(16, 16, GdkPixbuf.InterpType.BILINEAR);
+                if (isAppIcon({pixels: tiny.get_pixels(), ch: tiny.get_n_channels(), stride: tiny.get_rowstride()}))
+                    return null;
                 const pal = palette(tiny.get_pixels(), tiny.get_n_channels(), tiny.get_rowstride(), 16, 16);
                 return {
                     // one picture per use (2x scale): the card's poster (160 px, left corners
@@ -905,13 +1012,13 @@ export default class MusicModule extends IslandModule {
 
     async _fetchPosition() {
         const p = this._player;
-        if (!p || !this._fill)
+        if (!p || !this._fill || this._otherTab())
             return;
         try {
             const res = await this._bus.call(p.name, PATH, 'org.freedesktop.DBus.Properties', 'Get',
                 new GLib.Variant('(ss)', [PLAYER_IFACE, 'Position']), new GLib.VariantType('(v)'),
                 Gio.DBusCallFlags.NONE, 1000, this.cancellable);
-            if (this._dead || p !== this._player)
+            if (this._dead || p !== this._player || this._otherTab())
                 return;
             this._pos = Number(res.get_child_value(0).get_variant().get_int64());
             this._renderProgress();
@@ -926,9 +1033,13 @@ export default class MusicModule extends IslandModule {
         const i = this._info;
         const len = i?.length ?? 0;
         const hasProgress = len > 0;
-        this._progressBox.visible = hasProgress;
-        if (!hasProgress)
+        this._progressBox.visible = hasProgress || !i;   // nothing plays: an empty bar
+        if (!hasProgress) {
+            this._fill.remove_all_transitions();
+            this._fill.set_scale(0, 1);
+            this._elapsed.text = this._remaining.text = '';
             return;
+        }
         const frac = clamp(this._pos / len, 0, 1);
         if (!Number.isFinite(frac))
             return;
@@ -953,7 +1064,7 @@ export default class MusicModule extends IslandModule {
 
     _seekFromPointer() {
         const i = this._info;
-        if (!i?.canSeek || !(i.length > 0) || !this._track)
+        if (!i?.canSeek || !(i.length > 0) || !this._track || this._otherTab())
             return;
         const [px, py] = global.get_pointer();
         const [ok, x] = this._track.transform_stage_point(px, py);
@@ -1016,7 +1127,7 @@ export default class MusicModule extends IslandModule {
     buildExpanded() {
         // card = [backdrop: old, new (cross-fade)][row: poster | text and controls]
         const card = new St.Widget({style_class: 'di-music', layout_manager: new Clutter.BinLayout(),
-            x_expand: true, visible: !!this._info});
+            x_expand: true});
         const layer = opacity => new St.Widget({style_class: 'di-music-backdrop', x_expand: true, y_expand: true,
             opacity, content_gravity: Clutter.ContentGravity.RESIZE_FILL});
         this._backOld = layer(255);
@@ -1087,7 +1198,7 @@ export default class MusicModule extends IslandModule {
         const button = (iconName, style, onClick, size = 16) => {
             const icon = new St.Icon({icon_name: iconName, icon_size: size});
             const b = new St.Button({style_class: style, child: icon, can_focus: false});
-            b.connect('clicked', onClick);
+            b.connect('clicked', () => this._otherTab() || onClick());
             pressFeedback(b);
             controls.add_child(b);
             return [b, icon];
@@ -1098,7 +1209,13 @@ export default class MusicModule extends IslandModule {
             this._call('Previous');
         });
         [this._playButton, this._playIcon] = button('media-playback-start-symbolic', 'di-music-btn di-music-play',
-            () => this._call('PlayPause'), 20);
+            () => {
+                this._skipAt = 0;   // a wanted pause is not the gap after a skip
+                // ...unless nobody is there to answer: then the wait has to end by itself
+                if (this._player?.now.title && this._players.get(this._player.name) === this._player)
+                    this._clearGapTimer();
+                this._call('PlayPause');
+            }, 20);
         [this._next] = button('media-skip-forward-symbolic', 'di-music-btn', () => {
             this._skip(1);
             swing(this._next.child, 1);
@@ -1125,8 +1242,6 @@ export default class MusicModule extends IslandModule {
         this._renderStatus();
         this._applyArt(this._art);
         this._renderProgress(true);
-        // The search page hides what is returned here and shows it again; the card itself
-        // comes and goes with the music.
         const holder = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true});
         holder.add_child(card);
         return holder;
@@ -1205,6 +1320,7 @@ export default class MusicModule extends IslandModule {
                 continue;
             for (const id of p.ids)
                 p.proxy.disconnect(id);
+            this._clearSettle(p);
         }
         this._players?.clear();
         this._artCache?.clear();

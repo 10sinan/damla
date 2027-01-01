@@ -30,6 +30,7 @@ export function readConfig(settings) {
         statsEnabled: settings.get_boolean('stats-enabled'),
 
         expandOnHover: settings.get_boolean('expand-on-hover'),
+        autoHide: settings.get_boolean('auto-hide'),
         hoverDelay: settings.get_int('hover-expand-delay'),
         leaveDelay: settings.get_int('leave-collapse-delay'),
         autoCollapse: settings.get_int('auto-collapse'),
@@ -43,7 +44,6 @@ export function readConfig(settings) {
         claudeLimit: settings.get_int('claude-token-limit') * 1000,
         glassStrength: settings.get_int('glass-strength'),
         liquidGlass: settings.get_boolean('liquid-glass'),
-        liquidGlassBlur: settings.get_boolean('liquid-glass-blur'),
         glass: readGlass(settings),
         spring: settings.get_boolean('spring'),
         morphBlur: settings.get_boolean('morph-blur'),

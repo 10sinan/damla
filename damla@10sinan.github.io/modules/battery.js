@@ -29,7 +29,7 @@ export default class BatteryModule extends IslandModule {
     }
 
     buildCompact() {
-        this._compact = new Meter({accent: this.accent, title: 'BAT', compact: true});
+        this._compact = new Meter({accent: this.accent, icon: 'battery', compact: true});
         return this._compact.actor;
     }
 
@@ -52,7 +52,7 @@ export default class BatteryModule extends IslandModule {
         if (!charging)
             sev = pct <= 15 ? 'crit' : pct <= 30 ? 'warn' : 'ok';
 
-        this._compact?.update(`${pct}%`, clamp01(pct / 100), sev);
+        this._compact?.update(`${pct}%`, clamp01(pct / 100), sev, null, {charging});
         this._tile?.setTitle(status === 'Charging' ? 'BAT +' : 'BAT');
         this._tile?.update(`${pct}%`, clamp01(pct / 100), sev,
             STATUS_TEXT[status] ?? (status ?? '').toLowerCase());

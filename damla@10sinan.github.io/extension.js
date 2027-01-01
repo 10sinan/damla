@@ -12,6 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Island} from './lib/island.js';
 import {OsdRouter} from './lib/osd.js';
 import {NotificationPreview} from './lib/notifications.js';
+import {EdgeReveal} from './lib/edgeReveal.js';
 import {EventHub} from './lib/events.js';
 import {ClipboardStore} from './lib/clipboardStore.js';
 import {Caffeine} from './lib/caffeine.js';
@@ -359,6 +360,9 @@ export default class DamlaExtension extends Extension {
                 this._islands.push(qs);
             }
 
+            // first: whatever fails below, hidden islands must still come out
+            if (cfg.autoHide && this._islands.length)
+                this._features.push(new EdgeReveal(this._islands));
             // OSD and notification previews live in the centre island; without
             // it GNOME's own OSD and banners are left alone.
             if (center && cfg.osdEnabled)

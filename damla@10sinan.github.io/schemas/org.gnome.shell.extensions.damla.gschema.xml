@@ -34,6 +34,10 @@
       <default>true</default>
       <summary>Expand when the pointer is over the island</summary>
     </key>
+    <key name="auto-hide" type="b">
+      <default>false</default>
+      <summary>Hide the islands in the top edge; the nearest one drops out when the pointer comes close</summary>
+    </key>
     <key name="hover-expand-delay" type="i">
       <range min="0" max="2000"/>
       <default>0</default>
@@ -86,11 +90,11 @@
     <key name="glass-strength" type="i">
       <range min="0" max="100"/>
       <default>60</default>
-      <summary>Liquid glass strength (0 = solid body, 100 = most transparent and blurred)</summary>
+      <summary>Glass strength of the body (0 = solid, 100 = most transparent)</summary>
     </key>
     <key name="liquid-glass" type="b">
       <default>false</default>
-      <summary>Liquid glass look: the open island refracts what is behind it at its rim (shader); closed, a translucent body with a lit rim (overrides glass-strength)</summary>
+      <summary>Liquid glass look: the open island refracts what is behind it at its rim (shader); closed, a dark translucent body (overrides glass-strength)</summary>
     </key>
     <key name="liquid-glass-blur" type="b">
       <default>false</default>
@@ -119,7 +123,7 @@
     <key name="liquid-glass-highlight" type="i">
       <range min="0" max="100"/>
       <default>50</default>
-      <summary>Liquid glass: strength of the light on the rim</summary>
+      <summary>Liquid glass: strength of the light along the bottom edge</summary>
     </key>
     <key name="liquid-glass-dispersion" type="i">
       <range min="0" max="100"/>

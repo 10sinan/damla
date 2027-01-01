@@ -13,7 +13,7 @@ export default class TempModule extends IslandModule {
     }
 
     buildCompact() {
-        this._compact = new Meter({accent: this.accent, title: 'TEMP', compact: true});
+        this._compact = new Meter({accent: this.accent, icon: 'temp', compact: true});
         return this._compact.actor;
     }
 

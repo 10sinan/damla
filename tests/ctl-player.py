@@ -6,6 +6,7 @@
 Owns org.mpris.MediaPlayer2.<name>. tests/music-players-body.sh starts several of them and
 changes their state with `test.Ctl.Set '<json>'`; only the properties named there are
 announced. {"dropfor": ms, ...} leaves the bus for that long and returns with the new state.
+{"oneby": ms, ...} announces one property after another, in the order given, as Chrome does.
 Every MPRIS method that is called is written to <log>. (fake-player.py plays by itself.)
 """
 import json
@@ -38,7 +39,7 @@ XML = """
 </node>
 """
 state = {"status": "Playing", "title": NAME, "art": "", "trackid": "/t/1", "idtype": "o",
-         "length": 200_000_000, "cannext": True, "empty": False}
+         "length": 200_000_000, "artist": "Test", "pos": 60_000_000, "cannext": True, "canprev": True, "empty": False}
 state.update(json.loads(sys.argv[4]) if len(sys.argv) > 4 else {})
 
 
@@ -48,7 +49,7 @@ def metadata():
     md = {"mpris:trackid": GLib.Variant(state["idtype"], state["trackid"]),
           "mpris:length": GLib.Variant("x", state["length"]),
           "xesam:title": GLib.Variant("s", state["title"]),
-          "xesam:artist": GLib.Variant("as", ["Test"])}
+          "xesam:artist": GLib.Variant("as", [state["artist"]])}
     if state["art"]:
         md["mpris:artUrl"] = GLib.Variant("s", f"file://{ART_DIR}/{state['art']}.png")
     return GLib.Variant("a{sv}", md)
@@ -57,8 +58,8 @@ def metadata():
 def props():
     yes = GLib.Variant("b", True)
     return {"PlaybackStatus": GLib.Variant("s", state["status"]), "Metadata": metadata(),
-            "Position": GLib.Variant("x", 60_000_000), "CanGoNext": GLib.Variant("b", state["cannext"]),
-            "CanGoPrevious": yes, "CanSeek": yes, "CanControl": yes}
+            "Position": GLib.Variant("x", state["pos"]), "CanGoNext": GLib.Variant("b", state["cannext"]),
+            "CanGoPrevious": GLib.Variant("b", state["canprev"]), "CanSeek": yes, "CanControl": yes}
 
 
 def changed(conn, names):
@@ -74,6 +75,11 @@ def bus_name(conn, method, *args):
 
 
 def control(conn, new):
+    gap = new.pop("oneby", 0)
+    if gap:
+        for n, (k, v) in enumerate(new.items()):
+            GLib.timeout_add(n * gap, lambda k=k, v=v: bool(control(conn, {k: v})))
+        return
     away = new.pop("dropfor", 0)
     if away:
         bus_name(conn, "ReleaseName")
@@ -85,8 +91,8 @@ def control(conn, new):
         GLib.timeout_add(away, back)
         return
     state.update(new)
-    names = {"status": "PlaybackStatus", "cannext": "CanGoNext"}
-    changed(conn, sorted({names.get(k, "Metadata") for k in new}))
+    names = {"status": "PlaybackStatus", "cannext": "CanGoNext", "canprev": "CanGoPrevious"}
+    changed(conn, sorted({names.get(k, "Metadata") for k in new if k != "pos"}))
 
 
 def method(conn, _sender, _path, iface, name, params, invocation):

@@ -42,7 +42,7 @@ export default class NetModule extends IslandModule {
     }
 
     buildCompact() {
-        this._compact = new Meter({accent: this.accent, title: 'NET', compact: true});
+        this._compact = new Meter({accent: this.accent, icon: 'net', compact: true});
         return this._compact.actor;
     }
 
@@ -70,7 +70,7 @@ export default class NetModule extends IslandModule {
         this.ctx?.history?.push('net-down', down);
         this.ctx?.history?.push('net-up', up);
         const frac = clamp01(Math.log10(down + up + 1) / Math.log10(FULL_SCALE));
-        this._compact?.update(`↓${formatRate(down).replace(' ', '').replace('/s', '')}`, frac, 'ok');
+        this._compact?.update(formatRate(down).replace('/s', ''), frac, 'ok');
         this._tile?.update(`↓ ${formatRate(down)}`, frac, 'ok', `↑ ${formatRate(up)}`);
     }
 
