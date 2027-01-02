@@ -26,6 +26,7 @@ const ORANGE = [217, 119, 87];
 const LIGHT = [255, 186, 150];
 const NAME_MS = 3000;     // the project's name in the pill when a session starts
 export const MAX_QUEUED_PERMISSIONS = 8;   // waiting behind the one on screen
+const PERMISSION_ARM_MS = 800;   // Allow / Deny take no click before this: it was meant for what was there before
 
 const nowMs = () => GLib.get_monotonic_time() / 1000;
 
@@ -178,9 +179,13 @@ export class ClaudeNotifier {
             return;
         }
         this._island.setOutlineEffect({color: ORANGE, color2: LIGHT, amp: 2.4, speed: 1.4, wavelength: 28});
+        // on screen only from here on: before, ease() would finish at once
+        item.buttons?.set_opacity(90);
+        item.buttons?.ease({opacity: 255, duration: PERMISSION_ARM_MS, mode: C.EASE_LEAVE});
     }
 
-    _buildPermission({req, answer}) {
+    _buildPermission(item) {
+        const {req, answer} = item;
         const box = new St.BoxLayout({style_class: 'di-claude-perm', orientation: Clutter.Orientation.VERTICAL});
         const head = new St.BoxLayout({style_class: 'di-event di-claude-event', y_align: Clutter.ActorAlign.CENTER});
         const badge = new St.Bin({style_class: 'di-claude-badge', y_align: Clutter.ActorAlign.CENTER,
@@ -210,11 +215,17 @@ export class ClaudeNotifier {
             can_focus: false, x_expand: true});
         const allow = new St.Button({style_class: 'di-claude-btn di-claude-allow', label: _('Allow'),
             can_focus: false, x_expand: true});
-        deny.connect('clicked', () => answer('deny'));
-        allow.connect('clicked', () => answer('allow'));
+        // The question can take the place of an open panel, right under a pointer that is about to click.
+        const from = nowMs() + PERMISSION_ARM_MS;
+        deny.connect('clicked', () => nowMs() >= from && answer('deny'));
+        allow.connect('clicked', () => nowMs() >= from && answer('allow'));
         row.add_child(deny);
         row.add_child(allow);
         box.add_child(row);
+        item.buttons = row;
+        row.connect('destroy', () => {
+            item.buttons = null;
+        });
         box.add_child(new St.Label({style_class: 'di-claude-perm-hint',
             text: _('No answer: Claude Code asks as usual')}));
         return box;
