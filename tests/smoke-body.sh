@@ -1089,6 +1089,12 @@ ev "$BTNS[0].emit('clicked', 1); true" >/dev/null 2>&1
 BTNS="$C._activityInner.get_child().get_child_at_index(2).get_children()"
 ev "$C._activityInner.get_child().get_child_at_index(2).get_children()[0].emit('clicked', 1); true" >/dev/null; sleep 0.8
 wait $PP2; echo "   Deny clicked -> hook got: $(cat "$SANDBOX/perm2.txt")"
+# It can appear under a pointer that is about to click something else (all in one call: no time passes)
+ev "globalThis.__ans = []; $NF._onPermission({project: 'p', tool: 'Bash', summary: 'zero', pids: [], session: 'z'}, d => __ans.push(d)); $C._activityInner.get_child().get_child_at_index(2).get_children().forEach(b => b.emit('clicked', 1)); true" >/dev/null
+expect "a click right as the question appears does not answer it" "$(ev "$C.activityKey + ' [' + __ans + ']'")" "claude-permission []"
+sleep 1
+ev "$C._activityInner.get_child().get_child_at_index(2).get_children()[1].emit('clicked', 1); true" >/dev/null; sleep 0.8
+expect "a click a moment later does" "$(ev "$C.activityKey + ' [' + __ans + ']'")" "null [allow]"
 # queue: two at once, answered one after the other
 $PERM p Bash "one" "" a > "$SANDBOX/q1.txt" 2>&1 &
 Q1=$!; sleep 0.5

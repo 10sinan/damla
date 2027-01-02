@@ -135,8 +135,8 @@ dset claude-permission-buttons true; sleep 1.5
 NF="$EXT._features.find(f => f._sessions)"
 expect "rebuilt island starts without drops" "$(ev "String($C._drops) + ':' + $NF._sessions.size")" 'null:0'
 hook UserPromptSubmit s1; sleep 0.7
-ask() { ev "globalThis.__ans = ''; $NF._onPermission({project: 'p', tool: 'Bash', summary: 'ls', pids: [], session: 's1'}, d => { globalThis.__ans = d; }); true" >/dev/null; sleep 0.5; }
-btn() { ev "$C._activityInner.get_child().get_child_at_index(2).get_children()[$1].emit('clicked', 1); true" >/dev/null; sleep 0.9; }
+ask() { ev "globalThis.__ans = ''; $NF._onPermission({project: 'p', tool: 'Bash', summary: 'ls', pids: [], session: 's1'}, d => { globalThis.__ans = d; }); true" >/dev/null; sleep 1; }   # the buttons take no click in the first 0.8 s
+btn() { ev "$C._activityInner.get_child().get_child_at_index(2).get_children()[$1].emit('clicked', 1); true" >/dev/null; sleep 1.5; }
 state() { ev "__ans + ':' + $NF._sessions.get('s1').state"; }
 ask; expect "asked: waiting" "$(state)" ':waiting'
 btn 1; expect "allowed: working" "$(state)" 'allow:working'
